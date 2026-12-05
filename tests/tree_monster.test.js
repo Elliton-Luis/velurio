@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createExterior } from '../src/exterior.js';
+import { fellTree } from '../src/forest.js';
+import { ShotgunEffects } from '../src/shotgun_effects.js';
+import { updateTreeMonster } from '../src/tree_monster.js';
+
+test('monstro investiga tiros e árvores derrubadas devagar, voltado para o jogador', () => {
+  const scene = new THREE.Scene();
+  const exterior = createExterior(scene);
+  const monster = exterior.userData.monster;
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(20, 1.6, 14);
+  scene.add(camera);
+  scene.updateMatrixWorld(true);
+  const effects = new ShotgunEffects(scene, camera);
+  effects.sound = () => {};
+  effects.shoot();
+  assert.deepEqual(monster.userData.target, { x: 20, z: 14 });
+  const start = monster.userData.worldPosition.x;
+  updateTreeMonster(monster, camera.position, 1);
+  assert.ok(monster.userData.worldPosition.x > start);
+  assert.ok(monster.userData.worldPosition.x - start <= .7 + 1e-9);
+  assert.ok(Math.abs(monster.rotation.y - Math.PI / 2) < 1e-8);
+  const tree = exterior.userData.forest.trees[0];
+  fellTree(exterior.userData.forest, tree);
+  assert.ok(Math.abs(monster.userData.target.x - tree.x) < 1e-9);
+  assert.ok(Math.abs(monster.userData.target.z - tree.z) < 1e-9);
+});

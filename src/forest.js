@@ -144,7 +144,7 @@ export function createForest(parent) {
   const fallenGroup = new THREE.Group();
   fallenGroup.name = 'fallen_trees';
   parent.add(fallenGroup);
-  return { trees, batches, fallenGroup, fallenTrees: [], last: null, colliders: [], texture: material.map };
+  return { trees, batches, fallenGroup, fallenTrees: [], last: null, colliders: [], texture: material.map, parent };
 }
 
 function buildCarvedTrunkGeometry(depth = .88) {
@@ -263,6 +263,7 @@ export function fellTree(forest, tree, holeY = 1.4, fallAngle = 0) {
     tree.chopped = false;
   }
   tree.fallen = true;
+  forest.parent.getObjectByName('tree_monster')?.userData.hear?.(tree);
   tree.holeY = holeY;
   tree.fallAngle = fallAngle;
   tree.fallProgress = 0;

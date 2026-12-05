@@ -1,10 +1,14 @@
 import * as THREE from 'three';
-import { nearestWrappedPosition } from './forest.js';
+import { nearestWrappedPosition, wrapCoordinate } from './forest.js';
 
 export function createTreeMonster(parent, texture = null) {
   const monster = new THREE.Group();
   monster.name = 'tree_monster';
-  monster.userData.worldPosition = { x: 13, z: -13 };
+  monster.userData.worldPosition = { x: 12, z: 14 };
+  monster.userData.hear = (position) => {
+    monster.userData.target = { x: wrapCoordinate(position.x), z: wrapCoordinate(position.z) };
+  };
+  monster.userData.arms = [];
   const bark = new THREE.MeshLambertMaterial({ color: 0x49453a, flatShading: true, map: texture });
   const mouth = new THREE.MeshBasicMaterial({ color: 0x190403 });
   const teeth = new THREE.MeshBasicMaterial({ color: 0xaaa08a });
@@ -27,6 +31,7 @@ export function createTreeMonster(parent, texture = null) {
     const arm = new THREE.Group();
     arm.position.set(side * .26, 3.82, 0);
     monster.add(arm);
+    monster.userData.arms.push(arm);
     piece(new THREE.CylinderGeometry(.1, .075, 1.55, 5), bark, side * .3, -.73, 0, side * .38, arm);
     piece(new THREE.CylinderGeometry(.075, .045, 1.48, 5), bark, side * .56, -2.14, .03, side * -.04, arm);
     for (let finger = 0; finger < 3; finger++) {
@@ -43,8 +48,36 @@ export function createTreeMonster(parent, texture = null) {
   return monster;
 }
 
-export function updateTreeMonster(monster, cameraPosition) {
-  const position = nearestWrappedPosition(monster.userData.worldPosition, cameraPosition);
+export function updateTreeMonster(monster, cameraPosition, delta = null) {
+  const state = monster.userData;
+  const now = performance.now();
+  const dt = delta ?? (state.lastUpdate === undefined ? 0 : Math.min(.1, (now - state.lastUpdate) / 1000));
+  state.lastUpdate = now;
+  const current = state.worldPosition;
+  let moving = false;
+  if (state.target && dt > 0) {
+    const dx = wrapCoordinate(state.target.x - current.x);
+    const dz = wrapCoordinate(state.target.z - current.z);
+    const distance = Math.hypot(dx, dz);
+    if (distance > 4) {
+      const step = Math.min(distance - 4, dt * .7);
+      const nextX = wrapCoordinate(current.x + dx / distance * step);
+      const nextZ = wrapCoordinate(current.z + dz / distance * step);
+      // O abrigo continua seguro enquanto o monstro observa do lado de fora.
+      if (Math.abs(nextX) > 5.5 || Math.abs(nextZ) > 4.5) {
+        current.x = nextX;
+        current.z = nextZ;
+        moving = true;
+      }
+    }
+  }
+  const position = nearestWrappedPosition(current, cameraPosition);
   monster.position.set(position.x, 0, position.z);
   monster.visible = Math.hypot(position.x - cameraPosition.x, position.z - cameraPosition.z) < 52;
+  monster.rotation.y = Math.atan2(cameraPosition.x - position.x, cameraPosition.z - position.z);
+  state.walkTime = (state.walkTime ?? 0) + (moving ? dt : 0);
+  monster.rotation.z = moving ? Math.sin(state.walkTime * 2.5) * .025 : 0;
+  for (let i = 0; i < state.arms.length; i++) {
+    state.arms[i].rotation.x = moving ? Math.sin(state.walkTime * 2.5 + i * Math.PI) * .16 : 0;
+  }
 }

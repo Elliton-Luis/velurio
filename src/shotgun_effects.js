@@ -19,6 +19,7 @@ export class ShotgunEffects {
     this.camera.updateMatrixWorld(true);
     this.ray.camera = this.camera;
     const origin = this.camera.getWorldPosition(new THREE.Vector3());
+    this.scene.getObjectByName('tree_monster')?.userData.hear?.(origin);
     const direction = this.camera.getWorldDirection(new THREE.Vector3());
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
