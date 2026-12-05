@@ -17,6 +17,7 @@ import { collectShell, createShellPickups, nearestShell } from './shell_pickups.
 import { Axe, AXE_MOUNT } from './axe.js';
 import { createAxeModel, createAxeMount, updateAxeModel } from './axe_visual.js';
 import { AxeEffects } from './axe_effects.js';
+import { canUseFridge, createFridge, enterFridge, exitFridge, stepFridge } from './fridge.js';
 import { createMoonVoice } from './moon_voice.js';
 
 const container = document.querySelector('#game');
@@ -173,6 +174,8 @@ makeBreakableLamp(ceilingLamp, roomLight, (sound) => shotgunEffects.sound(sound)
 const door = createDoor(scene, materials.wood.map, materials.tv.map);
 makeBreakableDoor(door, (sound) => shotgunEffects.sound(sound));
 boxes.push(door.collider);
+const fridge = createFridge(scene, materials.tv.map);
+boxes.push(fridge.collider);
 
 const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
 let occupiedSeat = null;
@@ -207,7 +210,13 @@ function setActiveWeapon(next) {
 document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) {
-    if (occupiedSeat) {
+    if (fridge.occupied) {
+      exitFridge(fridge, player);
+      shotgunView.visible = activeWeapon === 'shotgun';
+      axeView.visible = activeWeapon === 'axe';
+      easingCamera = true;
+      shotgunEffects.sound('wood');
+    } else if (occupiedSeat) {
       standUp(player, occupiedSeat);
       occupiedSeat = null;
       easingCamera = true;
@@ -217,6 +226,13 @@ document.addEventListener('keydown', (event) => {
         radioError = false;
         voiceSample.volume = radioVolume(camera.position);
         toggleRadio(voiceSample).catch(() => { radioError = true; });
+      } else if (canUseFridge(fridge, player) && enterFridge(fridge, player)) {
+        shotgunView.visible = false;
+        axeView.visible = false;
+        blocking = false;
+        fireHeld = false;
+        easingCamera = true;
+        shotgunEffects.sound('wood');
       } else if (pickupChoice()?.kind === 'gun' && shotgun.pickUp(player)) {
         scene.remove(shotgunPickup);
         activeWeapon = 'shotgun';
@@ -269,7 +285,7 @@ document.addEventListener('wheel', (event) => {
 }, { passive: true });
 document.addEventListener('contextmenu', (event) => { if (document.pointerLockElement === renderer.domElement) event.preventDefault(); });
 document.addEventListener('mousedown', (event) => {
-  if (document.pointerLockElement !== renderer.domElement) return;
+  if (document.pointerLockElement !== renderer.domElement || fridge.occupied) return;
   if (event.button === 2 && (activeWeapon === 'axe' || activeWeapon === 'shotgun')) {
     blocking = true;
     return;
@@ -332,7 +348,8 @@ function frame(now) {
       if (wasReloading && (shotgun.loaded > loadedBefore || !shotgun.reloading)) shotgunEffects.sound('reload');
       if (axe.update(1 / 60).hitFrame) axeEffects.strike();
       stepDoor(door, player, 1 / 60);
-      if (!occupiedSeat) {
+      stepFridge(fridge, 1 / 60);
+      if (!occupiedSeat && !fridge.occupied) {
         stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
           strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued,
           crouch: crouchToggled,
@@ -349,7 +366,7 @@ function frame(now) {
       accumulator -= 1 / 60;
     }
   } else accumulator = 0;
-  cameraTarget.set(player.x, occupiedSeat ? 1.2 : player.y + (player.eyeHeight ?? PLAYER.eyeHeight), player.z);
+  cameraTarget.set(player.x, occupiedSeat ? 1.2 : fridge.occupied ? 1.32 : player.y + (player.eyeHeight ?? PLAYER.eyeHeight), fridge.occupied ? player.z + .08 : player.z);
   if (easingCamera) {
     camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 10));
     if (camera.position.distanceToSquared(cameraTarget) < .0001) easingCamera = false;
@@ -375,17 +392,20 @@ function frame(now) {
   stepFallingShards(dt);
   stepBrokenPosts(exterior.userData.streetlights, dt);
   stepFallenTrees(exterior.userData.forest, dt);
-  const nearby = !occupiedSeat && nearestSeat(player);
-  const pickup = !occupiedSeat && pickupChoice();
-  const nearAxeMount = !occupiedSeat && axe.canInteractMount(player) && (!axe.owned || activeWeapon === 'axe');
-  const nearRadio = !occupiedSeat && isNearRadio(player);
-  const nearDoor = Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
-  const prompt = document.pointerLockElement !== renderer.domElement ? '' : occupiedSeat ? '[E] Levantar'
-    : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
-      : pickup?.kind === 'gun' ? '[E] Pegar espingarda'
-        : nearAxeMount ? (axe.owned ? '[E] Guardar machado' : '[E] Pegar machado')
-          : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`
-            : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
+  const nearby = !occupiedSeat && !fridge.occupied && nearestSeat(player);
+  const pickup = !occupiedSeat && !fridge.occupied && pickupChoice();
+  const nearFridge = !occupiedSeat && !fridge.occupied && canUseFridge(fridge, player);
+  const nearAxeMount = !occupiedSeat && !fridge.occupied && axe.canInteractMount(player) && (!axe.owned || activeWeapon === 'axe');
+  const nearRadio = !occupiedSeat && !fridge.occupied && isNearRadio(player);
+  const nearDoor = !fridge.occupied && Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
+  const prompt = document.pointerLockElement !== renderer.domElement ? '' : fridge.occupied ? '[E] Sair da geladeira'
+    : occupiedSeat ? '[E] Levantar'
+      : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
+        : nearFridge ? '[E] Esconder na geladeira'
+          : pickup?.kind === 'gun' ? '[E] Pegar espingarda'
+            : nearAxeMount ? (axe.owned ? '[E] Guardar machado' : '[E] Pegar machado')
+              : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`
+                : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   if (!voiceSample.paused) voiceSample.volume = radioVolume(camera.position);
   const radioCaption = !voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '';
