@@ -48,8 +48,9 @@ export function createAxeMount(woodMap, metalMap) {
 
 export function updateAxeModel(model, swingProgress, swinging, blocking = false) {
   if (blocking && !swinging) {
-    model.position.set(.06, -.18, -.42);
-    model.rotation.set(.1, .35, .95);
+    // Bloqueia de lado na horizontal com a lâmina apontada para baixo.
+    model.position.set(.04, -.16, -.4);
+    model.rotation.set(-Math.PI / 2, .12, Math.PI / 2 - .15);
     return;
   }
   if (!swinging) {

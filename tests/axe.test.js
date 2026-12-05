@@ -40,7 +40,8 @@ test('machado pode ser pego na parede, golpear e ser guardado de volta na parede
   assert.ok(mount.userData.axeMesh);
   assert.equal(mount.userData.axeMesh.rotation.x, -Math.PI / 2);
   updateAxeModel(model, 0, false, true);
-  assert.equal(model.rotation.z, .95);
+  assert.equal(model.rotation.x, -Math.PI / 2);
+  assert.ok(Math.abs(model.rotation.z - (Math.PI / 2 - .15)) < 1e-6);
   updateAxeModel(model, .35, true);
   assert.notEqual(model.rotation.x, .18);
 
