@@ -12,6 +12,20 @@ const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
 const status = document.querySelector('#status');
 const interaction = document.querySelector('#interaction');
+const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3`);
+voiceSample.preload = 'none';
+const voiceButton = document.querySelector('#play-radio-sample');
+voiceButton.addEventListener('click', () => {
+  if (!voiceSample.paused) {
+    voiceSample.pause();
+    voiceSample.currentTime = 0;
+    voiceButton.textContent = 'Ouvir teste de voz';
+    return;
+  }
+  voiceSample.play().then(() => { voiceButton.textContent = 'Parar teste de voz'; })
+    .catch(() => { status.textContent = 'Não foi possível reproduzir o áudio.'; });
+});
+voiceSample.addEventListener('ended', () => { voiceButton.textContent = 'Ouvir teste de voz'; });
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = false;
 renderer.setPixelRatio(0.65);
