@@ -8,11 +8,13 @@ import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
 import { wrapPlayer } from './forest.js';
 import { isNearRadio, radioVolume, toggleRadio } from './radio.js';
+import { RADIO_SUBTITLES, subtitleAt } from './subtitles.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
 const status = document.querySelector('#status');
 const interaction = document.querySelector('#interaction');
+const subtitle = document.querySelector('#subtitle');
 const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
 let radioError = false;
@@ -204,6 +206,8 @@ function frame(now) {
       : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   if (!voiceSample.paused) voiceSample.volume = radioVolume(camera.position);
+  const caption = !voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '';
+  if (subtitle.textContent !== caption) subtitle.textContent = caption;
   updateExteriorLOD(exterior, camera.position);
   renderer.render(scene, camera);
 }

@@ -14,7 +14,7 @@ npm run dev
 
 Abra o endereço exibido no terminal, clique em **Entrar** e use **WASD**, mouse e espaço. **E** interage com a porta, o sofá e o rádio; **Esc** libera o cursor.
 
-Ao interagir com o rádio da sala, ele reproduz uma amostra temporária em inglês, gerada com a voz `en-GB-RyanNeural` do serviço de voz do Microsoft Edge por meio da ferramenta `edge-tts`. O som diminui com a distância. O arquivo local `public/audio/radio_teste.mp3` não precisa de conexão para ser reproduzido.
+Ao interagir com o rádio da sala, ele reproduz uma amostra temporária em inglês com legendas em português, gerada com a voz `en-GB-RyanNeural` do serviço de voz do Microsoft Edge por meio da ferramenta `edge-tts`. O som diminui com a distância. O arquivo local `public/audio/radio_teste.mp3` não precisa de conexão para ser reproduzido. As falas devem ter legendas sincronizadas em português brasileiro; as legendas do rádio ficam em `src/subtitles.js`.
 
 Para verificar a versão de produção: `npm run build`.
 
