@@ -16,9 +16,9 @@ export function createMoonEye() {
     eye.add(mesh);
   };
 
-  // Uma única abertura enorme, com pálpebras contraídas e esclera exposta.
-  surface('moon_socket', [[-2.12, .05], [-1.8, .95], [-1.25, 1.52], [-.56, 1.7], [0, 1.47], [.56, 1.7], [1.25, 1.52], [1.8, .95], [2.12, .05], [1.77, -.91], [1.14, -1.46], [0, -1.68], [-1.14, -1.46], [-1.77, -.91]], 0x310302, 2.42);
-  surface('moon_sclera', [[-1.94, .04], [-1.64, .79], [-1.14, 1.23], [-.55, 1.32], [0, 1.13], [.55, 1.32], [1.14, 1.23], [1.64, .79], [1.94, .04], [1.64, -.78], [1.04, -1.21], [0, -1.43], [-1.04, -1.21], [-1.64, -.78]], 0xd8ac96, 2.44);
+  // A abertura arredondada deixa o olho arregalado, sem franzir a pálpebra.
+  surface('moon_socket', [[-2.12, .05], [-1.8, .95], [-1.25, 1.52], [-.56, 1.75], [0, 1.82], [.56, 1.75], [1.25, 1.52], [1.8, .95], [2.12, .05], [1.77, -.91], [1.14, -1.46], [0, -1.68], [-1.14, -1.46], [-1.77, -.91]], 0x310302, 2.42);
+  surface('moon_sclera', [[-1.94, .04], [-1.64, .86], [-1.14, 1.34], [-.55, 1.53], [0, 1.6], [.55, 1.53], [1.14, 1.34], [1.64, .86], [1.94, .04], [1.64, -.78], [1.04, -1.21], [0, -1.43], [-1.04, -1.21], [-1.64, -.78]], 0xd8ac96, 2.44);
 
   // Veias ramificadas são triângulos reunidos em um único desenho.
   const branches = [
@@ -53,6 +53,11 @@ export function createMoonEye() {
   veins.name = 'moon_veins';
   veins.userData.shotgunIgnore = true;
   eye.add(veins);
-  surface('moon_brow', [[-2.05, .4], [-1.73, 1.2], [-1.08, 1.72], [-.45, 1.78], [0, 1.48], [.45, 1.78], [1.08, 1.72], [1.73, 1.2], [2.05, .4], [1.54, .88], [.99, 1.2], [.52, 1.15], [0, .93], [-.52, 1.15], [-.99, 1.2], [-1.54, .88]], 0x510805, 2.48);
+  surface('moon_brow', [[-2.05, .4], [-1.73, 1.2], [-1.08, 1.72], [-.45, 1.91], [0, 1.97], [.45, 1.91], [1.08, 1.72], [1.73, 1.2], [2.05, .4], [1.64, .86], [1.14, 1.34], [.55, 1.53], [0, 1.6], [-.55, 1.53], [-1.14, 1.34], [-1.64, .86]], 0x510805, 2.48);
+  const pupil = new THREE.Mesh(new THREE.CircleGeometry(.13, 12), new THREE.MeshBasicMaterial({ color: 0x130403, fog: false }));
+  pupil.name = 'moon_pupil';
+  pupil.position.z = 2.49;
+  pupil.userData.shotgunIgnore = true;
+  eye.add(pupil);
   return eye;
 }
