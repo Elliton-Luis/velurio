@@ -14,17 +14,17 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9daaa2);
-scene.fog = new THREE.Fog(0x9daaa2, 34, 95);
+scene.background = new THREE.Color(0x17212b);
+scene.fog = new THREE.Fog(0x17212b, 7, 36);
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 100);
 camera.rotation.order = 'YXZ';
-scene.add(new THREE.HemisphereLight(0xdbe2cf, 0x514536, 1.05));
-const sunlight = new THREE.DirectionalLight(0xffe7b7, 1.05);
-sunlight.position.set(-5, 8, -4);
-scene.add(sunlight);
-const fill = new THREE.DirectionalLight(0x9bb3c0, 0.42);
-fill.position.set(4, 4, 5);
-scene.add(fill);
+scene.add(new THREE.HemisphereLight(0x9aaac4, 0x34302e, 0.8));
+const moonlight = new THREE.DirectionalLight(0x8a9dbd, 0.5);
+moonlight.position.set(-5, 8, -4);
+scene.add(moonlight);
+const roomLight = new THREE.PointLight(0xe5c898, 15, 12);
+roomLight.position.set(0, 3, 0);
+scene.add(roomLight);
 
 const material = (color, map = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true });
 const materials = {
@@ -34,11 +34,11 @@ const materials = {
   wood: material(0xffffff, makeTexture('wood', 1, 1)),
   trim: material(0x554639), ceiling: material(0x8c8b7c),
   tv: material(0x494844), screen: new THREE.MeshBasicMaterial({ color: 0x252e2e }),
-  glass: new THREE.MeshBasicMaterial({ color: 0xa3c2c4, transparent: true, opacity: 0.12, depthWrite: false }),
+  glass: new THREE.MeshBasicMaterial({ color: 0x98acbd, transparent: true, opacity: 0.08, depthWrite: false }),
 };
 createExterior(scene);
 const boxes = [];
-function box(x, y, z, w, h, d, mat, solid = false) {
+function box(x, y, z, w, h, d, mat, solid = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);
   scene.add(mesh);
