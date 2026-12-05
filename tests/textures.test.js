@@ -37,7 +37,9 @@ test('árvores compartilham atlas granulado com regiões distintas para folhas e
     const tree = forest.trees[0];
     fellTree(forest, tree, 1.4, 0);
     const trunk = tree.fallenMesh.userData.fallArm.children[0];
-    assert.equal(trunk.material.map, material.map);
+    const barkMaterial = Array.isArray(trunk.material) ? trunk.material[0] : trunk.material;
+    assert.equal(barkMaterial.map, material.map);
+    assert.ok(trunk.material[1].color.getHex() > barkMaterial.color.getHex(), 'miolo do corte deve ser mais claro que a casca');
     const trunkUvs = Array.from({ length: trunk.geometry.getAttribute('uv').count }, (_, i) => trunk.geometry.getAttribute('uv').getY(i));
     assert.ok(trunkUvs.every((v) => v < .5));
   } finally {

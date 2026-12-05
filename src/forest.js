@@ -150,33 +150,50 @@ export function createForest(parent) {
 }
 
 function buildCarvedTrunkGeometry(depth = .88) {
-  const geo = new THREE.CylinderGeometry(.14, .28, 4.05, 8, 12).toNonIndexed();
-  remapAtlasUv(geo, 'bark');
-  const pos = geo.getAttribute('position');
-  const colors = new Float32Array(pos.count * 3);
-  const bark = new THREE.Color(0x262823);
-  const wood = new THREE.Color(0x9c7f58);
+  const raw = new THREE.CylinderGeometry(.14, .28, 4.05, 8, 12).toNonIndexed();
+  remapAtlasUv(raw, 'bark');
+  const rawPos = raw.getAttribute('position');
+  const rawUv = raw.getAttribute('uv');
   const cutLocalY = -.95;
   const halfH = .22;
 
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const dy = Math.abs(y - cutLocalY);
-    if (z > .02 && dy < halfH) {
-      const t = 1 - dy / halfH;
-      pos.setZ(i, z * (1 - depth * t));
-      const shade = 1 - t * .45;
-      colors[i * 3] = wood.r * shade;
-      colors[i * 3 + 1] = wood.g * shade;
-      colors[i * 3 + 2] = wood.b * shade;
-    } else {
-      colors[i * 3] = bark.r;
-      colors[i * 3 + 1] = bark.g;
-      colors[i * 3 + 2] = bark.b;
+  const barkPos = [];
+  const barkUv = [];
+  const woodPos = [];
+  const woodUv = [];
+
+  for (let i = 0; i < rawPos.count; i += 3) {
+    let inDent = 0;
+    const tri = [];
+    for (let k = 0; k < 3; k++) {
+      const idx = i + k;
+      const x = rawPos.getX(idx);
+      const y = rawPos.getY(idx);
+      let z = rawPos.getZ(idx);
+      const dy = Math.abs(y - cutLocalY);
+      if (z > .02 && dy < halfH) {
+        const t = 1 - dy / halfH;
+        z *= 1 - depth * t;
+        inDent++;
+      }
+      tri.push([x, y, z, rawUv.getX(idx), rawUv.getY(idx)]);
+    }
+    const targetPos = inDent >= 2 ? woodPos : barkPos;
+    const targetUv = inDent >= 2 ? woodUv : barkUv;
+    for (const [x, y, z, u, v] of tri) {
+      targetPos.push(x, y, z);
+      targetUv.push(u, v);
     }
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  raw.dispose();
+
+  const geo = new THREE.BufferGeometry();
+  const barkCount = barkPos.length / 3;
+  const woodCount = woodPos.length / 3;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([...barkPos, ...woodPos], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([...barkUv, ...woodUv], 2));
+  geo.addGroup(0, barkCount, 0);
+  geo.addGroup(barkCount, woodCount, 1);
   geo.computeVertexNormals();
   return geo;
 }
@@ -187,15 +204,14 @@ function buildFallenTreeMesh(tree, forestTexture = null, showHole = true) {
   pivot.position.y = .15;
   group.add(pivot);
 
-  const trunkMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: forestTexture, flatShading: true });
   const barkMat = new THREE.MeshLambertMaterial({ color: 0x262823, map: forestTexture, flatShading: true });
   const leafColor = tree.type === 0 ? 0x22332a : tree.type === 1 ? 0x2c3b30 : 0x2b382d;
   const leafMat = new THREE.MeshLambertMaterial({ color: leafColor, map: forestTexture, flatShading: true });
-  const innerWoodMat = new THREE.MeshLambertMaterial({ color: 0x9c7f58, flatShading: true });
+  const innerWoodMat = new THREE.MeshLambertMaterial({ color: 0xd6b482, flatShading: true });
 
-  // Tronco principal com entalhe em V esculpido diretamente na geometria.
+  // Tronco principal com entalhe em V de madeira clara exposta esculpido na geometria.
   const trunkGeo = showHole ? buildCarvedTrunkGeometry(.88) : buildCarvedTrunkGeometry(.82);
-  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  const trunk = new THREE.Mesh(trunkGeo, [barkMat, innerWoodMat]);
   trunk.position.y = 1.95;
   trunk.userData.attachImpact = true;
   pivot.add(trunk);
