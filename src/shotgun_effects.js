@@ -67,7 +67,11 @@ export class ShotgunEffects {
     if (!AudioContext) return;
     this.audio ||= new AudioContext();
     if (this.audio.state === 'suspended') this.audio.resume().catch(() => {});
-    const duration = kind === 'shot' ? .24 : kind === 'glass' ? .18 : kind === 'wood' ? .16 : kind === 'metal' ? .15 : .07;
+    if (kind === 'glass') {
+      this.playGlassBreak();
+      return;
+    }
+    const duration = kind === 'shot' ? .24 : kind === 'wood' ? .16 : kind === 'metal' ? .15 : .07;
     const buffer = this.audio.createBuffer(1, Math.floor(this.audio.sampleRate * duration), this.audio.sampleRate);
     const samples = buffer.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / (samples.length * .2));
@@ -75,12 +79,71 @@ export class ShotgunEffects {
     const filter = this.audio.createBiquadFilter();
     const gain = this.audio.createGain();
     source.buffer = buffer;
-    filter.type = kind === 'glass' ? 'highpass' : kind === 'metal' ? 'bandpass' : 'lowpass';
-    filter.frequency.value = kind === 'shot' ? 1100 : kind === 'glass' ? 3200 : kind === 'wood' ? 680 : kind === 'metal' ? 1900 : 2600;
-    gain.gain.value = kind === 'shot' ? .6 : kind === 'glass' ? .22 : kind === 'wood' ? .28 : kind === 'metal' ? .24 : .16;
+    filter.type = kind === 'metal' ? 'bandpass' : 'lowpass';
+    filter.frequency.value = kind === 'shot' ? 1100 : kind === 'wood' ? 680 : kind === 'metal' ? 1900 : 2600;
+    gain.gain.value = kind === 'shot' ? .6 : kind === 'wood' ? .28 : kind === 'metal' ? .24 : .16;
     source.connect(filter).connect(gain).connect(this.audio.destination);
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
     source.start();
+  }
+
+  playGlassBreak() {
+    const ctx = this.audio;
+    const now = ctx.currentTime;
+
+    // Estalo inicial agudo do vidro rompendo.
+    const crackLen = Math.floor(ctx.sampleRate * .14);
+    const crackBuf = ctx.createBuffer(1, crackLen, ctx.sampleRate);
+    const crackData = crackBuf.getChannelData(0);
+    for (let i = 0; i < crackLen; i++) crackData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (crackLen * .18));
+    const crackSrc = ctx.createBufferSource();
+    const crackFilter = ctx.createBiquadFilter();
+    const crackGain = ctx.createGain();
+    crackSrc.buffer = crackBuf;
+    crackFilter.type = 'highpass';
+    crackFilter.frequency.value = 2400;
+    crackGain.gain.setValueAtTime(.46, now);
+    crackGain.gain.exponentialRampToValueAtTime(.001, now + .14);
+    crackSrc.connect(crackFilter).connect(crackGain).connect(ctx.destination);
+    crackSrc.onended = () => { crackSrc.disconnect(); crackFilter.disconnect(); crackGain.disconnect(); };
+    crackSrc.start(now);
+
+    // Cascata de tilintares cristalinos dos cacos caindo.
+    const freqs = [3120, 4480, 2740, 5310, 3890, 6120, 3420, 4870, 2950];
+    for (let i = 0; i < freqs.length; i++) {
+      const start = now + .025 + i * .045 + Math.random() * .025;
+      const dur = .065 + Math.random() * .05;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freqs[i] * (.94 + Math.random() * .12), start);
+      gain.gain.setValueAtTime(.15 - i * .009, start);
+      gain.gain.exponentialRampToValueAtTime(.001, start + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+      osc.start(start);
+      osc.stop(start + dur);
+    }
+
+    // Chiado seco de estilhaços no chão após o impacto.
+    const tailLen = Math.floor(ctx.sampleRate * .38);
+    const tailBuf = ctx.createBuffer(1, tailLen, ctx.sampleRate);
+    const tailData = tailBuf.getChannelData(0);
+    for (let i = 0; i < tailLen; i++) {
+      tailData[i] = (Math.random() < .35 ? Math.random() * 2 - 1 : 0) * Math.exp(-i / (tailLen * .32));
+    }
+    const tailSrc = ctx.createBufferSource();
+    const tailFilter = ctx.createBiquadFilter();
+    const tailGain = ctx.createGain();
+    tailSrc.buffer = tailBuf;
+    tailFilter.type = 'bandpass';
+    tailFilter.frequency.value = 4800;
+    tailFilter.Q.value = 1.4;
+    tailGain.gain.setValueAtTime(.25, now + .04);
+    tailGain.gain.exponentialRampToValueAtTime(.001, now + .42);
+    tailSrc.connect(tailFilter).connect(tailGain).connect(ctx.destination);
+    tailSrc.onended = () => { tailSrc.disconnect(); tailFilter.disconnect(); tailGain.disconnect(); };
+    tailSrc.start(now + .04);
   }
 
   update(dt) {

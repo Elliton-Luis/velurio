@@ -5,7 +5,7 @@ import { Shotgun, SHOTGUN } from '../src/shotgun.js';
 import { createShotgunModel, updateShotgunModel } from '../src/shotgun_visual.js';
 import { ShotgunEffects } from '../src/shotgun_effects.js';
 import { collectShell, createShellPickups, nearestShell } from '../src/shell_pickups.js';
-import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, stepBrokenPosts } from '../src/breakables.js';
+import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, stepBrokenPosts, stepFallingShards } from '../src/breakables.js';
 import { createExterior, updateExteriorLOD } from '../src/exterior.js';
 import { makeBreakableForest, stepFallenTrees } from '../src/forest.js';
 
@@ -181,6 +181,15 @@ test('o tiro quebra a janela e atinge a TV mesmo com sprite 2D na cena', () => {
   assert.equal(tvState.broken, true);
   assert.equal(colliders.length, 0);
   assert.ok(sound > 0);
+  assert.ok(glassState.shards.length >= 10);
+  assert.ok(tvState.shards.length >= 10);
+  const initialGlassZ = glassState.shards[0].position.z;
+  const initialTvZ = tvState.shards[0].position.z;
+  for (let i = 0; i < 60; i++) stepFallingShards(1 / 60);
+  assert.ok(glassState.shards[0].position.z < initialGlassZ, 'cacos da janela devem voar para fora');
+  assert.ok(tvState.shards[0].position.z > initialTvZ, 'cacos da TV devem voar para fora da tela');
+  assert.equal(glassState.shards[0].position.y, .02);
+  assert.equal(tvState.shards[0].position.y, .02);
 });
 
 test('marcas de impacto infinitas permanecem para sempre e escopeta tem dois buracos de câmara', () => {
@@ -217,6 +226,10 @@ test('sofá fica furado, rádio e luminária quebram permanentemente e porta rec
   cushion.userData.onShot({ point: new THREE.Vector3(.2, .25, 0), object: cushion }, new THREE.Vector3(0, 0, -1));
   assert.equal(sofa.hits, 2);
   assert.equal(sofa.holes.length, 2);
+  for (const hole of sofa.holes) {
+    assert.ok(hole.children.length >= 4, 'cada buraco deve soltar múltiplos tufos de preenchimento');
+    for (const child of hole.children) assert.equal(child.userData.shotgunImpact, true);
+  }
 
   const radioBody = new THREE.Mesh(new THREE.BoxGeometry(.7, .3, .3), new THREE.MeshBasicMaterial());
   const radioScreen = new THREE.Mesh(new THREE.BoxGeometry(.3, .2, .02), new THREE.MeshBasicMaterial());
@@ -277,4 +290,31 @@ test('poste quebra e cai permanentemente e árvore atingida fica com buraco e ca
   assert.ok(tree.fallenMesh.userData.fallArm.rotation.x > 1.2);
   updateExteriorLOD(exterior, new THREE.Vector3(10, 1.6, 10), true);
   assert.equal(tree.fallen, true);
+});
+
+test('sofá gera 4 tipos de buracos conforme o lugar, com rotação aleatória e mais preenchimento', () => {
+  const scene = new THREE.Scene();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.7, .48, 1.1), new THREE.MeshBasicMaterial());
+  const backrest = new THREE.Mesh(new THREE.BoxGeometry(2.7, .9, .25), new THREE.MeshBasicMaterial());
+  const armrest = new THREE.Mesh(new THREE.BoxGeometry(.22, .62, 1.15), new THREE.MeshBasicMaterial());
+  const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.12, .13, .74), new THREE.MeshBasicMaterial());
+  scene.add(base, backrest, armrest, cushion);
+
+  const sofa = makeBreakableSofa([base, backrest, armrest, cushion], scene);
+  for (let i = 0; i < 12; i++) {
+    armrest.userData.onShot({ point: new THREE.Vector3(-2.48, .6, .5), object: armrest }, new THREE.Vector3(-1, 0, 0));
+    base.userData.onShot({ point: new THREE.Vector3(-1.2, .25, .05), object: base }, new THREE.Vector3(0, 0, 1));
+    backrest.userData.onShot({ point: new THREE.Vector3(-1.2, .85, .95), object: backrest }, new THREE.Vector3(0, 0, 1));
+    cushion.userData.onShot({ point: new THREE.Vector3(-.58, .62, .48), object: cushion }, new THREE.Vector3(0, -1, 0));
+  }
+
+  const types = new Set(sofa.holes.map((h) => h.userData.holeType));
+  assert.deepEqual([...types].sort(), [0, 1, 2, 3]);
+
+  const rotations = new Set(sofa.holes.map((h) => h.children[0].rotation.z.toFixed(4)));
+  assert.ok(rotations.size > 10, 'buracos devem rotacionar aleatoriamente');
+
+  for (const hole of sofa.holes) {
+    assert.ok(hole.children.length >= 4, 'cada buraco deve soltar mais preenchimento');
+  }
 });

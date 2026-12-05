@@ -6,7 +6,7 @@ import { createExterior, updateExteriorLOD } from './exterior.js';
 import { createBakedBox } from './baked_lighting.js';
 import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
-import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, stepBrokenPosts } from './breakables.js';
+import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, stepBrokenPosts, stepFallingShards } from './breakables.js';
 import { makeBreakableForest, stepFallenTrees, wrapPlayer } from './forest.js';
 import { isNearRadio, radioVolume, toggleRadio } from './radio.js';
 import { RADIO_SUBTITLES, subtitleAt } from './subtitles.js';
@@ -303,6 +303,7 @@ function frame(now) {
     weaponHud.textContent = `CARTUCHOS  ${shotgun.reserve} / ${SHOTGUN.totalAmmo}`;
   }
   shotgunEffects.update(dt);
+  stepFallingShards(dt);
   stepBrokenPosts(exterior.userData.streetlights, dt);
   stepFallenTrees(exterior.userData.forest, dt);
   const nearby = !occupiedSeat && nearestSeat(player);
