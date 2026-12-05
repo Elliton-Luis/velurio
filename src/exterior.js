@@ -78,8 +78,9 @@ export function createExterior(scene) {
 
   exterior.userData.forest = createForest(exterior);
 
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd7e1d5, map: makeTexture('moon'), fog: false }));
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe6ede4, map: makeTexture('moon'), fog: false }));
   moon.name = 'moon';
+  moon.rotation.y = -Math.PI / 2 - .45;
   moon.position.set(28, 15, -55);
   exterior.add(moon);
   const pixels = new Uint8Array(64 * 64 * 4);

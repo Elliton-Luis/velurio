@@ -343,29 +343,90 @@ export function makeBreakableDoor(door, onHit = () => {}) {
   }
 }
 
+function breakPostLamp(post) {
+  if (post.userData.lampBroken) return;
+  post.userData.lampBroken = true;
+  if (post.userData.pool) post.userData.pool.visible = false;
+  if (post.userData.lamp) {
+    post.userData.lamp.material = post.userData.lamp.material.clone();
+    post.userData.lamp.material.color.set(0x2a2d2b);
+  }
+}
+
+function blowPostHead(post, pellet) {
+  if (post.userData.headBroken) return;
+  post.userData.headBroken = true;
+  breakPostLamp(post);
+  const { upper, arm, lamp } = post.userData;
+  if (!upper || !arm) return;
+  const head = new THREE.Group();
+  head.position.set(0, arm.position.y, 0);
+  upper.remove(arm);
+  arm.position.y = 0;
+  head.add(arm);
+  if (lamp && lamp.parent === upper) {
+    upper.remove(lamp);
+    lamp.position.y = -.08;
+    head.add(lamp);
+  }
+  upper.add(head);
+  const dirX = pellet ? pellet.x : 0;
+  const dirZ = pellet ? pellet.z : 1;
+  const len = Math.hypot(dirX, dirZ) || 1;
+  post.userData.fallingHead = head;
+  post.userData.headVel = new THREE.Vector3((dirX / len) * 1.8, 1.4, (dirZ / len) * 1.8);
+  post.userData.headSpin = new THREE.Vector3((Math.random() - .5) * 8, 0, (Math.random() - .5) * 8);
+  post.userData.headLanded = false;
+}
+
+function fallPost(post, colliders, pellet) {
+  post.userData.broken = true;
+  post.userData.fallProgress = 0;
+  breakPostLamp(post);
+  if (post.userData.upper) {
+    post.userData.upper.rotation.z = 0;
+    post.userData.upper.rotation.y = pellet ? Math.atan2(pellet.x, pellet.z) : 0;
+  }
+  const index = colliders.indexOf(post.userData.collider);
+  if (index >= 0) colliders.splice(index, 1);
+  if (post.userData.collider) {
+    Object.assign(post.userData.collider, { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 });
+  }
+}
+
 export function makeBreakablePost(post, colliders, onBreak = () => {}) {
-  const parts = [post.userData.stump, post.userData.pole, post.userData.arm, post.userData.lamp].filter(Boolean);
-  for (const part of parts) {
+  const postHeight = 4.3;
+  const { stump, pole, arm, lamp } = post.userData;
+
+  if (lamp) {
+    lamp.userData.attachImpact = true;
+    lamp.userData.onShot = () => {
+      breakPostLamp(post);
+      onBreak('glass');
+    };
+  }
+
+  for (const part of [stump, pole, arm].filter(Boolean)) {
     part.userData.attachImpact = true;
-    part.userData.onShot = (_hit, pellet) => {
+    part.userData.onShot = (hit, pellet) => {
       if (post.userData.broken) {
         onBreak('metal');
         return;
       }
-      post.userData.broken = true;
-      post.userData.fallProgress = 0;
-      if (post.userData.pool) post.userData.pool.visible = false;
-      if (post.userData.lamp) {
-        post.userData.lamp.material = post.userData.lamp.material.clone();
-        post.userData.lamp.material.color.set(0x2a2d2b);
-      }
-      if (post.userData.upper) {
-        post.userData.upper.rotation.y = pellet ? Math.atan2(pellet.x, pellet.z) : 0;
-      }
-      const index = colliders.indexOf(post.userData.collider);
-      if (index >= 0) colliders.splice(index, 1);
-      if (post.userData.collider) {
-        Object.assign(post.userData.collider, { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 });
+      const fallbackY = part === stump ? .22 : part === arm ? 4.25 : .5;
+      const ratio = THREE.MathUtils.clamp((hit?.point?.y ?? fallbackY) / postHeight, 0, 1);
+
+      if (ratio <= .2) {
+        fallPost(post, colliders, pellet);
+      } else if (ratio <= .4) {
+        post.userData.baseHits = (post.userData.baseHits || 0) + 1;
+        if (post.userData.baseHits >= 2) {
+          fallPost(post, colliders, pellet);
+        } else if (post.userData.upper) {
+          post.userData.upper.rotation.z = .05;
+        }
+      } else {
+        blowPostHead(post, pellet);
       }
       onBreak('metal');
     };
@@ -374,11 +435,23 @@ export function makeBreakablePost(post, colliders, onBreak = () => {}) {
 
 export function stepBrokenPosts(posts, dt) {
   for (const post of posts) {
-    if (!post.userData.broken || post.userData.fallProgress >= 1) continue;
-    post.userData.fallProgress = Math.min(1, post.userData.fallProgress + dt * 1.6);
-    const eased = post.userData.fallProgress * post.userData.fallProgress;
-    if (post.userData.upper) {
-      post.userData.upper.rotation.x = eased * (Math.PI / 2 - .1);
+    if (post.userData.broken && post.userData.fallProgress < 1) {
+      post.userData.fallProgress = Math.min(1, post.userData.fallProgress + dt * 1.6);
+      const eased = post.userData.fallProgress * post.userData.fallProgress;
+      if (post.userData.upper) {
+        post.userData.upper.rotation.x = eased * (Math.PI / 2 - .1);
+      }
+    }
+    const head = post.userData.fallingHead;
+    if (head && !post.userData.headLanded) {
+      post.userData.headVel.y -= 9.8 * dt;
+      head.position.addScaledVector(post.userData.headVel, dt);
+      head.rotation.x += post.userData.headSpin.x * dt;
+      head.rotation.z += post.userData.headSpin.z * dt;
+      if (head.position.y <= -.37) {
+        head.position.y = -.37;
+        post.userData.headLanded = true;
+      }
     }
   }
 }

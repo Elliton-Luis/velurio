@@ -36,18 +36,60 @@ export function makeTexture(kind, repeatX = 1, repeatY = 1) {
       ctx.fillStyle = rand() > 0.5 ? 'rgba(25,30,22,.12)' : 'rgba(175,168,134,.09)';
       ctx.fillRect(rand() * 128, rand() * 128, 2 + rand() * 5, 2 + rand() * 5);
     }
+  } else if (kind === 'moon') {
+    // Superfície lunar realista em estilo retrô: terras altas claras, mares escuros e crateras.
+    ctx.fillStyle = '#d4d8d0'; ctx.fillRect(0, 0, 128, 128);
+    // Manchas amplas dos mares lunares (regiões basálticas escuras).
+    const maria = [
+      [44, 42, 22, 16], [62, 34, 15, 13], [78, 52, 18, 14],
+      [34, 62, 19, 20], [56, 68, 14, 11], [86, 70, 12, 10],
+      [48, 26, 12, 9], [72, 40, 11, 12],
+    ];
+    for (const [mx, my, rx, ry] of maria) {
+      for (let i = 0; i < 14; i++) {
+        const ox = mx + (rand() - .5) * rx * .9;
+        const oy = my + (rand() - .5) * ry * .9;
+        const r = (rx + ry) * (.22 + rand() * .26);
+        ctx.fillStyle = `rgba(82,88,86,${.12 + rand() * .14})`;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Textura granulada do regolito lunar.
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = rand() > .5 ? 'rgba(42,46,45,.14)' : 'rgba(242,245,236,.12)';
+      ctx.fillRect(Math.floor(rand() * 128), Math.floor(rand() * 128), 1 + Math.floor(rand() * 3), 1 + Math.floor(rand() * 2));
+    }
+    // Crateras circulares com interior sombreado e borda iluminada.
+    for (let i = 0; i < 26; i++) {
+      const cx = 14 + rand() * 100;
+      const cy = 14 + rand() * 100;
+      const cr = 1.5 + rand() * 5.2;
+      ctx.fillStyle = 'rgba(55,60,58,.32)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(242,246,238,.28)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx + .7, cy + .7, cr, Math.PI * .1, Math.PI * 1.1);
+      ctx.stroke();
+    }
+    // Sombra suave de fase/terminador para dar volume esférico real.
+    const grad = ctx.createLinearGradient(0, 0, 128, 128);
+    grad.addColorStop(0, 'rgba(255,255,248,.1)');
+    grad.addColorStop(.58, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(14,18,22,.46)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
   } else {
-    const colors = { ground: '#657363', asphalt: '#5b5e59', metal: '#7b7c75', screen: '#343b39', moon: '#deded0', glass: '#ced4d0', light: '#fff0cd' };
+    const colors = { ground: '#657363', asphalt: '#5b5e59', metal: '#7b7c75', screen: '#343b39', glass: '#ced4d0', light: '#fff0cd' };
     ctx.fillStyle = colors[kind] ?? '#77776b'; ctx.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 340; i++) {
       ctx.fillStyle = rand() > .5 ? 'rgba(24,27,22,.15)' : 'rgba(218,211,181,.1)';
       const w = kind === 'ground' ? 2 + rand() * 3 : 2 + rand() * 5;
       ctx.fillRect(Math.floor(rand() * 128), Math.floor(rand() * 128), w, 1 + Math.floor(rand() * 3));
-    }
-    if (kind === 'moon') for (let i = 0; i < 18; i++) {
-      const x = Math.floor(rand() * 128), y = Math.floor(rand() * 128), r = 2 + Math.floor(rand() * 7);
-      ctx.fillStyle = 'rgba(65,70,66,.2)'; ctx.fillRect(x, y, r * 2, r);
-      ctx.fillStyle = 'rgba(245,245,225,.16)'; ctx.fillRect(x + 1, y + r, r * 2 - 2, 1);
     }
   }
   const image = ctx.getImageData(0, 0, 128, 128);
@@ -73,16 +115,16 @@ export function makeForestTexture() {
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d');
   const rand = random(929);
-  ctx.fillStyle = '#d1d1c9'; ctx.fillRect(0, 0, 128, 64);
+  ctx.fillStyle = '#9ca195'; ctx.fillRect(0, 0, 128, 64);
   for (let i = 0; i < 1500; i++) {
     const x = Math.floor(rand() * 128), y = Math.floor(rand() * 64);
-    ctx.fillStyle = rand() < .5 ? 'rgba(38,42,32,.28)' : 'rgba(250,248,220,.25)';
+    ctx.fillStyle = rand() < .58 ? 'rgba(18,22,16,.44)' : 'rgba(195,198,175,.16)';
     ctx.fillRect(x, y, 1 + Math.floor(rand() * 3), 1 + Math.floor(rand() * 2));
   }
-  ctx.fillStyle = '#bcbcb3'; ctx.fillRect(0, 64, 128, 64);
-  for (let i = 0; i < 250; i++) {
+  ctx.fillStyle = '#7e7a72'; ctx.fillRect(0, 64, 128, 64);
+  for (let i = 0; i < 280; i++) {
     const x = Math.floor(rand() * 128), y = 64 + Math.floor(rand() * 64);
-    ctx.fillStyle = rand() < .5 ? 'rgba(35,30,25,.3)' : 'rgba(240,235,220,.18)';
+    ctx.fillStyle = rand() < .62 ? 'rgba(16,13,10,.48)' : 'rgba(175,168,154,.14)';
     ctx.fillRect(x, y, 1 + Math.floor(rand() * 2), 2 + Math.floor(rand() * 12));
   }
   const img = ctx.getImageData(0, 0, 128, 128);

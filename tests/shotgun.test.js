@@ -266,7 +266,7 @@ test('poste quebra e cai permanentemente e árvore atingida fica com buraco e ca
   const post = posts[0];
   makeBreakablePost(post, colliders);
   const initialColliders = colliders.length;
-  post.userData.pole.userData.onShot(null, new THREE.Vector3(0, 0, -1));
+  post.userData.pole.userData.onShot({ point: new THREE.Vector3(post.userData.baseX, .5, 7.2) }, new THREE.Vector3(0, 0, -1));
   assert.equal(post.userData.broken, true);
   assert.equal(post.userData.pool.visible, false);
   assert.equal(colliders.length, initialColliders - 1);
@@ -275,6 +275,33 @@ test('poste quebra e cai permanentemente e árvore atingida fica com buraco e ca
   updateExteriorLOD(exterior, new THREE.Vector3(post.userData.baseX, 1.6, 0), true);
   assert.equal(post.userData.broken, true);
   assert.equal(post.userData.collider.maxY, 0);
+
+  // 20%-40% da base cai apenas com 2 tiros.
+  const postTwoHits = posts[1];
+  makeBreakablePost(postTwoHits, colliders);
+  postTwoHits.userData.pole.userData.onShot({ point: new THREE.Vector3(postTwoHits.userData.baseX, 1.2, 7.2) }, new THREE.Vector3(0, 0, -1));
+  assert.ok(!postTwoHits.userData.broken);
+  postTwoHits.userData.pole.userData.onShot({ point: new THREE.Vector3(postTwoHits.userData.baseX, 1.2, 7.2) }, new THREE.Vector3(0, 0, -1));
+  assert.equal(postTwoHits.userData.broken, true);
+
+  // Acima de 40% estoura a cabeça do poste fora sem derrubar o tronco.
+  const postHead = posts[2];
+  makeBreakablePost(postHead, colliders);
+  postHead.userData.pole.userData.onShot({ point: new THREE.Vector3(postHead.userData.baseX, 2.8, 7.2) }, new THREE.Vector3(0, 0, -1));
+  assert.ok(!postHead.userData.broken);
+  assert.equal(postHead.userData.headBroken, true);
+  assert.equal(postHead.userData.pool.visible, false);
+  stepBrokenPosts(posts, 2);
+  assert.equal(postHead.userData.headLanded, true);
+
+  // Acertar a luz quebra só a luz.
+  const postLamp = posts[3];
+  makeBreakablePost(postLamp, colliders);
+  postLamp.userData.lamp.userData.onShot();
+  assert.equal(postLamp.userData.lampBroken, true);
+  assert.equal(postLamp.userData.pool.visible, false);
+  assert.ok(!postLamp.userData.broken);
+  assert.ok(!postLamp.userData.headBroken);
 
   const forest = exterior.userData.forest;
   makeBreakableForest(forest);

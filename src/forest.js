@@ -68,6 +68,14 @@ export function createForestLayout() {
   return trees;
 }
 
+function remapAtlasUv(geo, atlas = 'leaves') {
+  const uv = geo.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, .01 + uv.getX(i) * .98, (atlas === 'bark' ? .01 : .51) + uv.getY(i) * .48);
+  }
+  return geo;
+}
+
 function buildTreeGeometry(type, level) {
   const parts = [];
   const part = (geometry, color, x, y, z, scaleX = 1, scaleY = 1, scaleZ = 1, atlas = 'leaves') => {
@@ -75,29 +83,29 @@ function buildTreeGeometry(type, level) {
     geometry.dispose();
     geo.scale(scaleX, scaleY, scaleZ);
     geo.translate(x, y, z);
-    const uv = geo.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, .01 + uv.getX(i) * .98, (atlas === 'bark' ? .01 : .51) + uv.getY(i) * .48);
-    }
+    remapAtlasUv(geo, atlas);
     const c = new THREE.Color(color);
     const colors = new Float32Array(geo.getAttribute('position').count * 3);
     for (let i = 0; i < colors.length; i += 3) { colors[i] = c.r; colors[i + 1] = c.g; colors[i + 2] = c.b; }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     parts.push(geo);
   };
-  part(new THREE.CylinderGeometry(.14, .28, 4.2, level < 3 ? 6 : 4), 0x373b35, 0, 2.1, 0, 1, 1, 1, 'bark');
+  part(new THREE.CylinderGeometry(.14, .28, 4.2, level < 3 ? 6 : 4), 0x262823, 0, 2.1, 0, 1, 1, 1, 'bark');
   if (type < 2) {
     const layers = [4, 4, 3, 3, 2, 1][level];
+    const baseColor = new THREE.Color(type === 0 ? 0x22332a : 0x2c3b30);
     for (let i = 0; i < layers; i++) {
       const tier = layers === 1 ? 1.5 : i * 3 / (layers - 1);
       const y = 3 + tier * .72, radius = 1.5 - tier * .22;
       const height = layers === 1 ? 4.56 : 2.4 + (4 - layers) * .35;
-      part(new THREE.ConeGeometry(radius, height, level < 3 ? 7 : 5), type === 0 ? 0x354b3f : 0x455749, 0, y, 0);
+      const shade = baseColor.clone().multiplyScalar(.78 + .22 * (i / Math.max(1, layers - 1)));
+      part(new THREE.ConeGeometry(radius, height, level < 3 ? 7 : 5), shade, 0, y, 0);
     }
   } else {
-    const crowns = [[0, 4.1, 0, 1.4], [-.85, 3.6, .15, .9], [.8, 3.8, -.1, .95], [.2, 4.8, -.2, .7]];
-    for (const [x, y, z, radius] of crowns.slice(0, [4, 4, 3, 3, 2, 1][level])) {
-      part(new THREE.IcosahedronGeometry(radius, 0), 0x455447, x, y, z, 1, .85, .9);
+    const crowns = [[0, 4.1, 0, 1.4, .95], [-.85, 3.6, .15, .9, .8], [.8, 3.8, -.1, .95, .84], [.2, 4.8, -.2, .7, 1]];
+    const baseColor = new THREE.Color(0x2b382d);
+    for (const [x, y, z, radius, depth] of crowns.slice(0, [4, 4, 3, 3, 2, 1][level])) {
+      part(new THREE.IcosahedronGeometry(radius, 0), baseColor.clone().multiplyScalar(depth), x, y, z, 1, .85, .9);
     }
   }
   const merged = mergeGeometries(parts);
@@ -138,23 +146,24 @@ export function createForest(parent) {
   const fallenGroup = new THREE.Group();
   fallenGroup.name = 'fallen_trees';
   parent.add(fallenGroup);
-  return { trees, batches, fallenGroup, fallenTrees: [], last: null, colliders: [] };
+  return { trees, batches, fallenGroup, fallenTrees: [], last: null, colliders: [], texture: material.map };
 }
 
-function buildFallenTreeMesh(tree) {
+function buildFallenTreeMesh(tree, forestTexture = null) {
   const group = new THREE.Group();
   const holeY = tree.holeY ?? 1.4;
   const pivot = new THREE.Group();
   pivot.position.y = .15;
   group.add(pivot);
 
-  const barkMat = new THREE.MeshLambertMaterial({ color: 0x373b35, flatShading: true });
-  const leafMat = new THREE.MeshLambertMaterial({ color: tree.type === 0 ? 0x354b3f : tree.type === 1 ? 0x455749 : 0x455447, flatShading: true });
+  const barkMat = new THREE.MeshLambertMaterial({ color: 0x262823, map: forestTexture, flatShading: true });
+  const leafColor = tree.type === 0 ? 0x22332a : tree.type === 1 ? 0x2c3b30 : 0x2b382d;
+  const leafMat = new THREE.MeshLambertMaterial({ color: leafColor, map: forestTexture, flatShading: true });
   const holeMat = new THREE.MeshBasicMaterial({ color: 0x161411, side: THREE.DoubleSide });
-  const innerWoodMat = new THREE.MeshLambertMaterial({ color: 0x7e6a52, flatShading: true });
+  const innerWoodMat = new THREE.MeshLambertMaterial({ color: 0x6b5842, flatShading: true });
 
   // Tronco principal com um buraco visível na altura do tiro.
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.14, .28, 4.05, 6), barkMat);
+  const trunk = new THREE.Mesh(remapAtlasUv(new THREE.CylinderGeometry(.14, .28, 4.05, 6), 'bark'), barkMat);
   trunk.position.y = 1.95;
   trunk.userData.attachImpact = true;
   pivot.add(trunk);
@@ -174,14 +183,14 @@ function buildFallenTreeMesh(tree) {
   if (tree.type < 2) {
     for (let i = 0; i < 3; i++) {
       const tier = i * 1.5;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5 - tier * .22, 2.75, 6), leafMat);
+      const cone = new THREE.Mesh(remapAtlasUv(new THREE.ConeGeometry(1.5 - tier * .22, 2.75, 6), 'leaves'), leafMat);
       cone.position.y = 2.85 + tier * .72;
       cone.userData.attachImpact = true;
       pivot.add(cone);
     }
   } else {
     for (const [x, y, z, radius] of [[0, 3.95, 0, 1.4], [-.85, 3.45, .15, .9], [.8, 3.65, -.1, .95]]) {
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 0), leafMat);
+      const crown = new THREE.Mesh(remapAtlasUv(new THREE.IcosahedronGeometry(radius, 0), 'leaves'), leafMat);
       crown.position.set(x, y, z);
       crown.scale.set(1, .85, .9);
       crown.userData.attachImpact = true;
@@ -190,7 +199,7 @@ function buildFallenTreeMesh(tree) {
   }
 
   // Toco curto na base que permanece no chão após a queda.
-  const stump = new THREE.Mesh(new THREE.CylinderGeometry(.25, .29, .24, 6), barkMat);
+  const stump = new THREE.Mesh(remapAtlasUv(new THREE.CylinderGeometry(.25, .29, .24, 6), 'bark'), barkMat);
   stump.position.y = .12;
   stump.userData.attachImpact = true;
   group.add(stump);
@@ -213,7 +222,7 @@ export function fellTree(forest, tree, holeY = 1.4, fallAngle = 0) {
   tree.holeY = holeY;
   tree.fallAngle = fallAngle;
   tree.fallProgress = 0;
-  const mesh = buildFallenTreeMesh(tree);
+  const mesh = buildFallenTreeMesh(tree, forest.texture);
   tree.fallenMesh = mesh;
   forest.fallenGroup.add(mesh);
   forest.fallenTrees.push(tree);
