@@ -39,8 +39,11 @@ export function createRadioBroadcast() {
     enabled: false,
     time: 0,
     lineIndex: 0,
-    glitch: 0,
-    nextGlitch: 2.6,
+    counter: 0,
+    heard: new Set(),
+    heardAll: false,
+    glitch: false,
+    wasGlitch: false,
     caption: '',
   };
 }
@@ -49,35 +52,45 @@ export function stepRadioBroadcast(broadcast, dt, broken, listenerPos, radioPos 
   if (!broadcast || broken || !broadcast.enabled) {
     if (broadcast) {
       broadcast.caption = '';
-      broadcast.glitch = 0;
+      broadcast.glitch = false;
+      broadcast.wasGlitch = false;
     }
     return '';
   }
 
   const vol = radioVolume(listenerPos, radioPos);
-  broadcast.nextGlitch -= dt;
-  if (broadcast.nextGlitch <= 0) {
-    broadcast.glitch = .3 + Math.random() * .35;
-    broadcast.nextGlitch = 3.0 + Math.random() * 4.2;
-    if (vol > .05) onStatic('static');
-  } else if (broadcast.glitch > 0) {
-    broadcast.glitch = Math.max(0, broadcast.glitch - dt);
-  }
-
-  if (audio && !audio.paused) {
-    audio.volume = broadcast.glitch > 0 ? vol * (Math.random() < .5 ? .15 : .65) : vol;
-  }
 
   if (audio && !audio.paused && !audio.ended) {
+    audio.volume = vol;
     broadcast.caption = '';
     return '';
   }
 
   broadcast.time = (broadcast.time + dt) % (RADIO_LORE_LINES.length * RADIO_LINE_DURATION);
-  broadcast.lineIndex = Math.floor(broadcast.time / RADIO_LINE_DURATION);
+  const nextLine = Math.floor(broadcast.time / RADIO_LINE_DURATION);
+  if (nextLine !== broadcast.lineIndex) {
+    broadcast.lineIndex = nextLine;
+    broadcast.counter++;
+  }
+
+  if (vol > .05) {
+    broadcast.heard.add(broadcast.lineIndex);
+    if (broadcast.heard.size >= RADIO_LORE_LINES.length) broadcast.heardAll = true;
+  }
+
+  // Após ouvir todas as 5 falas ao menos uma vez, o contador alterna interferência determinística.
+  const lineProgress = (broadcast.time % RADIO_LINE_DURATION) / RADIO_LINE_DURATION;
+  broadcast.glitch = broadcast.heardAll && (broadcast.counter % 2 === 1) && lineProgress >= .55 && lineProgress < .75;
+  if (broadcast.glitch && !broadcast.wasGlitch && vol > .05) onStatic('static');
+  broadcast.wasGlitch = broadcast.glitch;
+
+  if (audio && !audio.paused) {
+    audio.volume = broadcast.glitch ? vol * .2 : vol;
+  }
+
   if (vol <= .05) {
     broadcast.caption = '';
-  } else if (broadcast.glitch > .12) {
+  } else if (broadcast.glitch) {
     broadcast.caption = '[Rádio — interferência] ...';
   } else {
     broadcast.caption = RADIO_LORE_LINES[broadcast.lineIndex];

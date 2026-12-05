@@ -39,19 +39,25 @@ test('interagir inicia a voz e interagir novamente desliga e reinicia o áudio',
   assert.equal(audio.currentTime, 0);
 });
 
-test('rádio transmite 5 falas em loop com interferência periódica', () => {
+test('rádio transmite 5 falas limpas na primeira vez e usa contador para interferência depois', () => {
   const broadcast = createRadioBroadcast();
   broadcast.enabled = true;
   const seen = new Set();
-  let sawGlitch = false;
+  let glitchBeforeAll = false;
+  let glitchAfterAll = false;
   let staticCalls = 0;
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 420; i++) {
     const caption = stepRadioBroadcast(broadcast, .1, false, new THREE.Vector3(RADIO.x, RADIO.y, RADIO.z), RADIO, null, () => staticCalls++);
-    if (caption.includes('interferência')) sawGlitch = true;
-    else if (caption) seen.add(caption);
+    if (caption.includes('interferência')) {
+      if (!broadcast.heardAll) glitchBeforeAll = true;
+      else glitchAfterAll = true;
+    } else if (caption) {
+      seen.add(caption);
+    }
   }
   assert.equal(seen.size, RADIO_LORE_LINES.length);
-  assert.equal(sawGlitch, true);
+  assert.equal(glitchBeforeAll, false);
+  assert.equal(glitchAfterAll, true);
   assert.ok(staticCalls > 0);
   assert.equal(stepRadioBroadcast(broadcast, .1, true, new THREE.Vector3(RADIO.x, RADIO.y, RADIO.z)), '');
 });

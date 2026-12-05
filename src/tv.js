@@ -110,8 +110,11 @@ export function createTvBroadcast(screenMesh) {
   return {
     time: 0,
     slideIndex: 0,
-    glitch: 0,
-    nextGlitch: 3.2,
+    counter: 0,
+    heard: new Set(),
+    heardAll: false,
+    glitch: false,
+    wasGlitch: false,
     caption: '',
     canvas,
     ctx,
@@ -124,31 +127,37 @@ export function stepTvBroadcast(tv, dt, broken, listenerPos, tvPos, onStatic = (
   if (!tv) return '';
   if (broken) {
     tv.caption = '';
-    tv.glitch = 0;
+    tv.glitch = false;
     return '';
   }
 
   tv.time = (tv.time + dt) % (TV_LORE_LINES.length * SLIDE_DURATION);
-  tv.slideIndex = Math.floor(tv.time / SLIDE_DURATION);
-
-  tv.nextGlitch -= dt;
-  if (tv.nextGlitch <= 0) {
-    tv.glitch = .35 + Math.random() * .4;
-    tv.nextGlitch = 2.8 + Math.random() * 4.5;
-    if (listenerPos && tvPos && listenerPos.distanceTo(tvPos) < 8) onStatic('static');
-  } else if (tv.glitch > 0) {
-    tv.glitch = Math.max(0, tv.glitch - dt);
-  }
-
-  if (tv.ctx && tv.texture) {
-    drawTvSlide(tv.ctx, tv.slideIndex, tv.glitch, tv.time);
-    tv.texture.needsUpdate = true;
+  const nextSlide = Math.floor(tv.time / SLIDE_DURATION);
+  if (nextSlide !== tv.slideIndex) {
+    tv.slideIndex = nextSlide;
+    tv.counter++;
   }
 
   const nearTv = !listenerPos || !tvPos || listenerPos.distanceTo(tvPos) < 6.5;
+  if (nearTv) {
+    tv.heard.add(tv.slideIndex);
+    if (tv.heard.size >= TV_LORE_LINES.length) tv.heardAll = true;
+  }
+
+  // Só entra em interferência determinística depois que todas as 5 falas foram ouvidas ao menos uma vez.
+  const slideProgress = (tv.time % SLIDE_DURATION) / SLIDE_DURATION;
+  tv.glitch = tv.heardAll && (tv.counter % 2 === 1) && slideProgress >= .55 && slideProgress < .75;
+  if (tv.glitch && !tv.wasGlitch && nearTv) onStatic('static');
+  tv.wasGlitch = tv.glitch;
+
+  if (tv.ctx && tv.texture) {
+    drawTvSlide(tv.ctx, tv.slideIndex, tv.glitch ? 1 : 0, tv.time);
+    tv.texture.needsUpdate = true;
+  }
+
   if (!nearTv) {
     tv.caption = '';
-  } else if (tv.glitch > .15) {
+  } else if (tv.glitch) {
     tv.caption = '[TV — interferência] ...';
   } else {
     tv.caption = `TV: ${TV_LORE_LINES[tv.slideIndex]}`;
