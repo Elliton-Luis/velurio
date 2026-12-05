@@ -1,7 +1,7 @@
 # Velúrio
 
 Protótipo em primeira pessoa de uma sala, com visual retrô de texturas pequenas e serrilhado, inspirado na referência `chaos_democracy/docs/estilo_grafico.md`.
-Pelas janelas é possível ver árvores, postes, a lua e um terreno plano à noite, envoltos em neblina. A porta abre para o exterior. As árvores usam níveis de detalhe com transições graduais; os postes usam iluminação estática no chão.
+Pelas janelas é possível ver uma floresta densa, postes, a lua e um terreno plano à noite, envoltos em neblina. A porta abre para o exterior. O terreno se repete nas bordas, com árvores instanciadas e transições graduais de detalhe; os postes usam iluminação estática no chão.
 
 ## Executar
 

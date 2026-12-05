@@ -6,6 +6,7 @@ import { createExterior, updateExteriorLOD } from './exterior.js';
 import { createBakedBox } from './baked_lighting.js';
 import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
+import { wrapPlayer } from './forest.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -159,8 +160,17 @@ function frame(now) {
     accumulator += dt;
     while (accumulator >= 1 / 60) {
       stepDoor(door, player, 1 / 60);
-      if (!occupiedSeat) stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
-        strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued }, boxes, 1 / 60);
+      if (!occupiedSeat) {
+        stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
+          strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued },
+        [...boxes, ...exterior.userData.forest.colliders], 1 / 60);
+        const offset = wrapPlayer(player);
+        if (offset.x || offset.z) {
+          camera.position.x += offset.x; camera.position.z += offset.z;
+          cameraTarget.x += offset.x; cameraTarget.z += offset.z;
+          updateExteriorLOD(exterior, camera.position, true);
+        }
+      }
       jumpQueued = false;
       accumulator -= 1 / 60;
     }

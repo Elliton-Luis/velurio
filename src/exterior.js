@@ -1,80 +1,13 @@
 import * as THREE from 'three';
-
-const TRANSITIONS = [10, 15, 20, 26, 32];
-const TRANSITION_WIDTH = 4;
-const FADE_OUT_START = 44;
-const FADE_OUT_END = 52;
-
-// Duas malhas usam padrões complementares, sem transparência ordenada por profundidade.
-export function treeLodWeights(distance) {
-  const weights = Array(6).fill(0);
-  if (distance >= FADE_OUT_END) return weights;
-  if (distance >= FADE_OUT_START) {
-    weights[5] = 1 - (distance - FADE_OUT_START) / (FADE_OUT_END - FADE_OUT_START);
-    return weights;
-  }
-  for (let i = 0; i < TRANSITIONS.length; i++) {
-    const start = TRANSITIONS[i] - TRANSITION_WIDTH / 2;
-    if (distance < start) { weights[i] = 1; return weights; }
-    if (distance < start + TRANSITION_WIDTH) {
-      const t = (distance - start) / TRANSITION_WIDTH;
-      weights[i] = 1 - t;
-      weights[i + 1] = t;
-      return weights;
-    }
-  }
-  weights[5] = 1;
-  return weights;
-}
-
-function makeLodMaterial(color) {
-  const material = new THREE.MeshLambertMaterial({ color, flatShading: true });
-  const fade = { value: 1 };
-  const inverse = { value: 0 };
-  material.userData.lodFade = fade;
-  material.userData.lodInverse = inverse;
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.lodFade = fade;
-    shader.uniforms.lodInverse = inverse;
-    shader.fragmentShader = `uniform float lodFade;\nuniform float lodInverse;\n${shader.fragmentShader}`;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
-      #include <clipping_planes_fragment>
-      float pattern = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
-      if ((lodInverse < 0.5 && pattern >= lodFade) || (lodInverse > 0.5 && pattern < 1.0 - lodFade)) discard;
-    `);
-  };
-  material.customProgramCacheKey = () => 'tree_lod_dither_v1';
-  return material;
-}
-
-export function updateExteriorLOD(exterior, cameraPosition) {
-  const last = exterior.userData.lastLodCamera;
-  if (last && last.distanceToSquared(cameraPosition) < .0001) return;
-  if (last) last.copy(cameraPosition);
-  else exterior.userData.lastLodCamera = cameraPosition.clone();
-  for (const tree of exterior.userData.trees) {
-    const weights = treeLodWeights(cameraPosition.distanceTo(tree.position));
-    const firstVisible = weights.findIndex((weight) => weight > 0);
-    for (let i = 0; i < tree.levels.length; i++) {
-      const level = tree.levels[i].object;
-      const weight = weights[i];
-      level.visible = weight > 0;
-      for (const material of level.userData.materials) {
-        material.userData.lodFade.value = weight;
-        material.userData.lodInverse.value = i === firstVisible && weight < 1 ? 1 : 0;
-      }
-    }
-  }
-}
+import { createForest, updateForest, wrapCoordinate } from './forest.js';
 
 // Terreno plano visível pelas janelas; o chão físico é compartilhado com a sala.
 export function createExterior(scene) {
   const exterior = new THREE.Group();
   exterior.name = 'exterior';
   exterior.userData.colliders = [];
-  exterior.userData.trees = [];
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(160, 160),
+    new THREE.PlaneGeometry(480, 480),
     new THREE.MeshLambertMaterial({ color: 0x414b44, flatShading: true }),
   );
   ground.rotation.x = -Math.PI / 2;
@@ -82,11 +15,12 @@ export function createExterior(scene) {
   exterior.add(ground);
 
   // Rua e poças de luz estáticas: sem uma luz dinâmica por poste.
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(150, 5),
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(480, 5),
     new THREE.MeshLambertMaterial({ color: 0x303633, flatShading: true }));
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, -.1, 10);
   exterior.add(road);
+  exterior.userData.road = road;
   const poolData = new Uint8Array(64 * 64 * 4);
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
     const distance = Math.hypot((x - 31.5) / 32, (y - 31.5) / 32);
@@ -123,55 +57,7 @@ export function createExterior(scene) {
       minZ: 7.09, maxZ: 7.31 });
   }
 
-  const trunkGeo = new THREE.CylinderGeometry(.16, .29, 3.4, 5);
-  const branchesGeo = new THREE.CylinderGeometry(.06, .14, 1.5, 4);
-  const crownGeo = new THREE.IcosahedronGeometry(1, 0);
-  const makeTree = (level) => {
-    const group = new THREE.Group();
-    const bark = makeLodMaterial(0x373b35);
-    const leaves = makeLodMaterial(0x344a40);
-    group.userData.materials = [bark, leaves];
-    const trunk = new THREE.Mesh(trunkGeo, bark);
-    trunk.position.y = 1.7;
-    group.add(trunk);
-    const crowns = [[0, 3.8, 0, 1.35], [-.9, 3.25, .15, .95], [.85, 3.45, -.15, 1.05],
-      [.25, 4.65, -.25, .65], [-1.25, 3.7, -.2, .5]];
-    const count = [5, 4, 3, 3, 2, 1][level];
-    for (const [x, y, z, size] of crowns.slice(0, count)) {
-      const crown = new THREE.Mesh(crownGeo, leaves);
-      crown.position.set(x, y, z);
-      crown.scale.set(size, size * .85, size * .9);
-      group.add(crown);
-    }
-    if (level < 2) for (const side of level === 0 ? [-1, 1] : [-1]) {
-      const branch = new THREE.Mesh(branchesGeo, bark);
-      branch.position.set(side * .47, 2.8, 0);
-      branch.rotation.z = -side * .75;
-      group.add(branch);
-    }
-    return group;
-  };
-  for (let i = 0; i < 36; i++) {
-    const angle = i * 2.399963;
-    const distance = 10 + (i % 7) * 3.3;
-    const lod = new THREE.LOD();
-    lod.name = `tree_${i}`;
-    lod.position.set(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
-    const scale = .85 + (i % 5) * .13;
-    lod.scale.setScalar(scale);
-    lod.autoUpdate = false;
-    for (let level = 0; level < 6; level++) lod.addLevel(makeTree(level), level === 0 ? 0 : TRANSITIONS[level - 1]);
-    exterior.userData.trees.push(lod);
-    exterior.add(lod);
-    const { x, z } = lod.position;
-    exterior.userData.colliders.push({ minX: x - .29 * scale, maxX: x + .29 * scale,
-      minY: 0, maxY: 3.4 * scale, minZ: z - .29 * scale, maxZ: z + .29 * scale });
-    for (const [dx, y, dz, size] of [[0, 3.8, 0, 1.35], [-.9, 3.25, .15, .95], [.85, 3.45, -.15, 1.05]]) {
-      exterior.userData.colliders.push({ minX: x + (dx - size) * scale, maxX: x + (dx + size) * scale,
-        minY: (y - size * .85) * scale, maxY: (y + size * .85) * scale,
-        minZ: z + (dz - size * .9) * scale, maxZ: z + (dz + size * .9) * scale });
-    }
-  }
+  exterior.userData.forest = createForest(exterior);
 
   const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd7e1d5, fog: false }));
   moon.name = 'moon';
@@ -193,4 +79,12 @@ export function createExterior(scene) {
   exterior.add(glow);
   scene.add(exterior);
   return exterior;
+}
+
+export function updateExteriorLOD(exterior, cameraPosition, force = false) {
+  updateForest(exterior.userData.forest, cameraPosition, force);
+  exterior.userData.road.position.z = cameraPosition.z + wrapCoordinate(10 - cameraPosition.z);
+  const moon = exterior.getObjectByName('moon');
+  moon.position.set(cameraPosition.x + 28, 15, cameraPosition.z - 55);
+  exterior.getObjectByName('moon_glow').position.copy(moon.position);
 }
