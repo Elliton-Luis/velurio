@@ -7,6 +7,8 @@ body { color: #ddd5be; font-family: monospace; }
 #interaction { position: fixed; bottom: 18%; left: 50%; transform: translateX(-50%); color: #e4ddc6; text-shadow: 1px 2px 3px #000; font: 14px monospace; pointer-events: none; white-space: nowrap; }
 #subtitle { position: fixed; bottom: 6%; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw); padding: 7px 12px; background: rgba(10, 12, 12, .78); color: #f4efdc; font: 16px/1.45 monospace; text-align: center; text-shadow: 1px 1px 2px #000; pointer-events: none; }
 #subtitle:empty { display: none; }
+#weapon-hud { position: fixed; right: 4%; bottom: 5%; color: #efe6cf; font: bold 18px monospace; text-align: right; text-shadow: 1px 2px 3px #000; pointer-events: none; }
+#weapon-hud[hidden] { display: none; }
 #intro { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(12, 14, 13, .65); }
 #intro.hidden { display: none; }
 .panel { padding: 28px 38px; border: 1px solid #777464; background: #20221f; text-align: center; box-shadow: 0 8px 0 #10110f; }

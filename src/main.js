@@ -9,12 +9,16 @@ import { nearestSeat, sitDown, standUp } from './sofa.js';
 import { wrapPlayer } from './forest.js';
 import { isNearRadio, radioVolume, toggleRadio } from './radio.js';
 import { RADIO_SUBTITLES, subtitleAt } from './subtitles.js';
+import { Shotgun, SHOTGUN } from './shotgun.js';
+import { createShotgunModel, updateShotgunModel } from './shotgun_visual.js';
+import { ShotgunEffects } from './shotgun_effects.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
 const status = document.querySelector('#status');
 const interaction = document.querySelector('#interaction');
 const subtitle = document.querySelector('#subtitle');
+const weaponHud = document.querySelector('#weapon-hud');
 const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
 let radioError = false;
@@ -29,6 +33,7 @@ scene.background = new THREE.Color(0x17212b);
 scene.fog = new THREE.Fog(0x17212b, 7, 36);
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 100);
 camera.rotation.order = 'YXZ';
+scene.add(camera);
 scene.add(new THREE.HemisphereLight(0x9aaac4, 0x34302e, 0.8));
 const moonlight = new THREE.DirectionalLight(0x8a9dbd, 0.5);
 moonlight.position.set(-5, 8, -4);
@@ -108,6 +113,22 @@ box(.72, .87, -3.21, .38, .24, .025, materials.screen);
 for (let i = 0; i < 5; i++) box(.57 + i * .075, .87, -3.19, .018, .2, .02, materials.tv);
 box(1.08, .92, -3.19, .08, .08, .035, materials.trim);
 box(1.08, .81, -3.19, .08, .08, .035, materials.trim);
+// Mesa e espingarda de dois canos, com cartuchos limitados.
+box(3, .75, -.25, 1.6, .12, 1.4, materials.wood);
+for (const x of [2.35, 3.65]) for (const z of [-.8, .3]) box(x, .34, z, .14, .68, .14, materials.wood);
+const shotgun = new Shotgun();
+const shotgunPickup = createShotgunModel(materials.wood.map, materials.tv.map);
+shotgunPickup.position.set(SHOTGUN.x, SHOTGUN.y, SHOTGUN.z);
+shotgunPickup.rotation.y = -.4;
+scene.add(shotgunPickup);
+const shotgunView = createShotgunModel(materials.wood.map, materials.tv.map);
+shotgunView.visible = false;
+camera.add(shotgunView);
+const shotgunEffects = new ShotgunEffects(scene, camera);
+let shotgunRecoil = 0;
+let muzzleFlash = 0;
+let fireHeld = false;
+let aiming = false;
 // Luminária discreta, com luz sem sombras dinâmicas.
 box(0, 3.28, 0, .45, .08, .45, new THREE.MeshBasicMaterial({ color: 0xffd58b, map: makeTexture('light') }));
 // A folha da porta tem colisão atualizada durante a abertura.
@@ -133,6 +154,10 @@ document.addEventListener('keydown', (event) => {
         radioError = false;
         voiceSample.volume = radioVolume(camera.position);
         toggleRadio(voiceSample).catch(() => { radioError = true; });
+      } else if (shotgun.pickUp(player)) {
+        scene.remove(shotgunPickup);
+        shotgunView.visible = true;
+        weaponHud.hidden = false;
       } else if (seat) {
         sitDown(player, seat);
         occupiedSeat = seat;
@@ -140,11 +165,32 @@ document.addEventListener('keydown', (event) => {
       } else toggleDoor(door, player);
     }
   }
+  if (event.code === 'KeyR' && !event.repeat && document.pointerLockElement === renderer.domElement && shotgun.startReload()) {
+    shotgunEffects.sound('reload');
+  }
   if (event.code === 'Space' && !event.repeat && document.pointerLockElement === renderer.domElement) jumpQueued = true;
   keys.add(event.code);
 });
 document.addEventListener('keyup', (event) => keys.delete(event.code));
-window.addEventListener('blur', () => { keys.clear(); jumpQueued = false; });
+document.addEventListener('contextmenu', (event) => { if (document.pointerLockElement === renderer.domElement) event.preventDefault(); });
+document.addEventListener('mousedown', (event) => {
+  if (document.pointerLockElement !== renderer.domElement || !shotgun.owned) return;
+  if (event.button === 2) { aiming = true; return; }
+  if (event.button !== 0 || fireHeld) return;
+  fireHeld = true;
+  const shot = shotgun.fire();
+  if (shot.fired) {
+    shotgunEffects.shoot();
+    shotgunRecoil = 1;
+    muzzleFlash = .055;
+    shotgunView.userData.flash.position.x = shot.chamber === 0 ? -.052 : .052;
+  } else if (shot.empty) shotgunEffects.sound('reload');
+});
+document.addEventListener('mouseup', (event) => {
+  if (event.button === 0) fireHeld = false;
+  if (event.button === 2) aiming = false;
+});
+window.addEventListener('blur', () => { keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; });
 document.addEventListener('mousemove', (event) => {
   if (document.pointerLockElement !== renderer.domElement) return;
   player.yaw -= event.movementX * .0022;
@@ -158,7 +204,7 @@ document.querySelector('#start').addEventListener('click', () => {
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
   intro.classList.toggle('hidden', locked);
-  if (!locked) { keys.clear(); jumpQueued = false; }
+  if (!locked) { keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; }
 });
 document.addEventListener('pointerlockerror', () => { status.textContent = 'Não foi possível capturar o mouse. Tente novamente.'; });
 window.addEventListener('resize', () => {
@@ -176,6 +222,10 @@ function frame(now) {
   if (document.pointerLockElement === renderer.domElement) {
     accumulator += dt;
     while (accumulator >= 1 / 60) {
+      const wasReloading = shotgun.reloading;
+      const loadedBefore = shotgun.loaded;
+      shotgun.update(1 / 60);
+      if (wasReloading && (shotgun.loaded > loadedBefore || !shotgun.reloading)) shotgunEffects.sound('reload');
       stepDoor(door, player, 1 / 60);
       if (!occupiedSeat) {
         stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
@@ -198,12 +248,21 @@ function frame(now) {
     if (camera.position.distanceToSquared(cameraTarget) < .0001) easingCamera = false;
   } else camera.position.copy(cameraTarget);
   camera.rotation.set(player.pitch, player.yaw, 0);
+  if (shotgun.owned) {
+    shotgunRecoil = Math.max(0, shotgunRecoil - dt * 5);
+    muzzleFlash = Math.max(0, muzzleFlash - dt);
+    shotgunView.userData.flash.visible = muzzleFlash > 0;
+    updateShotgunModel(shotgunView, shotgun.reloadProgress, shotgun.reloading, shotgunRecoil, aiming && !shotgun.reloading, shotgun.reloadTargets);
+    const ammo = `ESCOPETA  ${shotgun.loaded} / ${shotgun.reserve}${shotgun.reloading ? ' · RECARREGANDO' : ''}`;
+    if (weaponHud.textContent !== ammo) weaponHud.textContent = ammo;
+  }
+  shotgunEffects.update(dt);
   const nearby = !occupiedSeat && nearestSeat(player);
   const nearRadio = !occupiedSeat && isNearRadio(player);
   const nearDoor = Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
   const prompt = document.pointerLockElement !== renderer.domElement ? '' : occupiedSeat ? '[E] Levantar'
     : nearRadio ? (radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
-      : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
+      : shotgun.canPickUp(player) ? '[E] Pegar espingarda' : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   if (!voiceSample.paused) voiceSample.volume = radioVolume(camera.position);
   const caption = !voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '';
