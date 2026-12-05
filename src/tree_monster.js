@@ -86,25 +86,62 @@ const eye = new THREE.Vector3();
 const point = new THREE.Vector3();
 const projected = new THREE.Vector3();
 const direction = new THREE.Vector3();
+const blockers = [];
+
+function collectBlockers(object, monster) {
+  if (!object.visible || object === monster || object.isSprite || object.userData.shotgunIgnore || object.userData.shotgunImpact) return;
+  if (object.isMesh && !object.isInstancedMesh && !(object.material?.transparent && object.material.opacity < .5)) blockers.push(object);
+  for (const child of object.children) collectBlockers(child, monster);
+}
+
+function treeBlocksSight(forest, origin, target) {
+  if (!forest) return false;
+  const dx = target.x - origin.x, dz = target.z - origin.z;
+  const lengthSquared = dx * dx + dz * dz;
+  if (lengthSquared < 1e-8) return false;
+  for (const tree of forest.trees) {
+    if (tree.fallen) continue;
+    const x = origin.x + wrapCoordinate(tree.x - origin.x);
+    const z = origin.z + wrapCoordinate(tree.z - origin.z);
+    const t = ((x - origin.x) * dx + (z - origin.z) * dz) / lengthSquared;
+    if (t <= 0 || t >= 1) continue;
+    const radius = .29 * tree.scale;
+    if ((origin.x + dx * t - x) ** 2 + (origin.z + dz * t - z) ** 2 > radius * radius) continue;
+    const height = origin.y + (target.y - origin.y) * t;
+    if (height >= 0 && height <= 4.2 * tree.scale) return true;
+  }
+  return false;
+}
 
 // Testa a área visível e obstáculos reais, não apenas a direção da câmera.
 export function canSeeTreeMonster(camera, monster, scene, requireFrame = true) {
   camera.updateMatrixWorld(true);
   scene.updateMatrixWorld(true);
   camera.getWorldPosition(eye);
+  if (requireFrame) {
+    let inFrame = false;
+    for (const y of [1.2, 2.5, 3.8]) {
+      projected.set(monster.position.x, y, monster.position.z).project(camera);
+      if (Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1 && projected.z >= -1 && projected.z <= 1) {
+        inFrame = true;
+        break;
+      }
+    }
+    if (!inFrame) return false;
+  }
+  blockers.length = 0;
+  for (const child of scene.children) if (child !== camera) collectBlockers(child, monster);
+  const forest = monster.parent?.userData.forest;
   for (const y of [1.2, 2.5, 3.8]) {
     point.set(monster.position.x, y, monster.position.z);
     projected.copy(point).project(camera);
     if (requireFrame && (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1 || projected.z < -1 || projected.z > 1)) continue;
+    if (treeBlocksSight(forest, eye, point)) continue;
     direction.subVectors(point, eye);
-    ray.set(eye, direction.clone().normalize());
-    ray.far = direction.length();
-    const hit = ray.intersectObjects(scene.children.filter((child) => child !== camera), true).find(({ object }) => {
-      for (let parent = object; parent; parent = parent.parent) if (parent === monster) return false;
-      return object.visible && !object.userData.shotgunIgnore && !object.userData.shotgunImpact &&
-        !object.isSprite && !(object.material?.transparent && object.material.opacity < .5);
-    });
-    if (!hit) return true;
+    const distance = direction.length();
+    ray.set(eye, direction.multiplyScalar(1 / distance));
+    ray.far = distance;
+    if (ray.intersectObjects(blockers, false).length === 0) return true;
   }
   return false;
 }

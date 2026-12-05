@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createExterior } from '../src/exterior.js';
+import { createExterior, updateExteriorLOD } from '../src/exterior.js';
 import { fellTree } from '../src/forest.js';
 import { ShotgunEffects } from '../src/shotgun_effects.js';
 import { canSeeTreeMonster, createTreeMonster, updateTreeMonster } from '../src/tree_monster.js';
@@ -47,4 +47,28 @@ test('criatura só anda fora da visão e obstáculos bloqueiam a visão', () => 
   assert.equal(canSeeTreeMonster(camera, monster, scene), false);
   updateTreeMonster(monster, camera.position, 1, false);
   assert.ok(monster.userData.worldPosition.z > -10);
+});
+
+test('visibilidade ignora sprites do céu sem interromper a cena', () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, 1, .05, 100);
+  scene.add(camera);
+  const monster = createTreeMonster(scene);
+  monster.userData.worldPosition = { x: 0, z: -10 };
+  updateTreeMonster(monster, camera.position);
+  const cloud = new THREE.Sprite(new THREE.SpriteMaterial());
+  cloud.position.set(0, 1, -5);
+  scene.add(cloud);
+  assert.equal(canSeeTreeMonster(camera, monster, scene), true);
+});
+
+test('verificação funciona com floresta instanciada e nuvens do cenário completo', () => {
+  const scene = new THREE.Scene();
+  const exterior = createExterior(scene);
+  const camera = new THREE.PerspectiveCamera(75, 1.7, .05, 100);
+  camera.position.set(0, 1.6, 0);
+  scene.add(camera);
+  updateExteriorLOD(exterior, camera.position, true);
+  camera.lookAt(exterior.userData.monster.position.clone().add(new THREE.Vector3(0, 2, 0)));
+  assert.equal(typeof canSeeTreeMonster(camera, exterior.userData.monster, scene), 'boolean');
 });
