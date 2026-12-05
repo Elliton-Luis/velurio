@@ -190,6 +190,14 @@ function pickupChoice() {
   if (shell) return { kind: 'shell', shell };
   return null;
 }
+function setActiveWeapon(next) {
+  activeWeapon = next;
+  shotgunView.visible = activeWeapon === 'shotgun';
+  axeView.visible = activeWeapon === 'axe';
+  blocking = false;
+  fireHeld = false;
+}
+
 document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) {
@@ -236,21 +244,9 @@ document.addEventListener('keydown', (event) => {
       } else toggleDoor(door, player);
     }
   }
-  if (event.code === 'Digit1' && shotgun.owned) {
-    activeWeapon = 'shotgun';
-    shotgunView.visible = true;
-    axeView.visible = false;
-  }
-  if (event.code === 'Digit2' && axe.owned) {
-    activeWeapon = 'axe';
-    axeView.visible = true;
-    shotgunView.visible = false;
-  }
-  if (event.code === 'KeyQ' && shotgun.owned && axe.owned) {
-    activeWeapon = activeWeapon === 'axe' ? 'shotgun' : 'axe';
-    shotgunView.visible = activeWeapon === 'shotgun';
-    axeView.visible = activeWeapon === 'axe';
-  }
+  if (event.code === 'Digit1' && shotgun.owned) setActiveWeapon('shotgun');
+  if (event.code === 'Digit2' && axe.owned) setActiveWeapon('axe');
+  if (event.code === 'KeyQ' && shotgun.owned && axe.owned) setActiveWeapon(activeWeapon === 'axe' ? 'shotgun' : 'axe');
   if (event.code === 'KeyR' && !event.repeat && document.pointerLockElement === renderer.domElement && activeWeapon === 'shotgun' && shotgun.startReload()) {
     shotgunEffects.sound('reload');
   }
@@ -258,6 +254,10 @@ document.addEventListener('keydown', (event) => {
   keys.add(event.code);
 });
 document.addEventListener('keyup', (event) => keys.delete(event.code));
+document.addEventListener('wheel', (event) => {
+  if (document.pointerLockElement !== renderer.domElement || !shotgun.owned || !axe.owned || !event.deltaY) return;
+  setActiveWeapon(activeWeapon === 'axe' ? 'shotgun' : 'axe');
+}, { passive: true });
 document.addEventListener('contextmenu', (event) => { if (document.pointerLockElement === renderer.domElement) event.preventDefault(); });
 document.addEventListener('mousedown', (event) => {
   if (document.pointerLockElement !== renderer.domElement) return;
