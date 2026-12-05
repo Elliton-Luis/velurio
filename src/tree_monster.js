@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { nearestWrappedPosition, wrapCoordinate } from './forest.js';
 
+export const MONSTER_GRACE_SECONDS = 120;
+
 export function createTreeMonster(parent, texture = null) {
   const monster = new THREE.Group();
   monster.name = 'tree_monster';
+  monster.userData.graceRemaining = MONSTER_GRACE_SECONDS;
   const cover = parent.userData.forest?.trees.find(({ x, z }) => z < -10 && Math.hypot(x, z) > 17 && Math.hypot(x, z) < 23);
   monster.userData.worldPosition = cover ? { x: cover.x + .9, z: cover.z + .7 } : { x: 13, z: -16 };
   monster.userData.hear = (position, kind = 'noise') => {
@@ -52,7 +55,9 @@ export function createTreeMonster(parent, texture = null) {
 
 export function updateTreeMonster(monster, cameraPosition, delta = 0, observed = false) {
   const state = monster.userData;
-  const dt = delta;
+  const waiting = Math.min(Math.max(0, delta), state.graceRemaining);
+  state.graceRemaining -= waiting;
+  const dt = Math.max(0, delta - waiting);
   const current = state.worldPosition;
   let moving = false;
   if (state.target && dt > 0 && !observed) {
@@ -111,6 +116,7 @@ export function updateMonsterLight(monster, lightOn, dt) {
     state.lightTimer = 0;
     return;
   }
+  if (state.graceRemaining > 0) return;
   state.lightTimer = (state.lightTimer ?? 0) - dt;
   if (state.lightTimer > 0) return;
   state.lightTimer = 2;
@@ -122,7 +128,7 @@ export function updateMonsterLight(monster, lightOn, dt) {
 
 export function monsterCanReachPlayer(monster, player) {
   const inside = ({ x, z }) => Math.abs(x) < 5 && Math.abs(z) < 4;
-  return inside(monster.position) === inside(player) &&
+  return monster.userData.graceRemaining <= 0 && inside(monster.position) === inside(player) &&
     Math.hypot(monster.position.x - player.x, monster.position.z - player.z) < 1.25;
 }
 

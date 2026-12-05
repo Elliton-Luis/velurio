@@ -51,6 +51,7 @@ test('árvore caída precisa ser cortada e a madeira pode ser carregada e usada'
 test('criatura investiga barulho dentro da casa e ataca entrada barricada', () => {
   const scene = new THREE.Scene();
   const monster = createTreeMonster(scene);
+  monster.userData.graceRemaining = 0;
   monster.userData.worldPosition = { x: 2.9, z: 7 };
   let attacks = 0;
   let blocked = true;
@@ -65,6 +66,7 @@ test('criatura investiga barulho dentro da casa e ataca entrada barricada', () =
 
 test('luz acesa atrai o monstro; apagar não elimina a investigação de um tiro', () => {
   const monster = createTreeMonster(new THREE.Scene());
+  monster.userData.graceRemaining = 0;
   updateMonsterLight(monster, true, .1);
   assert.equal(monster.userData.targetKind, 'light');
   assert.deepEqual(monster.userData.target, { x: 0, z: 0 });
@@ -77,6 +79,7 @@ test('luz acesa atrai o monstro; apagar não elimina a investigação de um tiro
 
 test('criatura não mata através da parede ou janela ao estar do lado de fora', () => {
   const monster = createTreeMonster(new THREE.Scene());
+  monster.userData.graceRemaining = 0;
   monster.position.set(3, 0, -4.5);
   assert.equal(monsterCanReachPlayer(monster, { x: 3, z: -3.5 }), false);
   monster.position.z = -3.9;

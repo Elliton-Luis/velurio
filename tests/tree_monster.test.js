@@ -4,12 +4,31 @@ import * as THREE from 'three';
 import { createExterior, updateExteriorLOD } from '../src/exterior.js';
 import { fellTree } from '../src/forest.js';
 import { ShotgunEffects } from '../src/shotgun_effects.js';
-import { canSeeTreeMonster, createTreeMonster, updateTreeMonster } from '../src/tree_monster.js';
+import { canSeeTreeMonster, createTreeMonster, MONSTER_GRACE_SECONDS, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from '../src/tree_monster.js';
+
+test('criatura espera durante os primeiros minutos ativos antes de investigar ou matar', () => {
+  const monster = createTreeMonster(new THREE.Scene());
+  monster.userData.worldPosition = { x: 12, z: 14 };
+  monster.userData.hear({ x: 20, z: 14 });
+  const player = new THREE.Vector3(20, 1.6, 14);
+  updateTreeMonster(monster, player, MONSTER_GRACE_SECONDS - 1);
+  assert.equal(monster.userData.worldPosition.x, 12);
+  monster.position.set(20, 0, 14);
+  assert.equal(monsterCanReachPlayer(monster, player), false);
+  updateTreeMonster(monster, player, 2);
+  assert.ok(monster.userData.worldPosition.x > 12);
+  monster.position.set(20, 0, 14);
+  assert.equal(monsterCanReachPlayer(monster, player), true);
+  const quietMonster = createTreeMonster(new THREE.Scene());
+  updateMonsterLight(quietMonster, true, 1);
+  assert.equal(quietMonster.userData.target, undefined);
+});
 
 test('monstro investiga tiros e árvores derrubadas devagar, voltado para o jogador', () => {
   const scene = new THREE.Scene();
   const exterior = createExterior(scene);
   const monster = exterior.userData.monster;
+  monster.userData.graceRemaining = 0;
   monster.userData.worldPosition = { x: 12, z: 14 };
   const camera = new THREE.PerspectiveCamera();
   camera.position.set(20, 1.6, 14);
@@ -35,6 +54,7 @@ test('criatura só anda fora da visão e obstáculos bloqueiam a visão', () => 
   const camera = new THREE.PerspectiveCamera(75, 1, .05, 100);
   scene.add(camera);
   const monster = createTreeMonster(scene);
+  monster.userData.graceRemaining = 0;
   monster.userData.worldPosition = { x: 0, z: -10 };
   monster.userData.hear({ x: 0, z: 0 });
   updateTreeMonster(monster, camera.position);
