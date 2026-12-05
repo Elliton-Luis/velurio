@@ -1,17 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createExterior } from '../src/exterior.js';
+import { createExterior, treeLodWeights, updateExteriorLOD } from '../src/exterior.js';
 
-test('o exterior tem terreno plano, lua e árvores com três níveis de detalhe', () => {
+test('as árvores têm seis níveis e transições graduais', () => {
   const scene = new THREE.Scene();
   const exterior = createExterior(scene);
   assert.equal(exterior.children[0].geometry.type, 'PlaneGeometry');
   assert.equal(exterior.children[0].rotation.x, -Math.PI / 2);
   const trees = exterior.children.filter((item) => item.isLOD);
   assert.equal(trees.length, 36);
-  for (const tree of trees) assert.equal(tree.levels.length, 3);
-  assert.equal(exterior.userData.colliders.length, trees.length * 4);
+  for (const tree of trees) assert.equal(tree.levels.length, 6);
+  assert.equal(exterior.userData.streetlights.length, 4);
+  assert.equal(exterior.userData.colliders.length, trees.length * 4 + 4);
   assert.ok(exterior.getObjectByName('moon'));
   assert.ok(exterior.getObjectByName('moon_glow'));
+  const tree = trees[0];
+  updateExteriorLOD(exterior, tree.position.clone().add(new THREE.Vector3(10, 0, 0)));
+  assert.deepEqual(tree.levels.map(({ object }) => object.visible), [true, true, false, false, false, false]);
+  const a = tree.levels[0].object.userData.materials[0].userData;
+  const b = tree.levels[1].object.userData.materials[0].userData;
+  assert.equal(a.lodFade.value, .5);
+  assert.equal(b.lodFade.value, .5);
+  assert.equal(a.lodInverse.value, 1);
+  assert.equal(b.lodInverse.value, 0);
+  const shader = { uniforms: {}, fragmentShader: '#include <clipping_planes_fragment>' };
+  tree.levels[0].object.userData.materials[0].onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /gl_FragCoord/);
+  assert.equal(shader.uniforms.lodFade, a.lodFade);
+  assert.equal(treeLodWeights(50)[5], .25);
+  assert.equal(treeLodWeights(52).reduce((sum, weight) => sum + weight, 0), 0);
 });

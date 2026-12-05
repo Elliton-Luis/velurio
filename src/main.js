@@ -2,13 +2,15 @@ import * as THREE from 'three';
 import '../style.css';
 import { makeTexture } from './textures.js';
 import { PLAYER, roomBoundaries, stepMovement } from './movement.js';
-import { createExterior } from './exterior.js';
+import { createExterior, updateExteriorLOD } from './exterior.js';
 import { createBakedBox } from './baked_lighting.js';
-import { createDoor, stepDoor, toggleDoor } from './door.js';
+import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
+import { nearestSeat, sitDown, standUp } from './sofa.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
 const status = document.querySelector('#status');
+const interaction = document.querySelector('#interaction');
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = false;
 renderer.setPixelRatio(0.65);
@@ -24,6 +26,9 @@ scene.add(new THREE.HemisphereLight(0x9aaac4, 0x34302e, 0.8));
 const moonlight = new THREE.DirectionalLight(0x8a9dbd, 0.5);
 moonlight.position.set(-5, 8, -4);
 scene.add(moonlight);
+const roomLight = new THREE.PointLight(0xe5c898, 13, 12);
+roomLight.position.set(0, 3, 0);
+scene.add(roomLight);
 const material = (color, map = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true, vertexColors: true });
 const materials = {
   wall: material(0xffffff, makeTexture('wall', 2, 1)),
@@ -89,16 +94,34 @@ box(-1.2, 1.06, -3.45, 1.35, .88, .55, materials.tv, true);
 box(-1.29, 1.08, -3.16, .99, .61, .035, materials.screen);
 box(-.71, 1.1, -3.14, .07, .08, .04, materials.trim);
 box(-.71, .94, -3.14, .07, .08, .04, materials.trim);
+// Luminária discreta, com luz sem sombras dinâmicas.
+box(0, 3.28, 0, .45, .08, .45, new THREE.MeshBasicMaterial({ color: 0xffd58b }));
 // A folha da porta tem colisão atualizada durante a abertura.
 const door = createDoor(scene, materials.wood.map);
 boxes.push(door.collider);
 
 const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
+let occupiedSeat = null;
+let easingCamera = false;
+const cameraTarget = new THREE.Vector3();
 const keys = new Set();
 let jumpQueued = false;
 document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
-  if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) toggleDoor(door, player);
+  if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) {
+    if (occupiedSeat) {
+      standUp(player, occupiedSeat);
+      occupiedSeat = null;
+      easingCamera = true;
+    } else {
+      const seat = nearestSeat(player);
+      if (seat) {
+        sitDown(player, seat);
+        occupiedSeat = seat;
+        easingCamera = true;
+      } else toggleDoor(door, player);
+    }
+  }
   if (event.code === 'Space' && !event.repeat && document.pointerLockElement === renderer.domElement) jumpQueued = true;
   keys.add(event.code);
 });
@@ -136,14 +159,24 @@ function frame(now) {
     accumulator += dt;
     while (accumulator >= 1 / 60) {
       stepDoor(door, player, 1 / 60);
-      stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
+      if (!occupiedSeat) stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
         strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued }, boxes, 1 / 60);
       jumpQueued = false;
       accumulator -= 1 / 60;
     }
   } else accumulator = 0;
-  camera.position.set(player.x, player.y + PLAYER.eyeHeight, player.z);
+  cameraTarget.set(player.x, occupiedSeat ? 1.2 : player.y + PLAYER.eyeHeight, player.z);
+  if (easingCamera) {
+    camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 10));
+    if (camera.position.distanceToSquared(cameraTarget) < .0001) easingCamera = false;
+  } else camera.position.copy(cameraTarget);
   camera.rotation.set(player.pitch, player.yaw, 0);
+  const nearby = !occupiedSeat && nearestSeat(player);
+  const nearDoor = Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
+  const prompt = document.pointerLockElement !== renderer.domElement ? '' : occupiedSeat ? '[E] Levantar'
+    : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
+  if (interaction.textContent !== prompt) interaction.textContent = prompt;
+  updateExteriorLOD(exterior, camera.position);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
