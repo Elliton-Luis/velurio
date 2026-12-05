@@ -12,9 +12,9 @@ npm install
 npm run dev
 ```
 
-Abra o endereço exibido no terminal, clique em **Entrar** e use **WASD**, mouse e espaço. **E** abre ou fecha a porta e permite sentar ou levantar do sofá; **Esc** libera o cursor.
+Abra o endereço exibido no terminal, clique em **Entrar** e use **WASD**, mouse e espaço. **E** interage com a porta, o sofá e o rádio; **Esc** libera o cursor.
 
-No menu, **Ouvir teste de voz** reproduz uma amostra temporária em inglês, gerada com a voz `en-GB-RyanNeural`, mais grave e pausada, do serviço de voz do Microsoft Edge por meio da ferramenta `edge-tts`. O arquivo local `public/audio/radio_teste.mp3` não precisa de conexão para ser reproduzido.
+Ao interagir com o rádio da sala, ele reproduz uma amostra temporária em inglês, gerada com a voz `en-GB-RyanNeural` do serviço de voz do Microsoft Edge por meio da ferramenta `edge-tts`. O som diminui com a distância. O arquivo local `public/audio/radio_teste.mp3` não precisa de conexão para ser reproduzido.
 
 Para verificar a versão de produção: `npm run build`.
 

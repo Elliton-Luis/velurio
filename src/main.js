@@ -7,6 +7,7 @@ import { createBakedBox } from './baked_lighting.js';
 import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
 import { wrapPlayer } from './forest.js';
+import { isNearRadio, radioVolume, toggleRadio } from './radio.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -14,18 +15,7 @@ const status = document.querySelector('#status');
 const interaction = document.querySelector('#interaction');
 const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
-const voiceButton = document.querySelector('#play-radio-sample');
-voiceButton.addEventListener('click', () => {
-  if (!voiceSample.paused) {
-    voiceSample.pause();
-    voiceSample.currentTime = 0;
-    voiceButton.textContent = 'Ouvir teste de voz';
-    return;
-  }
-  voiceSample.play().then(() => { voiceButton.textContent = 'Parar teste de voz'; })
-    .catch(() => { status.textContent = 'Não foi possível reproduzir o áudio.'; });
-});
-voiceSample.addEventListener('ended', () => { voiceButton.textContent = 'Ouvir teste de voz'; });
+let radioError = false;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = false;
 renderer.setPixelRatio(0.65);
@@ -109,6 +99,13 @@ box(-1.2, 1.06, -3.45, 1.35, .88, .55, materials.tv, true);
 box(-1.29, 1.08, -3.16, .99, .61, .035, materials.screen);
 box(-.71, 1.1, -3.14, .07, .08, .04, materials.trim);
 box(-.71, .94, -3.14, .07, .08, .04, materials.trim);
+// Rádio de mesa com grade e botões, ao lado da televisão.
+box(.85, .34, -3.38, .9, .68, .62, materials.wood);
+box(.85, .87, -3.37, .72, .36, .3, materials.tv);
+box(.72, .87, -3.21, .38, .24, .025, materials.screen);
+for (let i = 0; i < 5; i++) box(.57 + i * .075, .87, -3.19, .018, .2, .02, materials.tv);
+box(1.08, .92, -3.19, .08, .08, .035, materials.trim);
+box(1.08, .81, -3.19, .08, .08, .035, materials.trim);
 // Luminária discreta, com luz sem sombras dinâmicas.
 box(0, 3.28, 0, .45, .08, .45, new THREE.MeshBasicMaterial({ color: 0xffd58b, map: makeTexture('light') }));
 // A folha da porta tem colisão atualizada durante a abertura.
@@ -130,7 +127,11 @@ document.addEventListener('keydown', (event) => {
       easingCamera = true;
     } else {
       const seat = nearestSeat(player);
-      if (seat) {
+      if (isNearRadio(player)) {
+        radioError = false;
+        voiceSample.volume = radioVolume(camera.position);
+        toggleRadio(voiceSample).catch(() => { radioError = true; });
+      } else if (seat) {
         sitDown(player, seat);
         occupiedSeat = seat;
         easingCamera = true;
@@ -196,10 +197,13 @@ function frame(now) {
   } else camera.position.copy(cameraTarget);
   camera.rotation.set(player.pitch, player.yaw, 0);
   const nearby = !occupiedSeat && nearestSeat(player);
+  const nearRadio = !occupiedSeat && isNearRadio(player);
   const nearDoor = Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
   const prompt = document.pointerLockElement !== renderer.domElement ? '' : occupiedSeat ? '[E] Levantar'
-    : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
+    : nearRadio ? (radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
+      : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
+  if (!voiceSample.paused) voiceSample.volume = radioVolume(camera.position);
   updateExteriorLOD(exterior, camera.position);
   renderer.render(scene, camera);
 }
