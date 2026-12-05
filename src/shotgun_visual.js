@@ -40,7 +40,20 @@ export function createShotgunModel(woodTexture, metalTexture) {
     group.add(shell);
     shells.push(shell);
   }
-  const flash = new THREE.Mesh(new THREE.OctahedronGeometry(.1, 0), new THREE.MeshBasicMaterial({ color: 0xffcb67 }));
+  const pixels = new Uint8Array(32 * 32 * 4);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const dx = Math.abs(x - 15.5), dy = Math.abs(y - 15.5);
+    const inside = (dx < 4 && dy < 15) || (dy < 4 && dx < 15) || dx + dy < 12;
+    const i = (y * 32 + x) * 4;
+    pixels[i] = 255; pixels[i + 1] = dx + dy < 7 ? 245 : 150; pixels[i + 2] = dx + dy < 7 ? 180 : 38;
+    pixels[i + 3] = inside ? 255 : 0;
+  }
+  const flashTexture = new THREE.DataTexture(pixels, 32, 32, THREE.RGBAFormat);
+  flashTexture.magFilter = THREE.NearestFilter;
+  flashTexture.needsUpdate = true;
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+  flash.scale.set(.45, .45, 1);
+  flash.renderOrder = 100;
   flash.position.set(0, 0, -.66);
   flash.visible = false;
   barrels.add(flash);

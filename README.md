@@ -14,7 +14,7 @@ npm run dev
 
 Abra o endereço exibido no terminal, clique em **Entrar** e use **WASD**, mouse e espaço. **E** interage com a porta, o sofá e o rádio; **Esc** libera o cursor.
 
-Na mesa há uma espingarda de dois canos: use **E** para pegá-la, clique para disparar um cartucho por vez, segure o botão direito para mirar e pressione **R** para abrir e recarregar. Ela começa com dois cartuchos carregados e oito na reserva.
+Na mesa há uma espingarda de dois canos e 20 cartuchos separados. Use **E** para pegar a arma e cada cartucho, **R** para carregar até dois, clique para disparar um por vez e segure o botão direito para mirar. Os vidros das janelas e a TV quebram quando atingidos.
 
 Ao interagir com o rádio da sala, ele reproduz uma amostra temporária em inglês com legendas em português, gerada com a voz `en-GB-RyanNeural` do serviço de voz do Microsoft Edge por meio da ferramenta `edge-tts`. O som diminui com a distância. O arquivo local `public/audio/radio_teste.mp3` não precisa de conexão para ser reproduzido. As falas devem ter legendas sincronizadas em português brasileiro; as legendas do rádio ficam em `src/subtitles.js`.
 

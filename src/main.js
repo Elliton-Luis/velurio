@@ -12,6 +12,8 @@ import { RADIO_SUBTITLES, subtitleAt } from './subtitles.js';
 import { Shotgun, SHOTGUN } from './shotgun.js';
 import { createShotgunModel, updateShotgunModel } from './shotgun_visual.js';
 import { ShotgunEffects } from './shotgun_effects.js';
+import { collectShell, createShellPickups, nearestShell } from './shell_pickups.js';
+import { makeBreakableGlass, makeBreakableTv } from './breakables.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -58,7 +60,10 @@ function box(x, y, z, w, h, d, mat, solid = true) {
   const mesh = new THREE.Mesh(geometry, mat);
   mesh.position.set(x, y, z);
   scene.add(mesh);
-  if (solid) boxes.push({ minX: x - w / 2, maxX: x + w / 2, minY: y - h / 2, maxY: y + h / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  if (solid) {
+    mesh.userData.collider = { minX: x - w / 2, maxX: x + w / 2, minY: y - h / 2, maxY: y + h / 2, minZ: z - d / 2, maxZ: z + d / 2 };
+    boxes.push(mesh.userData.collider);
+  }
   return mesh;
 }
 
@@ -74,13 +79,13 @@ box(-1.65, 1.7, -4, 6.7, 3.4, 0.2, materials.wall, true);
 box(4.65, 1.7, -4, 0.7, 3.4, 0.2, materials.wall, true);
 box(3, 0.55, -4, 2.6, 1.1, 0.2, materials.wall, true);
 box(3, 3.05, -4, 2.6, 0.7, 0.2, materials.wall, true);
-box(3, 1.95, -4, 2.6, 1.7, 0.12, materials.glass, true);
+const rearGlass = box(3, 1.95, -4, 2.6, 1.7, 0.12, materials.glass, true);
 // Janela lateral esquerda.
 box(-5, 1.7, -2.9, 0.2, 3.4, 2.2, materials.wall, true);
 box(-5, 1.7, 2.3, 0.2, 3.4, 3.4, materials.wall, true);
 box(-5, 0.55, -0.6, 0.2, 1.1, 2.4, materials.wall, true);
 box(-5, 3.05, -0.6, 0.2, 0.7, 2.4, materials.wall, true);
-box(-5, 1.95, -0.6, 0.12, 1.7, 2.4, materials.glass, true);
+const sideGlass = box(-5, 1.95, -0.6, 0.12, 1.7, 2.4, materials.glass, true);
 // Caixilhos e divisórias das janelas.
 for (const x of [1.7, 3, 4.3]) box(x, 1.95, -3.87, .09, 1.85, .12, materials.trim);
 for (const y of [1.1, 1.95, 2.8]) box(3, y, -3.87, 2.7, .09, .12, materials.trim);
@@ -102,10 +107,10 @@ for (const x of [-2.25, -.15]) for (const z of [.2, 1]) box(x, .07, z, .16, .14,
 
 // Televisão de tubo sobre um móvel baixo.
 box(-1.2, .32, -3.35, 2.2, .64, .85, materials.wood, true);
-box(-1.2, 1.06, -3.45, 1.35, .88, .55, materials.tv, true);
-box(-1.29, 1.08, -3.16, .99, .61, .035, materials.screen);
-box(-.71, 1.1, -3.14, .07, .08, .04, materials.trim);
-box(-.71, .94, -3.14, .07, .08, .04, materials.trim);
+const tvBody = box(-1.2, 1.06, -3.45, 1.35, .88, .55, materials.tv, true);
+const tvScreen = box(-1.29, 1.08, -3.16, .99, .61, .035, materials.screen);
+const tvButtonA = box(-.71, 1.1, -3.14, .07, .08, .04, materials.trim);
+const tvButtonB = box(-.71, .94, -3.14, .07, .08, .04, materials.trim);
 // Rádio de mesa com grade e botões, ao lado da televisão.
 box(.85, .34, -3.38, .9, .68, .62, materials.wood);
 box(.85, .87, -3.37, .72, .36, .3, materials.tv);
@@ -117,6 +122,7 @@ box(1.08, .81, -3.19, .08, .08, .035, materials.trim);
 box(3, .75, -.25, 1.6, .12, 1.4, materials.wood);
 for (const x of [2.35, 3.65]) for (const z of [-.8, .3]) box(x, .34, z, .14, .68, .14, materials.wood);
 const shotgun = new Shotgun();
+const shellPickups = createShellPickups(scene, materials.tv.map);
 const shotgunPickup = createShotgunModel(materials.wood.map, materials.tv.map);
 shotgunPickup.position.set(SHOTGUN.x, SHOTGUN.y, SHOTGUN.z);
 shotgunPickup.rotation.y = -.4;
@@ -125,8 +131,12 @@ const shotgunView = createShotgunModel(materials.wood.map, materials.tv.map);
 shotgunView.visible = false;
 camera.add(shotgunView);
 const shotgunEffects = new ShotgunEffects(scene, camera);
+makeBreakableGlass(rearGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
+makeBreakableGlass(sideGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
+makeBreakableTv([tvBody, tvScreen, tvButtonA, tvButtonB], tvScreen, (sound) => shotgunEffects.sound(sound));
 let shotgunRecoil = 0;
 let muzzleFlash = 0;
+let viewKick = 0;
 let fireHeld = false;
 let aiming = false;
 // Luminária discreta, com luz sem sombras dinâmicas.
@@ -141,6 +151,21 @@ let easingCamera = false;
 const cameraTarget = new THREE.Vector3();
 const keys = new Set();
 let jumpQueued = false;
+const pickupDirection = new THREE.Vector3();
+const pickupOffset = new THREE.Vector3();
+function pickupChoice() {
+  const shell = nearestShell(shellPickups, player);
+  const canTakeGun = shotgun.canPickUp(player);
+  if (shell && canTakeGun) {
+    camera.updateMatrixWorld(true);
+    camera.getWorldDirection(pickupDirection);
+    pickupOffset.copy(shell.position).sub(camera.position).normalize();
+    if (pickupDirection.dot(pickupOffset) > .97) return { kind: 'shell', shell };
+  }
+  if (canTakeGun) return { kind: 'gun' };
+  if (shell) return { kind: 'shell', shell };
+  return null;
+}
 document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) {
@@ -154,10 +179,16 @@ document.addEventListener('keydown', (event) => {
         radioError = false;
         voiceSample.volume = radioVolume(camera.position);
         toggleRadio(voiceSample).catch(() => { radioError = true; });
-      } else if (shotgun.pickUp(player)) {
+      } else if (pickupChoice()?.kind === 'gun' && shotgun.pickUp(player)) {
         scene.remove(shotgunPickup);
         shotgunView.visible = true;
         weaponHud.hidden = false;
+      } else if (pickupChoice()?.kind === 'shell') {
+        const choice = pickupChoice();
+        if (collectShell(scene, shellPickups, choice.shell, shotgun)) {
+          weaponHud.hidden = false;
+          shotgunEffects.sound('reload');
+        }
       } else if (seat) {
         sitDown(player, seat);
         occupiedSeat = seat;
@@ -180,10 +211,11 @@ document.addEventListener('mousedown', (event) => {
   fireHeld = true;
   const shot = shotgun.fire();
   if (shot.fired) {
-    shotgunEffects.shoot();
     shotgunRecoil = 1;
-    muzzleFlash = .055;
+    muzzleFlash = .09;
+    viewKick = Math.min(.16, viewKick + .09);
     shotgunView.userData.flash.position.x = shot.chamber === 0 ? -.052 : .052;
+    shotgunEffects.shoot();
   } else if (shot.empty) shotgunEffects.sound('reload');
 });
 document.addEventListener('mouseup', (event) => {
@@ -247,22 +279,27 @@ function frame(now) {
     camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 10));
     if (camera.position.distanceToSquared(cameraTarget) < .0001) easingCamera = false;
   } else camera.position.copy(cameraTarget);
-  camera.rotation.set(player.pitch, player.yaw, 0);
+  viewKick *= Math.exp(-dt * 8);
+  camera.rotation.set(Math.min(1.55, player.pitch + viewKick), player.yaw, 0);
   if (shotgun.owned) {
     shotgunRecoil = Math.max(0, shotgunRecoil - dt * 5);
     muzzleFlash = Math.max(0, muzzleFlash - dt);
     shotgunView.userData.flash.visible = muzzleFlash > 0;
     updateShotgunModel(shotgunView, shotgun.reloadProgress, shotgun.reloading, shotgunRecoil, aiming && !shotgun.reloading, shotgun.reloadTargets);
-    const ammo = `ESCOPETA  ${shotgun.loaded} / ${shotgun.reserve}${shotgun.reloading ? ' · RECARREGANDO' : ''}`;
+    const ammo = `ESCOPETA  ${shotgun.loaded} / ${shotgun.reserve}${shotgun.reloading ? ' · RECARREGANDO' : shotgun.loaded === 0 && shotgun.reserve > 0 ? ' · R PARA CARREGAR' : ''}`;
     if (weaponHud.textContent !== ammo) weaponHud.textContent = ammo;
+  } else if (shotgun.collected) {
+    weaponHud.textContent = `CARTUCHOS  ${shotgun.reserve} / ${SHOTGUN.totalAmmo}`;
   }
   shotgunEffects.update(dt);
   const nearby = !occupiedSeat && nearestSeat(player);
+  const pickup = !occupiedSeat && pickupChoice();
   const nearRadio = !occupiedSeat && isNearRadio(player);
   const nearDoor = Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
   const prompt = document.pointerLockElement !== renderer.domElement ? '' : occupiedSeat ? '[E] Levantar'
     : nearRadio ? (radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
-      : shotgun.canPickUp(player) ? '[E] Pegar espingarda' : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
+      : pickup?.kind === 'gun' ? '[E] Pegar espingarda' : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`
+        : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   if (!voiceSample.paused) voiceSample.volume = radioVolume(camera.position);
   const caption = !voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '';

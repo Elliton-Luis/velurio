@@ -1,10 +1,11 @@
-export const SHOTGUN = { x: 3, y: .86, z: -.25, pickupRange: 1.65, capacity: 2, totalAmmo: 10, reloadTime: 2.7, fireInterval: .38 };
+export const SHOTGUN = { x: 3, y: .86, z: -.25, pickupRange: 1.65, capacity: 2, totalAmmo: 20, reloadTime: 2.7, fireInterval: .38 };
 
 export class Shotgun {
   constructor() {
     this.owned = false;
-    this.chambers = [true, true];
-    this.reserve = SHOTGUN.totalAmmo - SHOTGUN.capacity;
+    this.chambers = [false, false];
+    this.reserve = 0;
+    this.collected = 0;
     this.cooldown = 0;
     this.reloadElapsed = null;
     this.reloadInserted = 0;
@@ -23,6 +24,13 @@ export class Shotgun {
   pickUp(player) {
     if (!this.canPickUp(player)) return false;
     this.owned = true;
+    return true;
+  }
+
+  collectShell() {
+    if (this.collected >= SHOTGUN.totalAmmo) return false;
+    this.collected++;
+    this.reserve++;
     return true;
   }
 
