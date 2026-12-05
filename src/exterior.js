@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createForest, updateForest, wrapCoordinate } from './forest.js';
 import { makeTexture } from './textures.js';
 import { createMoonEye } from './moon_eye.js';
+import { createTreeMonster, updateTreeMonster } from './tree_monster.js';
 
 const angryMoonColor = new THREE.Color(0xe51414);
 const angryGlowColor = new THREE.Color(0xff1616);
@@ -81,6 +82,7 @@ export function createExterior(scene) {
   }
 
   exterior.userData.forest = createForest(exterior);
+  exterior.userData.monster = createTreeMonster(exterior, exterior.userData.forest.texture);
 
   const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe6ede4, map: makeTexture('moon'), fog: false }));
   moon.name = 'moon';
@@ -127,6 +129,7 @@ export function updateMoon(exterior, dt) {
 
 export function updateExteriorLOD(exterior, cameraPosition, force = false) {
   updateForest(exterior.userData.forest, cameraPosition, force);
+  updateTreeMonster(exterior.userData.monster, cameraPosition);
   exterior.userData.road.position.z = cameraPosition.z + wrapCoordinate(10 - cameraPosition.z);
   const streetZ = cameraPosition.z + wrapCoordinate(7.2 - cameraPosition.z);
   for (const post of exterior.userData.streetlights) {

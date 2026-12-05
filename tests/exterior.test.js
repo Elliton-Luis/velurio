@@ -55,6 +55,18 @@ test('floresta densa agrupa árvores variadas em seis níveis de detalhe', () =>
   assert.match(shader.vertexShader, /lodWeight/);
 });
 
+test('o monstro sem cabeça mantém sua posição no mundo em loop', () => {
+  const exterior = createExterior(new THREE.Scene());
+  const monster = exterior.getObjectByName('tree_monster');
+  assert.ok(monster.getObjectByName('tree_monster_mouth'));
+  const camera = new THREE.Vector3(80.01, 1.6, -13);
+  updateExteriorLOD(exterior, camera, true);
+  const offset = monster.position.clone().sub(camera);
+  camera.x -= WORLD_SIZE;
+  updateExteriorLOD(exterior, camera, true);
+  assert.ok(monster.position.clone().sub(camera).distanceTo(offset) < 1e-8);
+});
+
 test('atravessar qualquer borda preserva posição relativa das árvores e velocidade', () => {
   const exterior = createExterior(new THREE.Scene());
   const trees = exterior.userData.forest.trees;
