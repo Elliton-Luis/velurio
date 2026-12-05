@@ -17,10 +17,16 @@ export class AxeEffects {
 
   strike() {
     this.camera.updateMatrixWorld(true);
+    this.raycaster.camera = this.camera;
     this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
     this.camera.getWorldDirection(this.direction);
 
-    const hits = this.raycaster.intersectObjects(this.scene.children, true)
+    const targets = this.scene.children.filter((child) => child !== this.camera);
+    for (const target of targets) target.traverse((object) => {
+      if (object.isInstancedMesh && object.count > 0) object.computeBoundingSphere();
+    });
+
+    const hits = this.raycaster.intersectObjects(targets, true)
       .filter((item) => !item.object.userData.shotgunIgnore && !item.object.userData.shotgunImpact && !item.object.userData.axeImpact &&
         item.object.visible && item.object.name !== 'moon' && item.object.name !== 'moon_glow');
 

@@ -36,7 +36,13 @@ test('machado pode ser pego na parede, golpear e ser guardado de volta na parede
 test('machado deixa listra de corte e interage com objetos destrutíveis', () => {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera();
+  const axeView = createAxeModel(null, null);
+  camera.add(axeView);
   scene.add(camera);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial());
+  glow.name = 'moon_glow';
+  glow.position.z = -4;
+  scene.add(glow);
   const wall = new THREE.Mesh(new THREE.BoxGeometry(4, 4, .2), new THREE.MeshBasicMaterial());
   wall.position.z = -1.5;
   const glass = new THREE.Mesh(new THREE.BoxGeometry(2, 2, .1), new THREE.MeshBasicMaterial());
