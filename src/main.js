@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import '../style.css';
 import { makeTexture } from './textures.js';
 import { PLAYER, roomBoundaries, stepMovement } from './movement.js';
-import { createExterior, updateExteriorLOD } from './exterior.js';
+import { createExterior, updateExteriorLOD, updateMoon } from './exterior.js';
 import { createBakedBox } from './baked_lighting.js';
 import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
@@ -366,6 +366,7 @@ function frame(now) {
     weaponHud.textContent = `CARTUCHOS  ${shotgun.reserve} / ${SHOTGUN.totalAmmo}`;
   }
   shotgunEffects.update(dt);
+  updateMoon(exterior, dt);
   stepFallingShards(dt);
   stepBrokenPosts(exterior.userData.streetlights, dt);
   stepFallenTrees(exterior.userData.forest, dt);

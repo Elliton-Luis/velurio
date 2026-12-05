@@ -1,8 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createExterior, updateExteriorLOD } from '../src/exterior.js';
+import { createExterior, updateExteriorLOD, updateMoon } from '../src/exterior.js';
 import { nearestWrappedPosition, treeLodWeights, wrapPlayer, WORLD_SIZE } from '../src/forest.js';
+
+test('lua atingida gira para mostrar o rosto furioso', () => {
+  const exterior = createExterior(new THREE.Scene());
+  const moon = exterior.getObjectByName('moon');
+  const initial = moon.rotation.y;
+  updateMoon(exterior, 1);
+  assert.equal(moon.rotation.y, initial);
+  moon.userData.onShot();
+  updateMoon(exterior, 2);
+  assert.equal(moon.rotation.y, -.47);
+  assert.ok(moon.getObjectByName('moon_face').children.length > 0);
+});
 
 test('floresta densa agrupa árvores variadas em seis níveis de detalhe', () => {
   const exterior = createExterior(new THREE.Scene());

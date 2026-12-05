@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createForest, updateForest, wrapCoordinate } from './forest.js';
 import { makeTexture } from './textures.js';
 
+const angryMoonColor = new THREE.Color(0xe28a70);
+
 // Terreno plano visível pelas janelas; o chão físico é compartilhado com a sala.
 export function createExterior(scene) {
   const exterior = new THREE.Group();
@@ -80,8 +82,32 @@ export function createExterior(scene) {
 
   const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe6ede4, map: makeTexture('moon'), fog: false }));
   moon.name = 'moon';
-  moon.rotation.y = -Math.PI / 2 - .45;
+  moon.rotation.y = Math.PI - .47;
   moon.position.set(28, 15, -55);
+  moon.userData.skipDefaultImpact = true;
+  moon.userData.anger = 0;
+  moon.userData.onShot = () => { moon.userData.anger = 1; };
+  const face = new THREE.Group();
+  face.name = 'moon_face';
+  const faceShape = (points, color, z) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(...points[0]);
+    for (const point of points.slice(1)) shape.lineTo(...point);
+    shape.closePath();
+    const part = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color, fog: false }));
+    part.position.z = z + .28;
+    part.userData.shotgunIgnore = true;
+    face.add(part);
+  };
+  for (const side of [-1, 1]) {
+    const eye = [[.22, .52], [1.03, .78], [.91, .24], [.38, .19]].map(([x, y]) => [x * side, y]);
+    faceShape(eye, 0x3a0808, 2.25);
+    faceShape([[.42, .43], [.86, .56], [.78, .34], [.46, .31]].map(([x, y]) => [x * side, y]), 0xe21b09, 2.27);
+    faceShape([[.2, .61], [1.08, .94], [1.02, .76], [.25, .43]].map(([x, y]) => [x * side, y]), 0x250a0a, 2.28);
+  }
+  faceShape([[-.9, -.52], [-.55, -.35], [0, -.47], [.55, -.35], [.9, -.52], [.62, -.99], [0, -.82], [-.62, -.99]], 0x230707, 2.18);
+  faceShape([[-.6, -.53], [-.4, -.48], [-.29, -.7], [-.16, -.49], [0, -.53], [.16, -.49], [.29, -.7], [.4, -.48], [.6, -.53], [.46, -.61], [0, -.65], [-.46, -.61]], 0xe4d6b2, 2.2);
+  moon.add(face);
   exterior.add(moon);
   const pixels = new Uint8Array(64 * 64 * 4);
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
@@ -99,6 +125,13 @@ export function createExterior(scene) {
   exterior.add(glow);
   scene.add(exterior);
   return exterior;
+}
+
+export function updateMoon(exterior, dt) {
+  const moon = exterior.getObjectByName('moon');
+  if (!moon.userData.anger) return;
+  moon.rotation.y = Math.max(-.47, moon.rotation.y - dt * 2.2);
+  moon.material.color.lerp(angryMoonColor, Math.min(1, dt * 2));
 }
 
 export function updateExteriorLOD(exterior, cameraPosition, force = false) {

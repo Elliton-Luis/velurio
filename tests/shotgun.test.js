@@ -111,6 +111,32 @@ test('disparo atinge a geometria e remove as marcas após o tempo previsto', () 
   assert.equal(effects.impacts.length, 0);
 });
 
+test('tiro na lua provoca uma reação por disparo e respeita obstáculos', () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  scene.add(camera);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(2, 12, 8), new THREE.MeshBasicMaterial());
+  moon.name = 'moon';
+  moon.position.z = -20;
+  let reactions = 0;
+  moon.userData.onShot = () => reactions++;
+  scene.add(moon);
+  scene.updateMatrixWorld(true);
+  const effects = new ShotgunEffects(scene, camera);
+  const sounds = [];
+  effects.sound = (kind) => sounds.push(kind);
+  effects.shoot();
+  assert.equal(reactions, 1);
+  assert.deepEqual(sounds, ['moon', 'shot']);
+  assert.equal(effects.impacts.length, 0);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial());
+  wall.position.z = -5;
+  scene.add(wall);
+  scene.updateMatrixWorld(true);
+  effects.shoot();
+  assert.equal(reactions, 1);
+});
+
 test('os 20 cartuchos são objetos individuais e podem ser coletados antes da arma', () => {
   const scene = new THREE.Scene();
   const pickups = createShellPickups(scene, null);

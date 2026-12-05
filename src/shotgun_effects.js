@@ -22,6 +22,7 @@ export class ShotgunEffects {
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
     const targets = this.scene.children.filter((child) => child !== this.camera);
+    const reacted = new Set();
     for (const target of targets) target.traverse((object) => {
       if (object.isInstancedMesh && object.count > 0) object.computeBoundingSphere();
     });
@@ -33,8 +34,16 @@ export class ShotgunEffects {
       this.ray.set(origin, pellet);
       const hit = this.ray.intersectObjects(targets, true).find((item) =>
         !item.object.userData.shotgunIgnore && !item.object.userData.shotgunImpact &&
-        item.object.visible && item.object.name !== 'moon' && item.object.name !== 'moon_glow');
+        item.object.visible && item.object.name !== 'moon_glow');
       if (!hit) continue;
+      if (hit.object.name === 'moon') {
+        if (!reacted.has(hit.object)) {
+          reacted.add(hit.object);
+          hit.object.userData.onShot?.(hit, pellet);
+          this.sound('moon');
+        }
+        continue;
+      }
       hit.object.userData.onShot?.(hit, pellet);
       if (hit.object.userData.shotgunIgnore || hit.object.userData.skipDefaultImpact) continue;
       const mark = new THREE.Mesh(this.impactGeometry, this.impactMaterial);
@@ -73,6 +82,10 @@ export class ShotgunEffects {
       this.playGlassBreak();
       return;
     }
+    if (kind === 'moon') {
+      this.playMoonGrowl();
+      return;
+    }
     const duration = kind === 'shot' ? .24 : kind === 'wood' ? .16 : kind === 'metal' ? .15 : .07;
     const buffer = this.audio.createBuffer(1, Math.floor(this.audio.sampleRate * duration), this.audio.sampleRate);
     const samples = buffer.getChannelData(0);
@@ -85,6 +98,29 @@ export class ShotgunEffects {
     filter.frequency.value = kind === 'shot' ? 1100 : kind === 'wood' ? 680 : kind === 'metal' ? 1900 : 2600;
     gain.gain.value = kind === 'shot' ? .6 : kind === 'wood' ? .28 : kind === 'metal' ? .24 : .16;
     source.connect(filter).connect(gain).connect(this.audio.destination);
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+    source.start();
+  }
+
+  playMoonGrowl() {
+    const ctx = this.audio;
+    const duration = 1.5;
+    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duration), ctx.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / ctx.sampleRate;
+      const envelope = Math.min(1, t * 9) * Math.min(1, (duration - t) * 2);
+      const pulse = Math.sin(t * 2 * Math.PI * 47 + 2 * Math.sin(t * 13));
+      samples[i] = Math.tanh((pulse + .55 * Math.sin(t * 2 * Math.PI * 71) + (Math.random() * 2 - 1) * .65) * 2) * envelope;
+    }
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = 550;
+    gain.gain.value = .35;
+    source.connect(filter).connect(gain).connect(ctx.destination);
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
     source.start();
   }
