@@ -149,7 +149,28 @@ export function createForest(parent) {
   return { trees, batches, fallenGroup, fallenTrees: [], last: null, colliders: [], texture: material.map };
 }
 
-function buildFallenTreeMesh(tree, forestTexture = null) {
+function buildTrunkNotch(radius, woodMat, darkMat) {
+  const notch = new THREE.Group();
+  const w = radius * 1.45;
+  const d = radius * .95;
+
+  // Corte em cunha (V) com faces de madeira clara exposta e vinco escuro no fundo.
+  const upperCut = new THREE.Mesh(new THREE.BoxGeometry(w, .022, d), woodMat);
+  upperCut.position.set(0, .048, .02);
+  upperCut.rotation.x = .46;
+
+  const lowerCut = new THREE.Mesh(new THREE.BoxGeometry(w, .022, d * .92), woodMat);
+  lowerCut.position.set(0, -.036, .02);
+  lowerCut.rotation.x = -.22;
+
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(w * .88, .035, .045), darkMat);
+  seam.position.set(0, .005, -.025);
+
+  notch.add(upperCut, lowerCut, seam);
+  return notch;
+}
+
+function buildFallenTreeMesh(tree, forestTexture = null, showHole = true) {
   const group = new THREE.Group();
   const holeY = tree.holeY ?? 1.4;
   const pivot = new THREE.Group();
@@ -160,25 +181,21 @@ function buildFallenTreeMesh(tree, forestTexture = null) {
   const leafColor = tree.type === 0 ? 0x22332a : tree.type === 1 ? 0x2c3b30 : 0x2b382d;
   const leafMat = new THREE.MeshLambertMaterial({ color: leafColor, map: forestTexture, flatShading: true });
   const holeMat = new THREE.MeshBasicMaterial({ color: 0x161411, side: THREE.DoubleSide });
-  const innerWoodMat = new THREE.MeshLambertMaterial({ color: 0x6b5842, flatShading: true });
+  const innerWoodMat = new THREE.MeshLambertMaterial({ color: 0x9c7f58, flatShading: true });
 
-  // Tronco principal com um buraco visível na altura do tiro.
+  // Tronco principal com entalhe limpo em V na altura do corte.
   const trunk = new THREE.Mesh(remapAtlasUv(new THREE.CylinderGeometry(.14, .28, 4.05, 6), 'bark'), barkMat);
   trunk.position.y = 1.95;
   trunk.userData.attachImpact = true;
   pivot.add(trunk);
 
-  const holePivot = new THREE.Group();
-  holePivot.position.set(0, Math.max(.25, holeY - .15), 0);
-  const cavity = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .38, 6), holeMat);
-  cavity.rotation.x = Math.PI / 2;
-  holePivot.add(cavity);
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(.34, .26, .34), innerWoodMat);
-  rim.scale.set(1, 1, .92);
-  holePivot.add(rim);
-  const darkCore = new THREE.Mesh(new THREE.BoxGeometry(.22, .18, .42), holeMat);
-  holePivot.add(darkCore);
-  pivot.add(holePivot);
+  if (showHole) {
+    const localY = Math.max(.25, holeY - .15);
+    const trunkR = .28 - .14 * Math.min(1, localY / 4.05);
+    const holePivot = buildTrunkNotch(trunkR, innerWoodMat, holeMat);
+    holePivot.position.set(0, localY, trunkR * .38);
+    pivot.add(holePivot);
+  }
 
   if (tree.type < 2) {
     for (let i = 0; i < 3; i++) {
@@ -198,10 +215,13 @@ function buildFallenTreeMesh(tree, forestTexture = null) {
     }
   }
 
-  // Toco curto na base que permanece no chão após a queda.
+  // Toco curto na base com miolo de madeira exposta no topo.
   const stump = new THREE.Mesh(remapAtlasUv(new THREE.CylinderGeometry(.25, .29, .24, 6), 'bark'), barkMat);
   stump.position.y = .12;
   stump.userData.attachImpact = true;
+  const stumpTop = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .015, 6), innerWoodMat);
+  stumpTop.position.y = .122;
+  stump.add(stumpTop);
   group.add(stump);
 
   // Orienta o pivô na direção da queda.
@@ -236,7 +256,7 @@ export function fellTree(forest, tree, holeY = 1.4, fallAngle = 0) {
 }
 
 function buildStandingChoppedTree(forest, tree, holeY, primaryDir, onHit) {
-  const mesh = buildFallenTreeMesh(tree, forest.texture);
+  const mesh = buildFallenTreeMesh(tree, forest.texture, false);
   mesh.userData.fallArm.children.forEach((child) => {
     if (child.isMesh) {
       child.userData.onAxeHit = (hit, dir) => chopTree(forest, tree, hit, dir, onHit);
@@ -248,16 +268,14 @@ function buildStandingChoppedTree(forest, tree, holeY, primaryDir, onHit) {
       };
     }
   });
-  const notchMat = new THREE.MeshBasicMaterial({ color: 0x161411 });
-  const woodRimMat = new THREE.MeshLambertMaterial({ color: 0x8a7254, flatShading: true });
+  const notchMat = new THREE.MeshBasicMaterial({ color: 0x18130e });
+  const woodRimMat = new THREE.MeshLambertMaterial({ color: 0x9c7f58, flatShading: true });
+  const localY = Math.max(.25, holeY - .15);
+  const trunkR = .28 - .14 * Math.min(1, localY / 4.05);
   const makeNotch = (dirSign) => {
-    const notch = new THREE.Group();
-    notch.position.set(primaryDir.x * dirSign * .14, Math.max(.25, holeY - .15), primaryDir.z * dirSign * .14);
+    const notch = buildTrunkNotch(trunkR, woodRimMat, notchMat);
+    notch.position.set(primaryDir.x * dirSign * trunkR * .45, localY, primaryDir.z * dirSign * trunkR * .45);
     notch.lookAt(notch.position.x + primaryDir.x * dirSign, notch.position.y, notch.position.z + primaryDir.z * dirSign);
-    const cut = new THREE.Mesh(new THREE.BoxGeometry(.26, .16, .22), notchMat);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(.3, .21, .16), woodRimMat);
-    rim.position.z = -.03;
-    notch.add(rim, cut);
     notch.visible = false;
     mesh.userData.fallArm.add(notch);
     return notch;

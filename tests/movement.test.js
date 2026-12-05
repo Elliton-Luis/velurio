@@ -75,3 +75,19 @@ test('movimento diagonal e saltos não atravessam os cantos da sala', () => {
     }
   }
 });
+
+test('agachar abaixa a câmera, reduz a velocidade e respeita teto baixo', () => {
+  const standing = makePlayer();
+  const crouching = makePlayer();
+  for (let i = 0; i < 60; i++) {
+    stepMovement(standing, { ...idle, forward: 1, crouch: false }, [], 1 / 60);
+    stepMovement(crouching, { ...idle, forward: 1, crouch: true }, [], 1 / 60);
+  }
+  assert.equal(crouching.crouching, true);
+  assert.ok(crouching.eyeHeight < 1.1);
+  assert.ok(Math.abs(crouching.z) < Math.abs(standing.z) * .6);
+
+  const lowCeiling = { minX: -2, maxX: 2, minY: 1.25, maxY: 1.5, minZ: -10, maxZ: 10 };
+  stepMovement(crouching, { ...idle, crouch: false }, [lowCeiling], 1 / 60);
+  assert.equal(crouching.crouching, true);
+});

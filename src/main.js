@@ -321,7 +321,8 @@ function frame(now) {
       stepDoor(door, player, 1 / 60);
       if (!occupiedSeat) {
         stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
-          strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued },
+          strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued,
+          crouch: keys.has('KeyC') || keys.has('ShiftLeft') || keys.has('ControlLeft') || keys.has('ControlRight') },
         [...boxes, ...exterior.userData.forest.colliders], 1 / 60);
         const offset = wrapPlayer(player);
         if (offset.x || offset.z) {
@@ -334,7 +335,7 @@ function frame(now) {
       accumulator -= 1 / 60;
     }
   } else accumulator = 0;
-  cameraTarget.set(player.x, occupiedSeat ? 1.2 : player.y + PLAYER.eyeHeight, player.z);
+  cameraTarget.set(player.x, occupiedSeat ? 1.2 : player.y + (player.eyeHeight ?? PLAYER.eyeHeight), player.z);
   if (easingCamera) {
     camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 10));
     if (camera.position.distanceToSquared(cameraTarget) < .0001) easingCamera = false;

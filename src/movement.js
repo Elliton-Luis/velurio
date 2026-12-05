@@ -1,5 +1,24 @@
 // Velocidade aumentada temporariamente para testar o mapa.
-export const PLAYER = { radius: 0.28, height: 1.7, eyeHeight: 1.6, speed: 8, jump: 5.2, gravity: 16 };
+export const PLAYER = {
+  radius: 0.28,
+  height: 1.7,
+  crouchHeight: 1.05,
+  eyeHeight: 1.6,
+  crouchEyeHeight: 0.95,
+  speed: 8,
+  crouchSpeed: 3.6,
+  jump: 5.2,
+  gravity: 16,
+};
+
+function canStandUp(player, boxes) {
+  for (const box of boxes) {
+    if (player.x + PLAYER.radius <= box.minX || player.x - PLAYER.radius >= box.maxX ||
+        player.z + PLAYER.radius <= box.minZ || player.z - PLAYER.radius >= box.maxZ) continue;
+    if (player.y + PLAYER.height > box.minY && player.y + PLAYER.crouchHeight < box.maxY) return false;
+  }
+  return true;
+}
 
 // Limite contínuo da sala, independente das peças e caixilhos visuais.
 export function roomBoundaries() {
@@ -13,14 +32,21 @@ export function roomBoundaries() {
 }
 
 export function stepMovement(player, input, boxes, dt) {
+  if (input.crouch) player.crouching = true;
+  else if (player.crouching && canStandUp(player, boxes)) player.crouching = false;
+  const activeHeight = player.crouching ? PLAYER.crouchHeight : PLAYER.height;
+  const activeSpeed = player.crouching ? PLAYER.crouchSpeed : PLAYER.speed;
+  const targetEye = player.crouching ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight;
+  player.eyeHeight = (player.eyeHeight ?? PLAYER.eyeHeight) + (targetEye - (player.eyeHeight ?? PLAYER.eyeHeight)) * Math.min(1, 14 * dt);
+
   let x = -Math.sin(player.yaw) * input.forward + Math.cos(player.yaw) * input.strafe;
   let z = -Math.cos(player.yaw) * input.forward - Math.sin(player.yaw) * input.strafe;
   const length = Math.hypot(x, z);
   if (length) { x /= length; z /= length; }
   const blend = Math.min(1, (player.grounded ? 15 : 5) * dt);
-  player.vx += (x * PLAYER.speed - player.vx) * blend;
-  player.vz += (z * PLAYER.speed - player.vz) * blend;
-  if (input.jump && player.grounded) { player.vy = PLAYER.jump; player.grounded = false; }
+  player.vx += (x * activeSpeed - player.vx) * blend;
+  player.vz += (z * activeSpeed - player.vz) * blend;
+  if (input.jump && player.grounded && !player.crouching) { player.vy = PLAYER.jump; player.grounded = false; }
   player.vy -= PLAYER.gravity * dt;
 
   for (const axis of ['x', 'z']) {
@@ -33,7 +59,7 @@ export function stepMovement(player, input, boxes, dt) {
     const otherMin = other === 'x' ? 'minX' : 'minZ';
     const otherMax = other === 'x' ? 'maxX' : 'maxZ';
     for (const box of boxes) {
-      if (player.y >= box.maxY || player.y + PLAYER.height <= box.minY) continue;
+      if (player.y >= box.maxY || player.y + activeHeight <= box.minY) continue;
       if (player[other] + PLAYER.radius <= box[otherMin] || player[other] - PLAYER.radius >= box[otherMax]) continue;
       const near = box[min] - PLAYER.radius;
       const far = box[max] + PLAYER.radius;
@@ -53,8 +79,8 @@ export function stepMovement(player, input, boxes, dt) {
         player.z + PLAYER.radius <= box.minZ || player.z - PLAYER.radius >= box.maxZ) continue;
     if (player.vy <= 0 && previousY >= box.maxY && player.y <= box.maxY) {
       player.y = box.maxY; player.vy = 0; player.grounded = true;
-    } else if (player.vy > 0 && previousY + PLAYER.height <= box.minY && player.y + PLAYER.height >= box.minY) {
-      player.y = box.minY - PLAYER.height; player.vy = 0;
+    } else if (player.vy > 0 && previousY + activeHeight <= box.minY && player.y + activeHeight >= box.minY) {
+      player.y = box.minY - activeHeight; player.vy = 0;
     }
   }
 }
