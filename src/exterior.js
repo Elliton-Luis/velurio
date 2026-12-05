@@ -106,7 +106,7 @@ export function createExterior(scene) {
     eye.name = 'moon_eye';
     eye.position.set(x, y, 0);
     eye.rotation.z = angle;
-    eye.scale.setScalar(scale);
+    eye.scale.set(scale, scale, 1);
     face.add(eye);
     faceShape([[-1.2, 0], [-.65, .65], [.35, .75], [1.2, .05], [.65, -.55], [-.5, -.65]], 0x330000, 2.28, eye);
     faceShape([[-.85, 0], [-.4, .37], [.4, .39], [.87, .02], [.38, -.35], [-.38, -.38]], 0xf2b9a2, 2.30, eye);
@@ -142,8 +142,11 @@ export function updateMoon(exterior, dt) {
   const moon = exterior.getObjectByName('moon');
   if (!moon.userData.anger) return;
   moon.rotation.y = Math.max(-.47, moon.rotation.y - dt * 2.2);
+  moon.scale.setScalar(THREE.MathUtils.lerp(moon.scale.x, 3.2, 1 - Math.exp(-dt * 1.6)));
   moon.material.color.lerp(angryMoonColor, Math.min(1, dt * 2));
-  exterior.getObjectByName('moon_glow').material.color.lerp(angryGlowColor, Math.min(1, dt * 2));
+  const glow = exterior.getObjectByName('moon_glow');
+  glow.material.color.lerp(angryGlowColor, Math.min(1, dt * 2));
+  glow.scale.setScalar(13 * moon.scale.x);
 }
 
 export function updateExteriorLOD(exterior, cameraPosition, force = false) {

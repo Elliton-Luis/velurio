@@ -13,7 +13,10 @@ test('lua atingida gira para mostrar o rosto furioso', () => {
   moon.userData.onShot();
   updateMoon(exterior, 2);
   assert.equal(moon.rotation.y, -.47);
-  assert.equal(moon.getObjectByName('moon_face').children.filter((child) => child.name === 'moon_eye').length, 6);
+  assert.ok(moon.scale.x > 3);
+  const eyes = moon.getObjectByName('moon_face').children.filter((child) => child.name === 'moon_eye');
+  assert.equal(eyes.length, 6);
+  assert.ok(eyes.every((eye) => eye.scale.z === 1 && eye.children[0].position.z > 2.4));
 });
 
 test('floresta densa agrupa árvores variadas em seis níveis de detalhe', () => {
