@@ -17,7 +17,7 @@ import { collectShell, createShellPickups, nearestShell } from './shell_pickups.
 import { Axe, AXE_MOUNT } from './axe.js';
 import { createAxeModel, createAxeMount, updateAxeModel } from './axe_visual.js';
 import { AxeEffects } from './axe_effects.js';
-import { canUseFridge, createFridge, enterFridge, exitFridge, stepFridge } from './fridge.js';
+import { canUseFridge, closeFridge, createFridge, enterFridge, exitFridge, openFridge, stepFridge } from './fridge.js';
 import { createMoonVoice } from './moon_voice.js';
 
 const container = document.querySelector('#game');
@@ -225,7 +225,9 @@ document.addEventListener('keydown', (event) => {
         radioError = false;
         voiceSample.volume = radioVolume(camera.position);
         toggleRadio(voiceSample).catch(() => { radioError = true; });
-      } else if (canUseFridge(fridge, player) && enterFridge(fridge, player)) {
+      } else if (canUseFridge(fridge, player) && !fridge.open && openFridge(fridge, player)) {
+        shotgunEffects.sound('wood');
+      } else if (canUseFridge(fridge, player) && fridge.open && enterFridge(fridge, player)) {
         shotgunView.visible = false;
         axeView.visible = false;
         blocking = false;
@@ -264,6 +266,10 @@ document.addEventListener('keydown', (event) => {
         easingCamera = true;
       } else toggleDoor(door, player);
     }
+  }
+  if (event.code === 'KeyF' && !event.repeat && document.pointerLockElement === renderer.domElement &&
+      !occupiedSeat && canUseFridge(fridge, player) && fridge.open && closeFridge(fridge, player)) {
+    shotgunEffects.sound('wood');
   }
   if (event.code === 'Digit1' && shotgun.owned) setActiveWeapon('shotgun');
   if (event.code === 'Digit2' && axe.owned) setActiveWeapon('axe');
@@ -405,7 +411,7 @@ function frame(now) {
   const prompt = document.pointerLockElement !== renderer.domElement ? '' : fridge.occupied ? (fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '')
     : occupiedSeat ? '[E] Levantar'
       : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
-        : nearFridge ? '[E] Esconder na geladeira'
+        : nearFridge ? (fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira')
           : pickup?.kind === 'gun' ? '[E] Pegar espingarda'
             : nearAxeMount ? (axe.owned ? '[E] Guardar machado' : '[E] Pegar machado')
               : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`

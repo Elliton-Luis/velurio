@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { canUseFridge, createFridge, enterFridge, exitFridge, FRIDGE, stepFridge } from '../src/fridge.js';
+import { canUseFridge, closeFridge, createFridge, enterFridge, exitFridge, FRIDGE, openFridge, stepFridge } from '../src/fridge.js';
 
-test('geladeira abre a porta com luz interna, entra suavemente, fecha e sai na sequência', () => {
+test('geladeira separa abrir/fechar e entrar/sair com luz interna ao abrir', () => {
   const scene = new THREE.Scene();
   const fridge = createFridge(scene, null);
   const frontZ = FRIDGE.z + FRIDGE.depth / 2;
@@ -17,17 +17,26 @@ test('geladeira abre a porta com luz interna, entra suavemente, fecha e sai na s
   assert.equal(canUseFridge(fridge, tooFar), false);
   assert.equal(canUseFridge(fridge, backTurned), false);
   assert.equal(canUseFridge(fridge, player), true);
-  assert.equal(fridge.light.intensity, 0);
+  assert.equal(enterFridge(fridge, player), false);
 
-  assert.equal(enterFridge(fridge, player), true);
-  assert.equal(fridge.phase, 'entering_open');
-  assert.equal(player.hidden, true);
-
-  // Porta abre e acende a luz interna antes do jogador entrar.
-  for (let i = 0; i < 20; i++) stepFridge(fridge, 1 / 60, player);
+  // 1) Abrir e fechar a geladeira sem entrar.
+  assert.equal(openFridge(fridge, player), true);
+  assert.equal(fridge.open, true);
+  for (let i = 0; i < 40; i++) stepFridge(fridge, 1 / 60, player);
   assert.ok(fridge.light.intensity > .5);
 
-  // Completa a entrada e fecha a porta apagando a luz interna.
+  assert.equal(closeFridge(fridge, player), true);
+  assert.equal(fridge.open, false);
+  for (let i = 0; i < 60; i++) stepFridge(fridge, 1 / 60, player);
+  assert.equal(fridge.light.intensity, 0);
+
+  // 2) Abrir e depois entrar na geladeira e sair.
+  assert.equal(openFridge(fridge, player), true);
+  for (let i = 0; i < 40; i++) stepFridge(fridge, 1 / 60, player);
+  assert.equal(enterFridge(fridge, player), true);
+  assert.equal(fridge.phase, 'entering_step');
+  assert.equal(player.hidden, true);
+
   for (let i = 0; i < 120; i++) stepFridge(fridge, 1 / 60, player);
   assert.equal(fridge.phase, 'hidden');
   assert.equal(fridge.light.intensity, 0);

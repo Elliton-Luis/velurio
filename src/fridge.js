@@ -68,6 +68,7 @@ export function createFridge(scene, metalMap = null) {
     light,
     bulb,
     collider,
+    open: false,
     occupied: false,
     phase: 'idle',
     doorAngle: 0,
@@ -96,10 +97,24 @@ export function canUseFridge(fridge, player) {
   return (vx * dx + vy * dy + vz * dz) / len >= FRIDGE.minDot;
 }
 
+export function openFridge(fridge, player) {
+  if (fridge.occupied || fridge.open || !canUseFridge(fridge, player)) return false;
+  fridge.open = true;
+  fridge.doorTarget = 1.25;
+  return true;
+}
+
+export function closeFridge(fridge, player) {
+  if (fridge.occupied || !fridge.open || !canUseFridge(fridge, player)) return false;
+  fridge.open = false;
+  fridge.doorTarget = 0;
+  return true;
+}
+
 export function enterFridge(fridge, player) {
-  if (fridge.occupied || !canUseFridge(fridge, player)) return false;
+  if (fridge.occupied || !fridge.open || !canUseFridge(fridge, player)) return false;
   fridge.occupied = true;
-  fridge.phase = 'entering_open';
+  fridge.phase = 'entering_step';
   fridge.doorTarget = 1.25;
   player.hidden = true;
   player.vx = 0;
@@ -109,7 +124,7 @@ export function enterFridge(fridge, player) {
 }
 
 export function exitFridge(fridge, player) {
-  if (!fridge.occupied || fridge.phase === 'exiting_open' || fridge.phase === 'exiting_step') return false;
+  if (!fridge.occupied || fridge.phase !== 'hidden') return false;
   fridge.phase = 'exiting_open';
   fridge.doorTarget = 1.25;
   return true;
@@ -132,10 +147,7 @@ export function stepFridge(fridge, dt, player = null) {
 
   if (!player) return;
 
-  if (fridge.phase === 'entering_open' && fridge.doorAngle >= 1.0) {
-    fridge.phase = 'entering_step';
-  }
-  if (fridge.phase === 'entering_step') {
+  if (fridge.phase === 'entering_step' && fridge.doorAngle >= .95) {
     const blend = Math.min(1, dt * 8);
     player.x += (insideX - player.x) * blend;
     player.z += (insideZ - player.z) * blend;
@@ -143,6 +155,7 @@ export function stepFridge(fridge, dt, player = null) {
       player.x = insideX;
       player.z = insideZ;
       fridge.phase = 'hidden';
+      fridge.open = false;
       fridge.doorTarget = .12;
     }
   } else if (fridge.phase === 'exiting_open' && fridge.doorAngle >= 1.0) {
@@ -157,6 +170,7 @@ export function stepFridge(fridge, dt, player = null) {
       player.y = 0;
       player.hidden = false;
       fridge.occupied = false;
+      fridge.open = false;
       fridge.phase = 'idle';
       fridge.doorTarget = 0;
     }
