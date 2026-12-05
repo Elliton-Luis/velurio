@@ -265,11 +265,11 @@ document.addEventListener('wheel', (event) => {
 document.addEventListener('contextmenu', (event) => { if (document.pointerLockElement === renderer.domElement) event.preventDefault(); });
 document.addEventListener('mousedown', (event) => {
   if (document.pointerLockElement !== renderer.domElement) return;
-  if (event.button === 0 && (activeWeapon === 'axe' || activeWeapon === 'shotgun')) {
+  if (event.button === 2 && (activeWeapon === 'axe' || activeWeapon === 'shotgun')) {
     blocking = true;
     return;
   }
-  if (event.button !== 2 || blocking) return;
+  if (event.button !== 0 || blocking) return;
   if (activeWeapon === 'axe') {
     if (axe.swing()) shotgunEffects.sound('reload');
     return;
@@ -286,8 +286,8 @@ document.addEventListener('mousedown', (event) => {
   } else if (shot.empty) shotgunEffects.sound('reload');
 });
 document.addEventListener('mouseup', (event) => {
-  if (event.button === 0) blocking = false;
-  if (event.button === 2) { fireHeld = false; aiming = false; }
+  if (event.button === 0) fireHeld = false;
+  if (event.button === 2) { blocking = false; aiming = false; }
 });
 window.addEventListener('blur', () => { keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; blocking = false; });
 document.addEventListener('mousemove', (event) => {
