@@ -4,7 +4,8 @@ import { nearestWrappedPosition, wrapCoordinate } from './forest.js';
 export function createTreeMonster(parent, texture = null) {
   const monster = new THREE.Group();
   monster.name = 'tree_monster';
-  monster.userData.worldPosition = { x: 12, z: 14 };
+  const cover = parent.userData.forest?.trees.find(({ x, z }) => z < -10 && Math.hypot(x, z) > 17 && Math.hypot(x, z) < 23);
+  monster.userData.worldPosition = cover ? { x: cover.x + .9, z: cover.z + .7 } : { x: 13, z: -16 };
   monster.userData.hear = (position) => {
     monster.userData.target = { x: wrapCoordinate(position.x), z: wrapCoordinate(position.z) };
   };
@@ -48,14 +49,12 @@ export function createTreeMonster(parent, texture = null) {
   return monster;
 }
 
-export function updateTreeMonster(monster, cameraPosition, delta = null) {
+export function updateTreeMonster(monster, cameraPosition, delta = 0, observed = false) {
   const state = monster.userData;
-  const now = performance.now();
-  const dt = delta ?? (state.lastUpdate === undefined ? 0 : Math.min(.1, (now - state.lastUpdate) / 1000));
-  state.lastUpdate = now;
+  const dt = delta;
   const current = state.worldPosition;
   let moving = false;
-  if (state.target && dt > 0) {
+  if (state.target && dt > 0 && !observed) {
     const dx = wrapCoordinate(state.target.x - current.x);
     const dz = wrapCoordinate(state.target.z - current.z);
     const distance = Math.hypot(dx, dz);
@@ -74,10 +73,38 @@ export function updateTreeMonster(monster, cameraPosition, delta = null) {
   const position = nearestWrappedPosition(current, cameraPosition);
   monster.position.set(position.x, 0, position.z);
   monster.visible = Math.hypot(position.x - cameraPosition.x, position.z - cameraPosition.z) < 52;
-  monster.rotation.y = Math.atan2(cameraPosition.x - position.x, cameraPosition.z - position.z);
+  if (!observed && dt > 0) monster.rotation.y = Math.atan2(cameraPosition.x - position.x, cameraPosition.z - position.z);
   state.walkTime = (state.walkTime ?? 0) + (moving ? dt : 0);
   monster.rotation.z = moving ? Math.sin(state.walkTime * 2.5) * .025 : 0;
   for (let i = 0; i < state.arms.length; i++) {
     state.arms[i].rotation.x = moving ? Math.sin(state.walkTime * 2.5 + i * Math.PI) * .16 : 0;
   }
+}
+
+const ray = new THREE.Raycaster();
+const eye = new THREE.Vector3();
+const point = new THREE.Vector3();
+const projected = new THREE.Vector3();
+const direction = new THREE.Vector3();
+
+// Testa a área visível e obstáculos reais, não apenas a direção da câmera.
+export function canSeeTreeMonster(camera, monster, scene, requireFrame = true) {
+  camera.updateMatrixWorld(true);
+  scene.updateMatrixWorld(true);
+  camera.getWorldPosition(eye);
+  for (const y of [1.2, 2.5, 3.8]) {
+    point.set(monster.position.x, y, monster.position.z);
+    projected.copy(point).project(camera);
+    if (requireFrame && (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1 || projected.z < -1 || projected.z > 1)) continue;
+    direction.subVectors(point, eye);
+    ray.set(eye, direction.clone().normalize());
+    ray.far = direction.length();
+    const hit = ray.intersectObjects(scene.children.filter((child) => child !== camera), true).find(({ object }) => {
+      for (let parent = object; parent; parent = parent.parent) if (parent === monster) return false;
+      return object.visible && !object.userData.shotgunIgnore && !object.userData.shotgunImpact &&
+        !object.isSprite && !(object.material?.transparent && object.material.opacity < .5);
+    });
+    if (!hit) return true;
+  }
+  return false;
 }

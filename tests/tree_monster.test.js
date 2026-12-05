@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { createExterior } from '../src/exterior.js';
 import { fellTree } from '../src/forest.js';
 import { ShotgunEffects } from '../src/shotgun_effects.js';
-import { updateTreeMonster } from '../src/tree_monster.js';
+import { canSeeTreeMonster, createTreeMonster, updateTreeMonster } from '../src/tree_monster.js';
 
 test('monstro investiga tiros e árvores derrubadas devagar, voltado para o jogador', () => {
   const scene = new THREE.Scene();
   const exterior = createExterior(scene);
   const monster = exterior.userData.monster;
+  monster.userData.worldPosition = { x: 12, z: 14 };
   const camera = new THREE.PerspectiveCamera();
   camera.position.set(20, 1.6, 14);
   scene.add(camera);
@@ -27,4 +28,23 @@ test('monstro investiga tiros e árvores derrubadas devagar, voltado para o joga
   fellTree(exterior.userData.forest, tree);
   assert.ok(Math.abs(monster.userData.target.x - tree.x) < 1e-9);
   assert.ok(Math.abs(monster.userData.target.z - tree.z) < 1e-9);
+});
+
+test('criatura só anda fora da visão e obstáculos bloqueiam a visão', () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, 1, .05, 100);
+  scene.add(camera);
+  const monster = createTreeMonster(scene);
+  monster.userData.worldPosition = { x: 0, z: -10 };
+  monster.userData.hear({ x: 0, z: 0 });
+  updateTreeMonster(monster, camera.position);
+  assert.equal(canSeeTreeMonster(camera, monster, scene), true);
+  updateTreeMonster(monster, camera.position, 1, true);
+  assert.equal(monster.userData.worldPosition.z, -10);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(8, 8, .2), new THREE.MeshBasicMaterial());
+  wall.position.set(0, 2, -5);
+  scene.add(wall);
+  assert.equal(canSeeTreeMonster(camera, monster, scene), false);
+  updateTreeMonster(monster, camera.position, 1, false);
+  assert.ok(monster.userData.worldPosition.z > -10);
 });

@@ -19,12 +19,16 @@ import { createAxeModel, createAxeMount, updateAxeModel } from './axe_visual.js'
 import { AxeEffects } from './axe_effects.js';
 import { canUseFridge, closeFridge, createFridge, enterFridge, exitFridge, openFridge, stepFridge } from './fridge.js';
 import { createMoonVoice } from './moon_voice.js';
+import { canSeeTreeMonster, updateTreeMonster } from './tree_monster.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
 const status = document.querySelector('#status');
 const interaction = document.querySelector('#interaction');
 const subtitle = document.querySelector('#subtitle');
+const deathScreen = document.querySelector('#death-screen');
+let playerDead = false;
+document.querySelector('#restart').addEventListener('click', () => window.location.reload());
 const weaponHud = document.querySelector('#weapon-hud');
 const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
@@ -422,6 +426,17 @@ function frame(now) {
   const caption = [moonVoice.caption, radioCaption].filter(Boolean).join('\n');
   if (subtitle.textContent !== caption) subtitle.textContent = caption;
   updateExteriorLOD(exterior, camera.position);
+  const monster = exterior.userData.monster;
+  if (!playerDead && document.pointerLockElement === renderer.domElement) {
+    const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
+    updateTreeMonster(monster, camera.position, dt, observed);
+    if (!fridge.occupied && Math.hypot(monster.position.x - player.x, monster.position.z - player.z) < 1.25 &&
+        canSeeTreeMonster(camera, monster, scene, false)) {
+      playerDead = true;
+      deathScreen.hidden = false;
+      document.exitPointerLock();
+    }
+  }
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
