@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+import '../style.css';
+import { makeTexture } from './textures.js';
+import { PLAYER, stepMovement } from './movement.js';
+
+const container = document.querySelector('#game');
+const intro = document.querySelector('#intro');
+const status = document.querySelector('#status');
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = false;
+renderer.setPixelRatio(0.65);
+renderer.setSize(window.innerWidth, window.innerHeight);
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x414b4b);
+scene.fog = new THREE.Fog(0x414b4b, 14, 42);
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 100);
+camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xdbe2cf, 0x514536, 1.05));
+const sunlight = new THREE.DirectionalLight(0xffe7b7, 1.05);
+sunlight.position.set(-5, 8, -4);
+scene.add(sunlight);
+const fill = new THREE.DirectionalLight(0x9bb3c0, 0.42);
+fill.position.set(4, 4, 5);
+scene.add(fill);
+
+const material = (color, map = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true });
+const materials = {
+  wall: material(0xffffff, makeTexture('wall', 2, 1)),
+  floor: material(0xffffff, makeTexture('wood', 4, 4)),
+  fabric: material(0xffffff, makeTexture('fabric', 1, 1)),
+  wood: material(0xffffff, makeTexture('wood', 1, 1)),
+  trim: material(0x554639), ceiling: material(0x8c8b7c),
+  tv: material(0x494844), screen: new THREE.MeshBasicMaterial({ color: 0x252e2e }),
+  glass: new THREE.MeshBasicMaterial({ color: 0x52666b }),
+};
+const boxes = [];
+function box(x, y, z, w, h, d, mat, solid = false) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  if (solid) boxes.push({ minX: x - w / 2, maxX: x + w / 2, minY: y - h / 2, maxY: y + h / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  return mesh;
+}
+
+// Aberturas modeladas nas paredes; os vidros e as paredes mantêm a sala fechada.
+box(0, -0.1, 0, 10, 0.2, 8, materials.floor);
+box(0, 3.45, 0, 10, 0.2, 8, materials.ceiling, true);
+box(0, 1.7, 4, 10, 3.4, 0.2, materials.wall, true);
+box(5, 1.7, 0, 0.2, 3.4, 8, materials.wall, true);
+// Parede do fundo: janela à direita da TV.
+box(-1.65, 1.7, -4, 6.7, 3.4, 0.2, materials.wall, true);
+box(4.65, 1.7, -4, 0.7, 3.4, 0.2, materials.wall, true);
+box(3, 0.55, -4, 2.6, 1.1, 0.2, materials.wall, true);
+box(3, 3.05, -4, 2.6, 0.7, 0.2, materials.wall, true);
+box(3, 1.95, -4, 2.6, 1.7, 0.12, materials.glass, true);
+// Janela lateral esquerda.
+box(-5, 1.7, -2.9, 0.2, 3.4, 2.2, materials.wall, true);
+box(-5, 1.7, 2.3, 0.2, 3.4, 3.4, materials.wall, true);
+box(-5, 0.55, -0.6, 0.2, 1.1, 2.4, materials.wall, true);
+box(-5, 3.05, -0.6, 0.2, 0.7, 2.4, materials.wall, true);
+box(-5, 1.95, -0.6, 0.12, 1.7, 2.4, materials.glass, true);
+// Caixilhos e divisórias das janelas.
+for (const x of [1.7, 3, 4.3]) box(x, 1.95, -3.87, .09, 1.85, .12, materials.trim);
+for (const y of [1.1, 1.95, 2.8]) box(3, y, -3.87, 2.7, .09, .12, materials.trim);
+for (const z of [-1.8, -0.6, 0.6]) box(-4.87, 1.95, z, .12, 1.85, .09, materials.trim);
+for (const y of [1.1, 1.95, 2.8]) box(-4.87, y, -0.6, .12, .09, 2.5, materials.trim);
+// Rodapés simples.
+box(0, .08, 3.86, 9.8, .16, .08, materials.trim);
+box(4.86, .08, 0, .08, .16, 7.8, materials.trim);
+box(-4.86, .08, 0, .08, .16, 7.8, materials.trim);
+box(0, .08, -3.86, 9.8, .16, .08, materials.trim);
+
+// Sofá voltado para a televisão.
+box(-1.2, .28, .6, 2.7, .48, 1.1, materials.fabric, true);
+box(-1.2, .82, 1.08, 2.7, .9, .25, materials.fabric, true);
+for (const x of [-2.48, .08]) box(x, .56, .6, .22, .62, 1.15, materials.fabric, true);
+for (const x of [-1.82, -.58]) box(x, .55, .48, 1.12, .13, .74, materials.fabric);
+for (const x of [-2.25, -.15]) for (const z of [.2, 1]) box(x, .07, z, .16, .14, .16, materials.trim);
+
+// Televisão de tubo sobre um móvel baixo.
+box(-1.2, .32, -3.35, 2.2, .64, .85, materials.wood, true);
+box(-1.2, 1.06, -3.45, 1.35, .88, .55, materials.tv, true);
+box(-1.29, 1.08, -3.16, .99, .61, .035, materials.screen);
+box(-.71, 1.1, -3.14, .07, .08, .04, materials.trim);
+box(-.71, .94, -3.14, .07, .08, .04, materials.trim);
+
+const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
+const keys = new Set();
+let jumpQueued = false;
+document.addEventListener('keydown', (event) => {
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
+  if (event.code === 'Space' && !event.repeat && document.pointerLockElement === renderer.domElement) jumpQueued = true;
+  keys.add(event.code);
+});
+document.addEventListener('keyup', (event) => keys.delete(event.code));
+window.addEventListener('blur', () => { keys.clear(); jumpQueued = false; });
+document.addEventListener('mousemove', (event) => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  player.yaw -= event.movementX * .0022;
+  player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - event.movementY * .0022));
+});
+document.querySelector('#start').addEventListener('click', () => {
+  status.textContent = '';
+  const request = renderer.domElement.requestPointerLock();
+  request?.catch?.(() => { status.textContent = 'Não foi possível capturar o mouse. Tente novamente.'; });
+});
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === renderer.domElement;
+  intro.classList.toggle('hidden', locked);
+  if (!locked) { keys.clear(); jumpQueued = false; }
+});
+document.addEventListener('pointerlockerror', () => { status.textContent = 'Não foi possível capturar o mouse. Tente novamente.'; });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+let lastTime = performance.now();
+let accumulator = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - lastTime) / 1000, .1);
+  lastTime = now;
+  if (document.pointerLockElement === renderer.domElement) {
+    accumulator += dt;
+    while (accumulator >= 1 / 60) {
+      stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
+        strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued }, boxes, 1 / 60);
+      jumpQueued = false;
+      accumulator -= 1 / 60;
+    }
+  } else accumulator = 0;
+  camera.position.set(player.x, player.y + PLAYER.eyeHeight, player.z);
+  camera.rotation.set(player.pitch, player.yaw, 0);
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);

@@ -1,0 +1,20 @@
+# Velúrio
+
+Protótipo em primeira pessoa de uma sala, com visual retrô de texturas pequenas e serrilhado, inspirado na referência `chaos_democracy/docs/estilo_grafico.md`.
+
+## Executar
+
+Requisitos: Node.js e npm.
+
+```bash
+npm install
+npm run dev
+```
+
+Abra o endereço exibido no terminal, clique em **Entrar** e use **WASD**, mouse e espaço. **Esc** libera o cursor.
+
+Para verificar a versão de produção: `npm run build`.
+
+## Estilo
+
+O jogo usa Three.js, renderização na escala 0,65 da janela, antialiasing desativado, texturas procedurais 128 × 128, filtro nearest na ampliação, iluminação Lambert e modelos de faces planas. A resolução é relativa à janela, como na referência; não é 480p fixo.
