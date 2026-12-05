@@ -11,19 +11,27 @@ import { makeBreakableForest } from '../src/forest.js';
 
 test('machado pode ser pego na parede, golpear e ser guardado de volta na parede', () => {
   const axe = new Axe();
-  assert.equal(axe.pickUp({ x: 0, z: 0 }), false);
-  assert.equal(axe.pickUp({ x: AXE_MOUNT.x - .6, z: AXE_MOUNT.z }), true);
+  const lookingAtMount = { x: AXE_MOUNT.x - .8, y: 0, z: AXE_MOUNT.z, yaw: -Math.PI / 2, pitch: 0 };
+  const backTurned = { x: AXE_MOUNT.x - .8, y: 0, z: AXE_MOUNT.z, yaw: Math.PI / 2, pitch: 0 };
+  const tooFar = { x: AXE_MOUNT.x - 1.8, y: 0, z: AXE_MOUNT.z, yaw: -Math.PI / 2, pitch: 0 };
+
+  assert.equal(axe.pickUp(tooFar), false);
+  assert.equal(axe.pickUp(backTurned), false);
+  assert.equal(axe.pickUp(lookingAtMount), true);
   assert.equal(axe.owned, true);
   assert.equal(axe.mounted, false);
 
   assert.equal(axe.swing(), true);
+  assert.equal(axe.putDown(lookingAtMount), false);
   let hitTriggered = false;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 40; i++) {
     if (axe.update(1 / 60).hitFrame) hitTriggered = true;
   }
   assert.equal(hitTriggered, true);
 
-  assert.equal(axe.putDown({ x: AXE_MOUNT.x - .6, z: AXE_MOUNT.z }), true);
+  assert.equal(axe.putDown(backTurned), false);
+  assert.equal(axe.putDown(tooFar), false);
+  assert.equal(axe.putDown(lookingAtMount), true);
   assert.equal(axe.owned, false);
   assert.equal(axe.mounted, true);
 

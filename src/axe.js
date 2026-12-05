@@ -1,4 +1,4 @@
-export const AXE_MOUNT = { x: 4.84, y: 1.45, z: 1.45, reach: 2.1 };
+export const AXE_MOUNT = { x: 4.84, y: 1.45, z: 1.45, reach: 1.45, minDot: .85 };
 
 export class Axe {
   constructor() {
@@ -11,7 +11,20 @@ export class Axe {
   }
 
   canInteractMount(player) {
-    return Math.hypot(player.x - AXE_MOUNT.x, player.z - AXE_MOUNT.z) <= AXE_MOUNT.reach;
+    if (!player) return false;
+    const dist = Math.hypot(player.x - AXE_MOUNT.x, player.z - AXE_MOUNT.z);
+    if (dist > AXE_MOUNT.reach) return false;
+    if (player.yaw === undefined) return true;
+    const pitch = player.pitch ?? 0;
+    const cosP = Math.cos(pitch);
+    const vx = -Math.sin(player.yaw) * cosP;
+    const vy = Math.sin(pitch);
+    const vz = -Math.cos(player.yaw) * cosP;
+    const dx = AXE_MOUNT.x - player.x;
+    const dy = AXE_MOUNT.y - ((player.y ?? 0) + (player.eyeHeight ?? 1.6));
+    const dz = AXE_MOUNT.z - player.z;
+    const len = Math.hypot(dx, dy, dz) || 1;
+    return (vx * dx + vy * dy + vz * dz) / len >= AXE_MOUNT.minDot;
   }
 
   pickUp(player) {
@@ -22,7 +35,7 @@ export class Axe {
   }
 
   putDown(player) {
-    if (!this.owned || !this.canInteractMount(player)) return false;
+    if (!this.owned || this.swinging || !this.canInteractMount(player)) return false;
     this.owned = false;
     this.mounted = true;
     this.swinging = false;
