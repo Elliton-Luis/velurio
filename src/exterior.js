@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { createForest, updateForest, wrapCoordinate } from './forest.js';
 import { makeTexture } from './textures.js';
 
-const angryMoonColor = new THREE.Color(0xe28a70);
+const angryMoonColor = new THREE.Color(0xe51414);
+const angryGlowColor = new THREE.Color(0xff1616);
 
 // Terreno plano visível pelas janelas; o chão físico é compartilhado com a sala.
 export function createExterior(scene) {
@@ -89,7 +90,7 @@ export function createExterior(scene) {
   moon.userData.onShot = () => { moon.userData.anger = 1; };
   const face = new THREE.Group();
   face.name = 'moon_face';
-  const faceShape = (points, color, z) => {
+  const faceShape = (points, color, z, parent = face) => {
     const shape = new THREE.Shape();
     shape.moveTo(...points[0]);
     for (const point of points.slice(1)) shape.lineTo(...point);
@@ -97,16 +98,26 @@ export function createExterior(scene) {
     const part = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color, fog: false }));
     part.position.z = z + .28;
     part.userData.shotgunIgnore = true;
-    face.add(part);
+    parent.add(part);
   };
-  for (const side of [-1, 1]) {
-    const eye = [[.22, .52], [1.03, .78], [.91, .24], [.38, .19]].map(([x, y]) => [x * side, y]);
-    faceShape(eye, 0x3a0808, 2.25);
-    faceShape([[.42, .43], [.86, .56], [.78, .34], [.46, .31]].map(([x, y]) => [x * side, y]), 0xe21b09, 2.27);
-    faceShape([[.2, .61], [1.08, .94], [1.02, .76], [.25, .43]].map(([x, y]) => [x * side, y]), 0x250a0a, 2.28);
+  // Olhos assimétricos e deformados, mas agrupados em torno de nariz e boca.
+  for (const [x, y, scale, angle] of [[-.91, .94, .43, -.3], [.15, 1.28, .34, .25], [.95, .78, .46, .35], [-.68, .13, .48, -.2], [.28, .38, .42, .22], [1.19, -.02, .32, -.4]]) {
+    const eye = new THREE.Group();
+    eye.name = 'moon_eye';
+    eye.position.set(x, y, 0);
+    eye.rotation.z = angle;
+    eye.scale.setScalar(scale);
+    face.add(eye);
+    faceShape([[-1.2, 0], [-.65, .65], [.35, .75], [1.2, .05], [.65, -.55], [-.5, -.65]], 0x330000, 2.28, eye);
+    faceShape([[-.85, 0], [-.4, .37], [.4, .39], [.87, .02], [.38, -.35], [-.38, -.38]], 0xf2b9a2, 2.30, eye);
+    faceShape([[-.17, .31], [.12, .36], [.22, -.25], [0, -.33], [-.2, -.22]], 0x160000, 2.32, eye);
+    faceShape([[-1.1, .31], [-.5, .84], [.35, .9], [1.05, .37], [.35, .61], [-.38, .56]], 0x520500, 2.33, eye);
   }
-  faceShape([[-.9, -.52], [-.55, -.35], [0, -.47], [.55, -.35], [.9, -.52], [.62, -.99], [0, -.82], [-.62, -.99]], 0x230707, 2.18);
-  faceShape([[-.6, -.53], [-.4, -.48], [-.29, -.7], [-.16, -.49], [0, -.53], [.16, -.49], [.29, -.7], [.4, -.48], [.6, -.53], [.46, -.61], [0, -.65], [-.46, -.61]], 0xe4d6b2, 2.2);
+  faceShape([[-.2, -.02], [-.4, -.62], [-.09, -.72], [.08, -.57], [.24, -.68], [.41, -.49], [.1, -.02]], 0x750a08, 2.24);
+  faceShape([[-.3, -.56], [-.15, -.51], [-.09, -.62], [-.24, -.64]], 0x290000, 2.26);
+  faceShape([[.09, -.55], [.25, -.5], [.29, -.58], [.16, -.65]], 0x290000, 2.26);
+  faceShape([[-1.12, -.91], [-.68, -1.12], [-.2, -1.04], [.31, -1.15], [.9, -.93], [.65, -1.58], [.18, -1.76], [-.48, -1.64]], 0x260000, 2.18);
+  faceShape([[-.88, -1.08], [-.63, -1.16], [-.52, -1.43], [-.37, -1.16], [-.13, -1.16], [0, -1.47], [.14, -1.19], [.36, -1.22], [.48, -1.48], [.63, -1.16], [.76, -1.09], [.6, -1.35], [.14, -1.52], [-.48, -1.48]], 0xe4c4a8, 2.20);
   moon.add(face);
   exterior.add(moon);
   const pixels = new Uint8Array(64 * 64 * 4);
@@ -132,6 +143,7 @@ export function updateMoon(exterior, dt) {
   if (!moon.userData.anger) return;
   moon.rotation.y = Math.max(-.47, moon.rotation.y - dt * 2.2);
   moon.material.color.lerp(angryMoonColor, Math.min(1, dt * 2));
+  exterior.getObjectByName('moon_glow').material.color.lerp(angryGlowColor, Math.min(1, dt * 2));
 }
 
 export function updateExteriorLOD(exterior, cameraPosition, force = false) {

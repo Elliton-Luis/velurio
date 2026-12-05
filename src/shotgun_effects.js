@@ -6,6 +6,7 @@ export class ShotgunEffects {
     this.camera = camera;
     this.impactLifetime = options.impactLifetime ?? 8;
     this.maxImpacts = options.maxImpacts ?? 54;
+    this.onMoonShot = options.onMoonShot;
     this.ray = new THREE.Raycaster();
     this.ray.far = 65;
     this.impactGeometry = new THREE.PlaneGeometry(.048, .048);
@@ -41,6 +42,7 @@ export class ShotgunEffects {
           reacted.add(hit.object);
           hit.object.userData.onShot?.(hit, pellet);
           this.sound('moon');
+          this.onMoonShot?.();
         }
         continue;
       }

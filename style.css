@@ -5,7 +5,7 @@ body { color: #ddd5be; font-family: monospace; }
 #game canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 #crosshair { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; transform: translate(-50%, -50%); background: #e4ddc6; opacity: .7; pointer-events: none; }
 #interaction { position: fixed; bottom: 18%; left: 50%; transform: translateX(-50%); color: #e4ddc6; text-shadow: 1px 2px 3px #000; font: 14px monospace; pointer-events: none; white-space: nowrap; }
-#subtitle { position: fixed; bottom: 6%; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw); padding: 7px 12px; background: rgba(10, 12, 12, .78); color: #f4efdc; font: 16px/1.45 monospace; text-align: center; text-shadow: 1px 1px 2px #000; pointer-events: none; }
+#subtitle { position: fixed; bottom: 6%; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw); padding: 7px 12px; background: rgba(10, 12, 12, .78); color: #f4efdc; font: 16px/1.45 monospace; text-align: center; white-space: pre-line; text-shadow: 1px 1px 2px #000; pointer-events: none; }
 #subtitle:empty { display: none; }
 #weapon-hud { position: fixed; right: 4%; bottom: 5%; color: #efe6cf; font: bold 18px monospace; text-align: right; text-shadow: 1px 2px 3px #000; pointer-events: none; }
 #weapon-hud[hidden] { display: none; }

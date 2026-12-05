@@ -17,6 +17,7 @@ import { collectShell, createShellPickups, nearestShell } from './shell_pickups.
 import { Axe, AXE_MOUNT } from './axe.js';
 import { createAxeModel, createAxeMount, updateAxeModel } from './axe_visual.js';
 import { AxeEffects } from './axe_effects.js';
+import { createMoonVoice } from './moon_voice.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -138,7 +139,8 @@ scene.add(shotgunPickup);
 const shotgunView = createShotgunModel(materials.wood.map, materials.tv.map);
 shotgunView.visible = false;
 camera.add(shotgunView);
-const shotgunEffects = new ShotgunEffects(scene, camera, { impactLifetime: Infinity, maxImpacts: 400 });
+const moonVoice = createMoonVoice(window.speechSynthesis, window.SpeechSynthesisUtterance);
+const shotgunEffects = new ShotgunEffects(scene, camera, { impactLifetime: Infinity, maxImpacts: 400, onMoonShot: () => moonVoice.speak() });
 const axe = new Axe();
 const axeMount = createAxeMount(materials.wood.map, materials.tv.map);
 axeMount.position.set(AXE_MOUNT.x, AXE_MOUNT.y, AXE_MOUNT.z);
@@ -383,7 +385,8 @@ function frame(now) {
             : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   if (!voiceSample.paused) voiceSample.volume = radioVolume(camera.position);
-  const caption = !voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '';
+  const radioCaption = !voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '';
+  const caption = [moonVoice.caption, radioCaption].filter(Boolean).join('\n');
   if (subtitle.textContent !== caption) subtitle.textContent = caption;
   updateExteriorLOD(exterior, camera.position);
   renderer.render(scene, camera);
