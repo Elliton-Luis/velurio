@@ -18,6 +18,7 @@ export function createFridge(scene, metalMap = null) {
   const bodyMat = new THREE.MeshLambertMaterial({ color: 0xc4c3b6, map: metalMap, flatShading: true });
   const innerMat = new THREE.MeshLambertMaterial({ color: 0x3b403e, flatShading: true });
   const trimMat = new THREE.MeshLambertMaterial({ color: 0x5c605c, map: metalMap, flatShading: true });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0x4b4e4a });
 
   const wall = .06;
   const addPart = (w, h, d, px, py, pz, mat = bodyMat, parent = group) => {
@@ -27,7 +28,7 @@ export function createFridge(scene, metalMap = null) {
     return mesh;
   };
 
-  // Gabinete oco para permitir a visão de dentro quando o jogador se esconde.
+  // Gabinete oco com prateleira e lâmpada interna no topo.
   addPart(width, wall, depth, 0, .06, 0);
   addPart(width, wall, depth, 0, height - wall / 2, 0);
   addPart(width, height - .06, wall, 0, height / 2 + .03, -depth / 2 + wall / 2, innerMat);
@@ -35,6 +36,11 @@ export function createFridge(scene, metalMap = null) {
   addPart(wall, height - .06, depth, width / 2 - wall / 2, height / 2 + .03, 0);
   addPart(width - wall * 2, .035, depth - wall * 2, 0, 1.32, 0, trimMat);
   for (const fx of [-.32, .32]) for (const fz of [-.28, .28]) addPart(.09, .04, .09, fx, .02, fz, trimMat);
+
+  const bulb = addPart(.12, .04, .08, 0, height - .09, -.12, bulbMat);
+  const light = new THREE.PointLight(0xffe6b8, 0, 2.4, 2);
+  light.position.set(0, height - .16, -.08);
+  group.add(light);
 
   // Porta frontal articulada no lado esquerdo.
   const doorPivot = new THREE.Group();
@@ -59,8 +65,11 @@ export function createFridge(scene, metalMap = null) {
   return {
     group,
     doorPivot,
+    light,
+    bulb,
     collider,
     occupied: false,
+    phase: 'idle',
     doorAngle: 0,
     doorTarget: 0,
   };
@@ -68,6 +77,7 @@ export function createFridge(scene, metalMap = null) {
 
 export function canUseFridge(fridge, player) {
   if (!fridge || !player) return false;
+  if (fridge.phase !== 'idle' && fridge.phase !== 'hidden') return false;
   if (fridge.occupied) return true;
   const frontZ = FRIDGE.z + FRIDGE.depth / 2;
   if (player.z <= frontZ - .05) return false;
@@ -89,32 +99,66 @@ export function canUseFridge(fridge, player) {
 export function enterFridge(fridge, player) {
   if (fridge.occupied || !canUseFridge(fridge, player)) return false;
   fridge.occupied = true;
-  fridge.doorAngle = 1.1;
-  fridge.doorTarget = .16;
+  fridge.phase = 'entering_open';
+  fridge.doorTarget = 1.25;
   player.hidden = true;
   player.vx = 0;
   player.vy = 0;
   player.vz = 0;
-  player.x = FRIDGE.x;
-  player.z = FRIDGE.z + .08;
   return true;
 }
 
 export function exitFridge(fridge, player) {
-  if (!fridge.occupied) return false;
-  fridge.occupied = false;
-  fridge.doorAngle = 1.1;
-  fridge.doorTarget = 0;
-  player.hidden = false;
-  player.x = FRIDGE.x;
-  player.z = FRIDGE.z + FRIDGE.depth / 2 + .48;
-  player.y = 0;
+  if (!fridge.occupied || fridge.phase === 'exiting_open' || fridge.phase === 'exiting_step') return false;
+  fridge.phase = 'exiting_open';
+  fridge.doorTarget = 1.25;
   return true;
 }
 
-export function stepFridge(fridge, dt) {
+export function stepFridge(fridge, dt, player = null) {
+  const insideX = FRIDGE.x;
+  const insideZ = FRIDGE.z + .08;
+  const outsideZ = FRIDGE.z + FRIDGE.depth / 2 + .48;
+
   const diff = fridge.doorTarget - fridge.doorAngle;
-  if (Math.abs(diff) < .002) fridge.doorAngle = fridge.doorTarget;
+  if (Math.abs(diff) < .004) fridge.doorAngle = fridge.doorTarget;
   else fridge.doorAngle += diff * Math.min(1, dt * 8);
   fridge.doorPivot.rotation.y = -fridge.doorAngle;
+
+  // Luz interna da geladeira acende apenas quando a porta está aberta.
+  const lit = fridge.doorAngle > .24 ? Math.min(1, (fridge.doorAngle - .24) / .5) : 0;
+  fridge.light.intensity = lit * 1.9;
+  fridge.bulb.material.color.setHex(lit > .05 ? 0xffe8b0 : 0x4b4e4a);
+
+  if (!player) return;
+
+  if (fridge.phase === 'entering_open' && fridge.doorAngle >= 1.0) {
+    fridge.phase = 'entering_step';
+  }
+  if (fridge.phase === 'entering_step') {
+    const blend = Math.min(1, dt * 8);
+    player.x += (insideX - player.x) * blend;
+    player.z += (insideZ - player.z) * blend;
+    if (Math.hypot(insideX - player.x, insideZ - player.z) < .03) {
+      player.x = insideX;
+      player.z = insideZ;
+      fridge.phase = 'hidden';
+      fridge.doorTarget = .12;
+    }
+  } else if (fridge.phase === 'exiting_open' && fridge.doorAngle >= 1.0) {
+    fridge.phase = 'exiting_step';
+  } else if (fridge.phase === 'exiting_step') {
+    const blend = Math.min(1, dt * 8);
+    player.x += (insideX - player.x) * blend;
+    player.z += (outsideZ - player.z) * blend;
+    if (Math.hypot(insideX - player.x, outsideZ - player.z) < .04) {
+      player.x = insideX;
+      player.z = outsideZ;
+      player.y = 0;
+      player.hidden = false;
+      fridge.occupied = false;
+      fridge.phase = 'idle';
+      fridge.doorTarget = 0;
+    }
+  }
 }

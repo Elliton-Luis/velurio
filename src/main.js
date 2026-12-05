@@ -211,11 +211,10 @@ document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) {
     if (fridge.occupied) {
-      exitFridge(fridge, player);
-      shotgunView.visible = activeWeapon === 'shotgun';
-      axeView.visible = activeWeapon === 'axe';
-      easingCamera = true;
-      shotgunEffects.sound('wood');
+      if (exitFridge(fridge, player)) {
+        easingCamera = true;
+        shotgunEffects.sound('wood');
+      }
     } else if (occupiedSeat) {
       standUp(player, occupiedSeat);
       occupiedSeat = null;
@@ -348,7 +347,11 @@ function frame(now) {
       if (wasReloading && (shotgun.loaded > loadedBefore || !shotgun.reloading)) shotgunEffects.sound('reload');
       if (axe.update(1 / 60).hitFrame) axeEffects.strike();
       stepDoor(door, player, 1 / 60);
-      stepFridge(fridge, 1 / 60);
+      stepFridge(fridge, 1 / 60, player);
+      if (!fridge.occupied) {
+        shotgunView.visible = shotgun.owned && activeWeapon === 'shotgun';
+        axeView.visible = axe.owned && activeWeapon === 'axe';
+      }
       if (!occupiedSeat && !fridge.occupied) {
         stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
           strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued,
@@ -367,7 +370,7 @@ function frame(now) {
     }
   } else accumulator = 0;
   cameraTarget.set(player.x, occupiedSeat ? 1.2 : fridge.occupied ? 1.32 : player.y + (player.eyeHeight ?? PLAYER.eyeHeight), fridge.occupied ? player.z + .08 : player.z);
-  if (easingCamera) {
+  if (easingCamera || fridge.phase === 'entering_step' || fridge.phase === 'exiting_step') {
     camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 10));
     if (camera.position.distanceToSquared(cameraTarget) < .0001) easingCamera = false;
   } else camera.position.copy(cameraTarget);
@@ -398,7 +401,7 @@ function frame(now) {
   const nearAxeMount = !occupiedSeat && !fridge.occupied && axe.canInteractMount(player) && (!axe.owned || activeWeapon === 'axe');
   const nearRadio = !occupiedSeat && !fridge.occupied && isNearRadio(player);
   const nearDoor = !fridge.occupied && Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
-  const prompt = document.pointerLockElement !== renderer.domElement ? '' : fridge.occupied ? '[E] Sair da geladeira'
+  const prompt = document.pointerLockElement !== renderer.domElement ? '' : fridge.occupied ? (fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '')
     : occupiedSeat ? '[E] Levantar'
       : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
         : nearFridge ? '[E] Esconder na geladeira'
