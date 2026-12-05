@@ -139,10 +139,10 @@ scene.add(shotgunPickup);
 const shotgunView = createShotgunModel(materials.wood.map, materials.tv.map);
 shotgunView.visible = false;
 camera.add(shotgunView);
-const moonAudio = new Audio(`${import.meta.env.BASE_URL}audio/lua_voz.mp3`);
+const moonAudio = new Audio(`${import.meta.env.BASE_URL}audio/lua_voz.mp3?v=2`);
 moonAudio.preload = 'auto';
 const moonVoice = createMoonVoice(moonAudio);
-const shotgunEffects = new ShotgunEffects(scene, camera, { impactLifetime: Infinity, maxImpacts: 400, onMoonShot: () => moonVoice.speak() });
+const shotgunEffects = new ShotgunEffects(scene, camera, { impactLifetime: Infinity, maxImpacts: 400 });
 const axe = new Axe();
 const axeMount = createAxeMount(materials.wood.map, materials.tv.map);
 axeMount.position.set(AXE_MOUNT.x, AXE_MOUNT.y, AXE_MOUNT.z);
@@ -370,7 +370,7 @@ function frame(now) {
     weaponHud.textContent = `CARTUCHOS  ${shotgun.reserve} / ${SHOTGUN.totalAmmo}`;
   }
   shotgunEffects.update(dt);
-  updateMoon(exterior, dt);
+  if (updateMoon(exterior, dt)) moonVoice.speak();
   stepFallingShards(dt);
   stepBrokenPosts(exterior.userData.streetlights, dt);
   stepFallenTrees(exterior.userData.forest, dt);

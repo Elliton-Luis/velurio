@@ -87,7 +87,7 @@ export function createExterior(scene) {
   moon.position.set(28, 15, -55);
   moon.userData.skipDefaultImpact = true;
   moon.userData.anger = 0;
-  moon.userData.onShot = () => { moon.userData.anger = 1; };
+  moon.userData.onShot = () => { if (!moon.userData.anger) moon.userData.anger = 1; };
   const face = new THREE.Group();
   face.name = 'moon_face';
   const faceShape = (points, color, z, parent = face) => {
@@ -101,23 +101,21 @@ export function createExterior(scene) {
     parent.add(part);
   };
   // Olhos assimétricos e deformados, mas agrupados em torno de nariz e boca.
-  for (const [x, y, scale, angle] of [[-.91, .94, .43, -.3], [.15, 1.28, .34, .25], [.95, .78, .46, .35], [-.68, .13, .48, -.2], [.28, .38, .42, .22], [1.19, -.02, .32, -.4]]) {
+  for (const [x, y, scale, angle] of [[-.86, 1.04, .47, -.18], [.08, 1.43, .34, .08], [.95, .98, .46, .23], [-.85, .25, .59, -.16], [.30, .30, .59, .14], [1.27, .12, .34, .28]]) {
     const eye = new THREE.Group();
     eye.name = 'moon_eye';
     eye.position.set(x, y, 0);
     eye.rotation.z = angle;
     eye.scale.set(scale, scale, 1);
     face.add(eye);
-    faceShape([[-1.2, 0], [-.65, .65], [.35, .75], [1.2, .05], [.65, -.55], [-.5, -.65]], 0x330000, 2.28, eye);
-    faceShape([[-.85, 0], [-.4, .37], [.4, .39], [.87, .02], [.38, -.35], [-.38, -.38]], 0xf2b9a2, 2.30, eye);
-    faceShape([[-.17, .31], [.12, .36], [.22, -.25], [0, -.33], [-.2, -.22]], 0x160000, 2.32, eye);
-    faceShape([[-1.1, .31], [-.5, .84], [.35, .9], [1.05, .37], [.35, .61], [-.38, .56]], 0x520500, 2.33, eye);
+    faceShape([[-1.2, .25], [-.55, .65], [.45, .48], [1.2, -.2], [.55, -.62], [-.55, -.55]], 0x310403, 2.28, eye);
+    faceShape([[-.99, .18], [-.48, .37], [.43, .21], [.98, -.16], [.42, -.39], [-.47, -.36]], 0xcda68a, 2.30, eye);
+    faceShape([[-1.18, .39], [-.55, .79], [.45, .62], [1.16, -.04], [.38, .34], [-.48, .52]], 0x4b0b08, 2.33, eye);
   }
   faceShape([[-.2, -.02], [-.4, -.62], [-.09, -.72], [.08, -.57], [.24, -.68], [.41, -.49], [.1, -.02]], 0x750a08, 2.24);
   faceShape([[-.3, -.56], [-.15, -.51], [-.09, -.62], [-.24, -.64]], 0x290000, 2.26);
   faceShape([[.09, -.55], [.25, -.5], [.29, -.58], [.16, -.65]], 0x290000, 2.26);
-  faceShape([[-1.12, -.91], [-.68, -1.12], [-.2, -1.04], [.31, -1.15], [.9, -.93], [.65, -1.58], [.18, -1.76], [-.48, -1.64]], 0x260000, 2.18);
-  faceShape([[-.88, -1.08], [-.63, -1.16], [-.52, -1.43], [-.37, -1.16], [-.13, -1.16], [0, -1.47], [.14, -1.19], [.36, -1.22], [.48, -1.48], [.63, -1.16], [.76, -1.09], [.6, -1.35], [.14, -1.52], [-.48, -1.48]], 0xe4c4a8, 2.20);
+  faceShape([[-1.02, -1.25], [-.58, -1.08], [-.08, -1.16], [.4, -1.08], [.92, -1.28], [.41, -1.24], [-.08, -1.3], [-.6, -1.24]], 0x260000, 2.18);
   moon.add(face);
   exterior.add(moon);
   const pixels = new Uint8Array(64 * 64 * 4);
@@ -141,12 +139,17 @@ export function createExterior(scene) {
 export function updateMoon(exterior, dt) {
   const moon = exterior.getObjectByName('moon');
   if (!moon.userData.anger) return;
-  moon.rotation.y = Math.max(-.47, moon.rotation.y - dt * 2.2);
-  moon.scale.setScalar(THREE.MathUtils.lerp(moon.scale.x, 3.2, 1 - Math.exp(-dt * 1.6)));
+  const previous = moon.userData.reactionTime ?? 0;
+  const time = moon.userData.reactionTime = previous + dt;
+  const turn = Math.min(1, time / 1.8);
+  moon.rotation.y = Math.PI - .47 - Math.PI * (turn * turn * (3 - 2 * turn));
+  const growth = Math.max(0, time - 2.5);
+  moon.scale.setScalar(1 + 2.2 * (1 - Math.exp(-growth * .32)));
   moon.material.color.lerp(angryMoonColor, Math.min(1, dt * 2));
   const glow = exterior.getObjectByName('moon_glow');
   glow.material.color.lerp(angryGlowColor, Math.min(1, dt * 2));
   glow.scale.setScalar(13 * moon.scale.x);
+  return previous < 2.5 && time >= 2.5;
 }
 
 export function updateExteriorLOD(exterior, cameraPosition, force = false) {

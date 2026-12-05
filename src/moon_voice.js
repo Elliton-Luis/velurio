@@ -2,7 +2,7 @@ export function createMoonVoice(audio) {
   let pending = false;
   return {
     get caption() {
-      return !audio.paused && !audio.ended ? 'You miserable wretch!!\nSeu miserável!!' : '';
+      return !audio.paused && !audio.ended ? "I'll be watching you now.\nAgora estarei observando você." : '';
     },
     speak() {
       if (pending || !audio.paused) return;
