@@ -6,7 +6,7 @@ import { createExterior, updateExteriorLOD } from './exterior.js';
 import { createBakedBox } from './baked_lighting.js';
 import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
-import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, stepBrokenPosts, stepFallingShards } from './breakables.js';
+import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, makeBreakableWood, stepBrokenPosts, stepFallingShards } from './breakables.js';
 import { makeBreakableForest, stepFallenTrees, wrapPlayer } from './forest.js';
 import { isNearRadio, radioVolume, toggleRadio } from './radio.js';
 import { RADIO_SUBTITLES, subtitleAt } from './subtitles.js';
@@ -111,13 +111,13 @@ for (const x of [-1.82, -.58]) sofaParts.push(box(x, .55, .48, 1.12, .13, .74, m
 for (const x of [-2.25, -.15]) for (const z of [.2, 1]) box(x, .07, z, .16, .14, .16, materials.trim);
 
 // Televisão de tubo sobre um móvel baixo.
-box(-1.2, .32, -3.35, 2.2, .64, .85, materials.wood, true);
+const woodParts = [box(-1.2, .32, -3.35, 2.2, .64, .85, materials.wood, true)];
 const tvBody = box(-1.2, 1.06, -3.45, 1.35, .88, .55, materials.tv, true);
 const tvScreen = box(-1.29, 1.08, -3.16, .99, .61, .035, materials.screen);
 const tvButtonA = box(-.71, 1.1, -3.14, .07, .08, .04, materials.trim);
 const tvButtonB = box(-.71, .94, -3.14, .07, .08, .04, materials.trim);
 // Rádio de mesa com grade e botões, ao lado da televisão.
-box(.85, .34, -3.38, .9, .68, .62, materials.wood);
+woodParts.push(box(.85, .34, -3.38, .9, .68, .62, materials.wood));
 const radioScreen = box(.72, .87, -3.21, .38, .24, .025, materials.screen);
 const radioParts = [
   box(.85, .87, -3.37, .72, .36, .3, materials.tv),
@@ -127,8 +127,8 @@ const radioParts = [
 ];
 for (let i = 0; i < 5; i++) radioParts.push(box(.57 + i * .075, .87, -3.19, .018, .2, .02, materials.tv));
 // Mesa e espingarda de dois canos, com cartuchos limitados.
-box(3, .75, -.25, 1.6, .12, 1.4, materials.wood);
-for (const x of [2.35, 3.65]) for (const z of [-.8, .3]) box(x, .34, z, .14, .68, .14, materials.wood);
+woodParts.push(box(3, .75, -.25, 1.6, .12, 1.4, materials.wood));
+for (const x of [2.35, 3.65]) for (const z of [-.8, .3]) woodParts.push(box(x, .34, z, .14, .68, .14, materials.wood));
 const shotgun = new Shotgun();
 const shellPickups = createShellPickups(scene, materials.tv.map);
 const shotgunPickup = createShotgunModel(materials.wood.map, materials.tv.map);
@@ -152,6 +152,7 @@ makeBreakableGlass(rearGlass, scene, boxes, (sound) => shotgunEffects.sound(soun
 makeBreakableGlass(sideGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
 makeBreakableTv([tvBody, tvScreen, tvButtonA, tvButtonB], tvScreen, (sound) => shotgunEffects.sound(sound));
 makeBreakableSofa(sofaParts, scene, (sound) => shotgunEffects.sound(sound));
+makeBreakableWood(woodParts, scene, (sound) => shotgunEffects.sound(sound));
 const radioState = makeBreakableRadio(radioParts, radioScreen, voiceSample, (sound) => shotgunEffects.sound(sound));
 makeBreakableForest(exterior.userData.forest, (sound) => shotgunEffects.sound(sound));
 for (const post of exterior.userData.streetlights) makeBreakablePost(post, boxes, (sound) => shotgunEffects.sound(sound));

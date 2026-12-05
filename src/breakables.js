@@ -14,6 +14,12 @@ const SHARD_GEOS = [
 ];
 const WINDOW_SHARD_MAT = new THREE.MeshLambertMaterial({ color: 0x9bc0c4, transparent: true, opacity: .68, side: THREE.DoubleSide, flatShading: true });
 const TV_SHARD_MAT = new THREE.MeshLambertMaterial({ color: 0x89a8ab, transparent: true, opacity: .74, side: THREE.DoubleSide, flatShading: true });
+const WOOD_HOLE_GEO = new THREE.CircleGeometry(.048, 5);
+const WOOD_RIM_GEO = new THREE.RingGeometry(.042, .068, 5);
+const WOOD_GOUGE_GEO = new THREE.PlaneGeometry(.15, .042);
+const WOOD_CHIP_GEO = make2dShardGeo([-.045, -.02, 0, .05, -.01, 0, .01, .035, 0]);
+const WOOD_HOLE_MAT = new THREE.MeshBasicMaterial({ color: 0x16120e, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 });
+const WOOD_INNER_MAT = new THREE.MeshLambertMaterial({ color: 0x9b7c54, side: THREE.DoubleSide, flatShading: true, polygonOffset: true, polygonOffsetFactor: -2 });
 const activeShards = [];
 
 function spawnFallingShards({ target, origin, width, height, depth, outDir, count, mat, list }) {
@@ -329,6 +335,60 @@ export function makeBreakableLamp(mesh, light, onBreak = () => {}) {
     if (light) light.intensity = .6;
     onBreak('glass');
   };
+  return state;
+}
+
+export function makeBreakableWood(parts, scene, onHit = () => {}) {
+  const state = { hits: 0, holes: [], chips: [] };
+  for (const part of parts) {
+    part.userData.skipDefaultImpact = true;
+    part.userData.onShot = (hit, pellet) => {
+      state.hits++;
+      const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld) || (pellet ? pellet.clone().negate() : new THREE.Vector3(0, 1, 0));
+      const hole = new THREE.Group();
+      hole.position.copy(hit.point).addScaledVector(normal, .006);
+      hole.lookAt(hole.position.clone().add(normal));
+
+      const spin = Math.random() * Math.PI * 2;
+      const inner = new THREE.Mesh(WOOD_HOLE_GEO, WOOD_HOLE_MAT);
+      inner.rotation.z = spin;
+      inner.userData.shotgunImpact = true;
+      const rim = new THREE.Mesh(WOOD_RIM_GEO, WOOD_INNER_MAT);
+      rim.position.z = -.002;
+      rim.rotation.z = spin;
+      rim.userData.shotgunImpact = true;
+      hole.add(inner, rim);
+
+      scene.add(hole);
+      state.holes.push(hole);
+      onHit('wood');
+    };
+    part.userData.onAxeHit = (hit, direction) => {
+      state.hits++;
+      const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld) || (direction ? direction.clone().negate() : new THREE.Vector3(0, 1, 0));
+      const gouge = new THREE.Mesh(WOOD_GOUGE_GEO, WOOD_INNER_MAT);
+      gouge.position.copy(hit.point).addScaledVector(normal, .005);
+      gouge.lookAt(gouge.position.clone().add(normal));
+      gouge.rotateZ(.55 + (Math.random() - .5) * .4);
+      gouge.userData.shotgunImpact = true;
+      gouge.userData.axeImpact = true;
+      scene.add(gouge);
+
+      // Lança uma lasca leve (1 triângulo) reaproveitando stepFallingShards.
+      const chip = new THREE.Mesh(WOOD_CHIP_GEO, WOOD_INNER_MAT);
+      chip.position.copy(hit.point).addScaledVector(normal, .02);
+      chip.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      chip.userData.shotgunIgnore = true;
+      scene.add(chip);
+      state.chips.push(chip);
+      activeShards.push({
+        mesh: chip,
+        vel: new THREE.Vector3(normal.x * 1.4 + (Math.random() - .5), 1.1 + Math.random() * .8, normal.z * 1.4 + (Math.random() - .5)),
+        spin: new THREE.Vector3((Math.random() - .5) * 14, (Math.random() - .5) * 14, (Math.random() - .5) * 14),
+      });
+      onHit('wood');
+    };
+  }
   return state;
 }
 

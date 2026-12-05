@@ -5,7 +5,7 @@ import { Axe, AXE_MOUNT } from '../src/axe.js';
 import { createAxeModel, createAxeMount, updateAxeModel } from '../src/axe_visual.js';
 import { createShotgunModel, updateShotgunModel } from '../src/shotgun_visual.js';
 import { AxeEffects } from '../src/axe_effects.js';
-import { makeBreakableGlass, makeBreakableSofa } from '../src/breakables.js';
+import { makeBreakableGlass, makeBreakableSofa, makeBreakableWood, stepFallingShards } from '../src/breakables.js';
 import { createExterior, updateExteriorLOD } from '../src/exterior.js';
 import { makeBreakableForest } from '../src/forest.js';
 
@@ -131,4 +131,22 @@ test('corte na árvore cria buraco visível e derruba para o lado oposto (>70%) 
   );
   assert.equal(treeB.fallen, true);
   assert.ok(Math.abs(Math.abs(treeB.fallAngle) - Math.PI) < 1e-5);
+});
+
+test('elemento padrão madeira abre buraco no tiro e solta lasca leve no machado', () => {
+  const scene = new THREE.Scene();
+  const table = new THREE.Mesh(new THREE.BoxGeometry(1.6, .12, 1.4), new THREE.MeshBasicMaterial());
+  table.position.set(0, .75, 0);
+  scene.add(table);
+  const wood = makeBreakableWood([table], scene);
+
+  table.userData.onShot({ point: new THREE.Vector3(0, .81, 0), object: table }, new THREE.Vector3(0, -1, 0));
+  assert.equal(wood.holes.length, 1);
+  assert.equal(wood.holes[0].children.length, 2);
+
+  table.userData.onAxeHit({ point: new THREE.Vector3(.2, .81, 0), object: table }, new THREE.Vector3(0, -1, 0));
+  assert.equal(wood.chips.length, 1);
+  assert.equal(wood.chips[0].geometry.getAttribute('position').count, 3);
+  for (let i = 0; i < 60; i++) stepFallingShards(1 / 60);
+  assert.equal(wood.chips[0].position.y, .02);
 });
