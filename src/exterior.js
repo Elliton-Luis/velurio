@@ -1,22 +1,25 @@
 import * as THREE from 'three';
 import { createForest, updateForest, wrapCoordinate } from './forest.js';
+import { makeTexture } from './textures.js';
 
 // Terreno plano visível pelas janelas; o chão físico é compartilhado com a sala.
 export function createExterior(scene) {
   const exterior = new THREE.Group();
   exterior.name = 'exterior';
   exterior.userData.colliders = [];
+  const groundTexture = makeTexture('ground', 60, 60);
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(480, 480),
-    new THREE.MeshLambertMaterial({ color: 0x414b44, flatShading: true }),
+    new THREE.MeshLambertMaterial({ color: groundTexture ? 0x9ba79b : 0x414b44, map: groundTexture, flatShading: true }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.11;
   exterior.add(ground);
 
   // Rua e poças de luz estáticas: sem uma luz dinâmica por poste.
+  const roadTexture = makeTexture('asphalt', 60, 1);
   const road = new THREE.Mesh(new THREE.PlaneGeometry(480, 5),
-    new THREE.MeshLambertMaterial({ color: 0x303633, flatShading: true }));
+    new THREE.MeshLambertMaterial({ color: roadTexture ? 0x9da39e : 0x303633, map: roadTexture, flatShading: true }));
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, -.1, 10);
   exterior.add(road);
@@ -31,8 +34,9 @@ export function createExterior(scene) {
   const poolTexture = new THREE.DataTexture(poolData, 64, 64, THREE.RGBAFormat);
   poolTexture.needsUpdate = true;
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, depthWrite: false });
-  const postMat = new THREE.MeshLambertMaterial({ color: 0x383d3a, flatShading: true });
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd58d });
+  const postTexture = makeTexture('metal');
+  const postMat = new THREE.MeshLambertMaterial({ color: postTexture ? 0x929993 : 0x383d3a, map: postTexture, flatShading: true });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd58d, map: makeTexture('light') });
   const postGeo = new THREE.CylinderGeometry(.07, .11, 4.3, 6);
   const armGeo = new THREE.BoxGeometry(.9, .1, .1);
   const lampGeo = new THREE.BoxGeometry(.35, .14, .3);
@@ -61,7 +65,7 @@ export function createExterior(scene) {
 
   exterior.userData.forest = createForest(exterior);
 
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd7e1d5, fog: false }));
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd7e1d5, map: makeTexture('moon'), fog: false }));
   moon.name = 'moon';
   moon.position.set(28, 15, -55);
   exterior.add(moon);

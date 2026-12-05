@@ -12,14 +12,14 @@ export function doorBounds(angle) {
   return { minX: cx - hx, maxX: cx + hx, minY: 0, maxY: height, minZ: cz - hz, maxZ: cz + hz };
 }
 
-export function createDoor(scene, texture) {
+export function createDoor(scene, texture, metalTexture = null) {
   const pivot = new THREE.Group();
   pivot.position.set(DOOR.hingeX, 0, DOOR.hingeZ);
   const wood = new THREE.MeshLambertMaterial({ map: texture, color: 0xa4937c, flatShading: true });
   const leaf = new THREE.Mesh(new THREE.BoxGeometry(DOOR.width, DOOR.height, DOOR.thickness), wood);
   leaf.position.set(DOOR.width / 2, DOOR.height / 2, 0);
   pivot.add(leaf);
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(.08, .1, .1), new THREE.MeshLambertMaterial({ color: 0xb3a27b }));
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(.08, .1, .1), new THREE.MeshLambertMaterial({ color: 0xb3a27b, map: metalTexture }));
   handle.position.set(DOOR.width - .17, 1.05, -.09);
   pivot.add(handle);
   scene.add(pivot);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeForestTexture } from './textures.js';
 
 export const WORLD_SIZE = 160;
 const HALF = WORLD_SIZE / 2;
@@ -69,18 +70,22 @@ export function createForestLayout() {
 
 function buildTreeGeometry(type, level) {
   const parts = [];
-  const part = (geometry, color, x, y, z, scaleX = 1, scaleY = 1, scaleZ = 1) => {
+  const part = (geometry, color, x, y, z, scaleX = 1, scaleY = 1, scaleZ = 1, atlas = 'leaves') => {
     const geo = geometry.index ? geometry.toNonIndexed() : geometry.clone();
     geometry.dispose();
     geo.scale(scaleX, scaleY, scaleZ);
     geo.translate(x, y, z);
+    const uv = geo.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, .01 + uv.getX(i) * .98, (atlas === 'bark' ? .01 : .51) + uv.getY(i) * .48);
+    }
     const c = new THREE.Color(color);
     const colors = new Float32Array(geo.getAttribute('position').count * 3);
     for (let i = 0; i < colors.length; i += 3) { colors[i] = c.r; colors[i + 1] = c.g; colors[i + 2] = c.b; }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     parts.push(geo);
   };
-  part(new THREE.CylinderGeometry(.14, .28, 4.2, level < 3 ? 6 : 4), 0x373b35, 0, 2.1, 0);
+  part(new THREE.CylinderGeometry(.14, .28, 4.2, level < 3 ? 6 : 4), 0x373b35, 0, 2.1, 0, 1, 1, 1, 'bark');
   if (type < 2) {
     const layers = [4, 4, 3, 3, 2, 1][level];
     for (let i = 0; i < layers; i++) {
@@ -101,7 +106,7 @@ function buildTreeGeometry(type, level) {
 }
 
 function createForestMaterial() {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, map: makeForestTexture() });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute float lodWeight;\nattribute float lodInverse;\nvarying float vLodWeight;\nvarying float vLodInverse;\n${shader.vertexShader}`;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLodWeight = lodWeight;\nvLodInverse = lodInverse;');

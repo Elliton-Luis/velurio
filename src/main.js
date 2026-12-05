@@ -50,9 +50,9 @@ const materials = {
   floor: material(0xffffff, makeTexture('wood', 4, 4)),
   fabric: material(0xffffff, makeTexture('fabric', 1, 1)),
   wood: material(0xffffff, makeTexture('wood', 1, 1)),
-  trim: material(0x554639), ceiling: material(0x8c8b7c),
-  tv: material(0x494844), screen: new THREE.MeshBasicMaterial({ color: 0x252e2e }),
-  glass: new THREE.MeshBasicMaterial({ color: 0x98acbd, transparent: true, opacity: 0.08, depthWrite: false }),
+  trim: material(0xc3b8a1, makeTexture('wood')), ceiling: material(0xa5a69b, makeTexture('wall', 2, 2)),
+  tv: material(0xa0a09a, makeTexture('metal')), screen: new THREE.MeshBasicMaterial({ color: 0x9b9f9b, map: makeTexture('screen') }),
+  glass: new THREE.MeshBasicMaterial({ color: 0x98acbd, map: makeTexture('glass'), transparent: true, opacity: 0.08, depthWrite: false }),
 };
 const exterior = createExterior(scene);
 const boxes = [...roomBoundaries(), ...exterior.userData.colliders];
@@ -110,9 +110,9 @@ box(-1.29, 1.08, -3.16, .99, .61, .035, materials.screen);
 box(-.71, 1.1, -3.14, .07, .08, .04, materials.trim);
 box(-.71, .94, -3.14, .07, .08, .04, materials.trim);
 // Luminária discreta, com luz sem sombras dinâmicas.
-box(0, 3.28, 0, .45, .08, .45, new THREE.MeshBasicMaterial({ color: 0xffd58b }));
+box(0, 3.28, 0, .45, .08, .45, new THREE.MeshBasicMaterial({ color: 0xffd58b, map: makeTexture('light') }));
 // A folha da porta tem colisão atualizada durante a abertura.
-const door = createDoor(scene, materials.wood.map);
+const door = createDoor(scene, materials.wood.map, materials.tv.map);
 boxes.push(door.collider);
 
 const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
