@@ -10,6 +10,7 @@ export function createTreeMonster(parent, texture = null) {
   const cover = parent.userData.forest?.trees.find(({ x, z }) => z < -10 && Math.hypot(x, z) > 17 && Math.hypot(x, z) < 23);
   monster.userData.worldPosition = cover ? { x: cover.x + .9, z: cover.z + .7 } : { x: 13, z: -16 };
   monster.userData.hear = (position, kind = 'noise') => {
+    if (monster.userData.dead) return;
     monster.userData.target = { x: wrapCoordinate(position.x), z: wrapCoordinate(position.z) };
     monster.userData.targetKind = kind;
   };
@@ -46,6 +47,15 @@ export function createTreeMonster(parent, texture = null) {
   // Fenda vertical na frente do torso, cercada por dentes pequenos e irregulares.
   const maw = piece(new THREE.PlaneGeometry(.32, 1.08), mouth, 0, 3.13, .285);
   maw.name = 'tree_monster_mouth';
+  maw.userData.onShot = () => {
+    if (monster.userData.dead) return;
+    monster.userData.dead = true;
+    monster.userData.target = null;
+    monster.rotation.z = Math.PI / 2;
+    monster.traverse((part) => { part.userData.shotgunIgnore = true; });
+  };
+  maw.userData.onAxeHit = () => {};
+  maw.userData.skipAxeMark = true;
   for (let i = 0; i < 6; i++) for (const side of [-1, 1]) {
     piece(new THREE.ConeGeometry(.052, .15, 4), teeth, side * .115, 2.69 + i * .18, .294, side * Math.PI / 2);
   }
@@ -55,6 +65,12 @@ export function createTreeMonster(parent, texture = null) {
 
 export function updateTreeMonster(monster, cameraPosition, delta = 0, observed = false) {
   const state = monster.userData;
+  if (state.dead) {
+    const position = nearestWrappedPosition(state.worldPosition, cameraPosition);
+    monster.position.set(position.x, 0, position.z);
+    monster.visible = Math.hypot(position.x - cameraPosition.x, position.z - cameraPosition.z) < 52;
+    return;
+  }
   const waiting = Math.min(Math.max(0, delta), state.graceRemaining);
   state.graceRemaining -= waiting;
   const dt = Math.max(0, delta - waiting);
@@ -111,6 +127,7 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
 
 export function updateMonsterLight(monster, lightOn, dt) {
   const state = monster.userData;
+  if (state.dead) return;
   if (!lightOn) {
     if (state.targetKind === 'light') state.target = null;
     state.lightTimer = 0;
@@ -128,7 +145,7 @@ export function updateMonsterLight(monster, lightOn, dt) {
 
 export function monsterCanReachPlayer(monster, player) {
   const inside = ({ x, z }) => Math.abs(x) < 5 && Math.abs(z) < 4;
-  return monster.userData.graceRemaining <= 0 && inside(monster.position) === inside(player) &&
+  return !monster.userData.dead && monster.userData.graceRemaining <= 0 && inside(monster.position) === inside(player) &&
     Math.hypot(monster.position.x - player.x, monster.position.z - player.z) < 1.25;
 }
 

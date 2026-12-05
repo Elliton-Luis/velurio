@@ -514,7 +514,7 @@ function frame(now) {
   if (subtitle.textContent !== caption) subtitle.textContent = caption;
   updateExteriorLOD(exterior, camera.position);
   const monster = exterior.userData.monster;
-  if (!playerDead && document.pointerLockElement === renderer.domElement) {
+  if (!playerDead && !monster.userData.dead && document.pointerLockElement === renderer.domElement) {
     updateMonsterLight(monster, lightOn && !lampState.broken, dt);
     const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
     updateTreeMonster(monster, camera.position, dt, observed);

@@ -271,15 +271,36 @@ export function fellTree(forest, tree, holeY = 1.4, fallAngle = 0) {
   tree.fallenMesh = mesh;
   tree.woodHits = 0;
   tree.woodAvailable = 0;
-  const trunk = mesh.userData.fallArm.children[0];
+  const fallArm = mesh.userData.fallArm;
+  const trunk = fallArm.children[0];
   trunk.name = 'fallen_tree_trunk';
-  trunk.userData.onAxeHit = () => {
-    if (tree.fallProgress < 1 || tree.woodHits >= 2) return;
-    tree.woodHits++;
+  const cutFallenTree = () => {
+    if (tree.fallProgress < 1 || tree.woodHits) return;
+    tree.woodHits = 1;
+    tree.woodAvailable = 4;
+    for (const part of fallArm.children) part.visible = false;
+    tree.woodPieces = [];
+    const logGeometry = remapAtlasUv(new THREE.CylinderGeometry(.19, .23, 1.05, 6), 'bark');
+    const endGeometry = new THREE.CylinderGeometry(.18, .18, .016, 6);
+    for (let i = 0; i < 3; i++) {
+      const log = new THREE.Mesh(logGeometry, trunk.material[0]);
+      log.position.set((i - 1) * .11, .61 + i * 1.14, (i % 2) * .08);
+      log.rotation.z = (i - 1) * .035;
+      log.userData.shotgunIgnore = true;
+      const end = new THREE.Mesh(endGeometry, trunk.material[1]);
+      end.position.y = .53;
+      end.userData.shotgunIgnore = true;
+      log.add(end);
+      fallArm.add(log);
+      tree.woodPieces.push(log);
+    }
     forest.onHit?.('wood');
     forest.parent.getObjectByName('tree_monster')?.userData.hear?.(tree);
-    if (tree.woodHits === 2) tree.woodAvailable = 4;
   };
+  for (const part of fallArm.children) {
+    part.userData.onAxeHit = cutFallenTree;
+    part.userData.skipAxeMark = true;
+  }
   forest.fallenGroup.add(mesh);
   forest.fallenTrees.push(tree);
   if (forest.last) updateForest(forest, forest.last, true);

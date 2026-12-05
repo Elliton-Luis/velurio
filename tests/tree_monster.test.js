@@ -92,3 +92,25 @@ test('verificação funciona com floresta instanciada e nuvens do cenário compl
   camera.lookAt(exterior.userData.monster.position.clone().add(new THREE.Vector3(0, 2, 0)));
   assert.equal(typeof canSeeTreeMonster(camera, exterior.userData.monster, scene), 'boolean');
 });
+
+test('tiro real na boca mata a criatura e ela deixa de perseguir ou atacar', () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 3.13, 5);
+  scene.add(camera);
+  const monster = createTreeMonster(scene);
+  monster.userData.worldPosition = { x: 0, z: 0 };
+  monster.userData.graceRemaining = 0;
+  updateTreeMonster(monster, camera.position);
+  scene.updateMatrixWorld(true);
+  const gun = new ShotgunEffects(scene, camera);
+  gun.sound = () => {};
+  gun.shoot();
+  assert.equal(monster.userData.dead, true);
+  assert.equal(monster.rotation.z, Math.PI / 2);
+  monster.userData.hear({ x: 4, z: 4 });
+  updateTreeMonster(monster, camera.position, 10);
+  assert.equal(monster.userData.target, null);
+  assert.equal(monsterCanReachPlayer(monster, { x: 0, z: 0 }), false);
+  assert.equal(monster.rotation.z, Math.PI / 2);
+});

@@ -3,13 +3,20 @@ import { nearestWrappedPosition } from './forest.js';
 
 export const WOOD_CAPACITY = 4;
 
+function distanceToFallenTrunk(tree, player) {
+  const base = nearestWrappedPosition(tree, player);
+  const dx = player.x - base.x, dz = player.z - base.z;
+  const axisX = Math.sin(tree.fallAngle ?? 0), axisZ = Math.cos(tree.fallAngle ?? 0);
+  const along = Math.max(0, Math.min(4.05 * tree.scale, dx * axisX + dz * axisZ));
+  return Math.hypot(dx - axisX * along, dz - axisZ * along);
+}
+
 export function nearestWood(forest, player) {
   let nearest = null;
   let best = 2.5;
   for (const tree of forest.fallenTrees) {
     if (!tree.woodAvailable || tree.fallProgress < 1) continue;
-    const position = nearestWrappedPosition(tree, player);
-    const distance = Math.hypot(position.x - player.x, position.z - player.z);
+    const distance = distanceToFallenTrunk(tree, player);
     if (distance < best) { nearest = tree; best = distance; }
   }
   return nearest;
@@ -17,15 +24,18 @@ export function nearestWood(forest, player) {
 
 export function nearestUncutLog(forest, player) {
   return forest.fallenTrees.find((tree) => {
-    if (tree.fallProgress < 1 || tree.woodHits >= 2) return false;
-    const position = nearestWrappedPosition(tree, player);
-    return Math.hypot(position.x - player.x, position.z - player.z) < 2.5;
+    if (tree.fallProgress < 1 || tree.woodHits >= 1) return false;
+    return distanceToFallenTrunk(tree, player) < 2.5;
   }) ?? null;
 }
 
 export function collectWood(inventory, tree) {
   if (!tree?.woodAvailable || inventory.wood >= WOOD_CAPACITY) return false;
   tree.woodAvailable--;
+  if (tree.woodPieces) {
+    const visible = Math.ceil(tree.woodAvailable * tree.woodPieces.length / 4);
+    tree.woodPieces.forEach((piece, index) => { piece.visible = index < visible; });
+  }
   inventory.wood++;
   return true;
 }
