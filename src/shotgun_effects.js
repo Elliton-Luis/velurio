@@ -8,8 +8,8 @@ export class ShotgunEffects {
     this.maxImpacts = options.maxImpacts ?? 54;
     this.ray = new THREE.Raycaster();
     this.ray.far = 65;
-    this.impactGeometry = new THREE.PlaneGeometry(.09, .09);
-    this.impactMaterial = new THREE.MeshBasicMaterial({ color: 0x25231f, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.impactGeometry = new THREE.PlaneGeometry(.048, .048);
+    this.impactMaterial = new THREE.MeshBasicMaterial({ color: 0x090807, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
     this.impacts = [];
     this.audio = null;
   }
@@ -27,7 +27,7 @@ export class ShotgunEffects {
     });
     for (let i = 0; i < 9; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const radius = i === 0 ? 0 : Math.sqrt(Math.random()) * .035;
+      const radius = i === 0 ? 0 : (.22 + .78 * Math.sqrt(Math.random())) * .095;
       const pellet = direction.clone().addScaledVector(right, Math.cos(angle) * radius)
         .addScaledVector(up, Math.sin(angle) * radius).normalize();
       this.ray.set(origin, pellet);
@@ -53,6 +53,8 @@ export class ShotgunEffects {
         mark.lookAt(worldTarget);
         this.scene.add(mark);
       }
+      mark.rotateZ(Math.random() * Math.PI * 2);
+      mark.scale.setScalar(.8 + Math.random() * .45);
       this.impacts.push({ mesh: mark, parent: mark.parent, remaining: this.impactLifetime });
       if (this.impacts.length > this.maxImpacts) {
         const oldest = this.impacts.shift();

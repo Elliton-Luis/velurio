@@ -213,6 +213,9 @@ test('marcas de impacto infinitas permanecem para sempre e escopeta tem dois bur
   effects.sound = () => {};
   effects.shoot();
   assert.equal(effects.impacts.length, 9);
+  assert.ok(effects.impactMaterial.color.getHex() < 0x151515);
+  const spread = Math.max(...effects.impacts.map((i) => Math.hypot(i.mesh.position.x, i.mesh.position.y)));
+  assert.ok(spread > .15, 'tiro de shotgun deve espalhar os bagos na parede');
   effects.update(9999);
   assert.equal(effects.impacts.length, 9);
 });
