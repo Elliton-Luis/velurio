@@ -14,6 +14,9 @@ import { Shotgun, SHOTGUN } from './shotgun.js';
 import { createShotgunModel, updateShotgunModel } from './shotgun_visual.js';
 import { ShotgunEffects } from './shotgun_effects.js';
 import { collectShell, createShellPickups, nearestShell } from './shell_pickups.js';
+import { Axe, AXE_MOUNT } from './axe.js';
+import { createAxeModel, createAxeMount, updateAxeModel } from './axe_visual.js';
+import { AxeEffects } from './axe_effects.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -136,6 +139,15 @@ const shotgunView = createShotgunModel(materials.wood.map, materials.tv.map);
 shotgunView.visible = false;
 camera.add(shotgunView);
 const shotgunEffects = new ShotgunEffects(scene, camera, { impactLifetime: Infinity, maxImpacts: 400 });
+const axe = new Axe();
+const axeMount = createAxeMount(materials.wood.map, materials.tv.map);
+axeMount.position.set(AXE_MOUNT.x, AXE_MOUNT.y, AXE_MOUNT.z);
+scene.add(axeMount);
+const axeView = createAxeModel(materials.wood.map, materials.tv.map);
+axeView.visible = false;
+camera.add(axeView);
+const axeEffects = new AxeEffects(scene, camera, { sound: (sound) => shotgunEffects.sound(sound) });
+let activeWeapon = null;
 makeBreakableGlass(rearGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
 makeBreakableGlass(sideGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
 makeBreakableTv([tvBody, tvScreen, tvButtonA, tvButtonB], tvScreen, (sound) => shotgunEffects.sound(sound));
@@ -192,8 +204,24 @@ document.addEventListener('keydown', (event) => {
         toggleRadio(voiceSample).catch(() => { radioError = true; });
       } else if (pickupChoice()?.kind === 'gun' && shotgun.pickUp(player)) {
         scene.remove(shotgunPickup);
+        activeWeapon = 'shotgun';
         shotgunView.visible = true;
+        axeView.visible = false;
         weaponHud.hidden = false;
+      } else if (axe.canInteractMount(player) && !axe.owned && axe.pickUp(player)) {
+        axeMount.userData.axeMesh.visible = false;
+        activeWeapon = 'axe';
+        axeView.visible = true;
+        shotgunView.visible = false;
+        weaponHud.hidden = false;
+        shotgunEffects.sound('wood');
+      } else if (axe.canInteractMount(player) && axe.owned && activeWeapon === 'axe' && axe.putDown(player)) {
+        axeMount.userData.axeMesh.visible = true;
+        axeView.visible = false;
+        activeWeapon = shotgun.owned ? 'shotgun' : null;
+        shotgunView.visible = activeWeapon === 'shotgun';
+        if (!activeWeapon && !shotgun.collected) weaponHud.hidden = true;
+        shotgunEffects.sound('wood');
       } else if (pickupChoice()?.kind === 'shell') {
         const choice = pickupChoice();
         if (collectShell(scene, shellPickups, choice.shell, shotgun)) {
@@ -207,7 +235,22 @@ document.addEventListener('keydown', (event) => {
       } else toggleDoor(door, player);
     }
   }
-  if (event.code === 'KeyR' && !event.repeat && document.pointerLockElement === renderer.domElement && shotgun.startReload()) {
+  if (event.code === 'Digit1' && shotgun.owned) {
+    activeWeapon = 'shotgun';
+    shotgunView.visible = true;
+    axeView.visible = false;
+  }
+  if (event.code === 'Digit2' && axe.owned) {
+    activeWeapon = 'axe';
+    axeView.visible = true;
+    shotgunView.visible = false;
+  }
+  if (event.code === 'KeyQ' && shotgun.owned && axe.owned) {
+    activeWeapon = activeWeapon === 'axe' ? 'shotgun' : 'axe';
+    shotgunView.visible = activeWeapon === 'shotgun';
+    axeView.visible = activeWeapon === 'axe';
+  }
+  if (event.code === 'KeyR' && !event.repeat && document.pointerLockElement === renderer.domElement && activeWeapon === 'shotgun' && shotgun.startReload()) {
     shotgunEffects.sound('reload');
   }
   if (event.code === 'Space' && !event.repeat && document.pointerLockElement === renderer.domElement) jumpQueued = true;
@@ -216,7 +259,12 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('keyup', (event) => keys.delete(event.code));
 document.addEventListener('contextmenu', (event) => { if (document.pointerLockElement === renderer.domElement) event.preventDefault(); });
 document.addEventListener('mousedown', (event) => {
-  if (document.pointerLockElement !== renderer.domElement || !shotgun.owned) return;
+  if (document.pointerLockElement !== renderer.domElement) return;
+  if (activeWeapon === 'axe') {
+    if (event.button === 0 && axe.swing()) shotgunEffects.sound('reload');
+    return;
+  }
+  if (!shotgun.owned || activeWeapon !== 'shotgun') return;
   if (event.button === 2) { aiming = true; return; }
   if (event.button !== 0 || fireHeld) return;
   fireHeld = true;
@@ -269,6 +317,7 @@ function frame(now) {
       const loadedBefore = shotgun.loaded;
       shotgun.update(1 / 60);
       if (wasReloading && (shotgun.loaded > loadedBefore || !shotgun.reloading)) shotgunEffects.sound('reload');
+      if (axe.update(1 / 60).hitFrame) axeEffects.strike();
       stepDoor(door, player, 1 / 60);
       if (!occupiedSeat) {
         stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
@@ -292,12 +341,16 @@ function frame(now) {
   } else camera.position.copy(cameraTarget);
   viewKick *= Math.exp(-dt * 8);
   camera.rotation.set(Math.min(1.55, player.pitch + viewKick), player.yaw, 0);
-  if (shotgun.owned) {
+  if (activeWeapon === 'axe' && axe.owned) {
+    updateAxeModel(axeView, axe.swingProgress, axe.swinging);
+    const label = shotgun.owned ? 'MACHADO  ·  [1] ESCOPETA' : 'MACHADO';
+    if (weaponHud.textContent !== label) weaponHud.textContent = label;
+  } else if (shotgun.owned && activeWeapon === 'shotgun') {
     shotgunRecoil = Math.max(0, shotgunRecoil - dt * 5);
     muzzleFlash = Math.max(0, muzzleFlash - dt);
     shotgunView.userData.flash.visible = muzzleFlash > 0;
     updateShotgunModel(shotgunView, shotgun.reloadProgress, shotgun.reloading, shotgunRecoil, aiming && !shotgun.reloading, shotgun.reloadTargets);
-    const ammo = `ESCOPETA  ${shotgun.loaded} / ${shotgun.reserve}${shotgun.reloading ? ' · RECARREGANDO' : shotgun.loaded === 0 && shotgun.reserve > 0 ? ' · R PARA CARREGAR' : ''}`;
+    const ammo = `ESCOPETA  ${shotgun.loaded} / ${shotgun.reserve}${shotgun.reloading ? ' · RECARREGANDO' : shotgun.loaded === 0 && shotgun.reserve > 0 ? ' · R PARA CARREGAR' : ''}${axe.owned ? '  ·  [2] MACHADO' : ''}`;
     if (weaponHud.textContent !== ammo) weaponHud.textContent = ammo;
   } else if (shotgun.collected) {
     weaponHud.textContent = `CARTUCHOS  ${shotgun.reserve} / ${SHOTGUN.totalAmmo}`;
@@ -308,12 +361,15 @@ function frame(now) {
   stepFallenTrees(exterior.userData.forest, dt);
   const nearby = !occupiedSeat && nearestSeat(player);
   const pickup = !occupiedSeat && pickupChoice();
+  const nearAxeMount = !occupiedSeat && axe.canInteractMount(player) && (!axe.owned || activeWeapon === 'axe');
   const nearRadio = !occupiedSeat && isNearRadio(player);
   const nearDoor = Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
   const prompt = document.pointerLockElement !== renderer.domElement ? '' : occupiedSeat ? '[E] Levantar'
     : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
-      : pickup?.kind === 'gun' ? '[E] Pegar espingarda' : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`
-        : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
+      : pickup?.kind === 'gun' ? '[E] Pegar espingarda'
+        : nearAxeMount ? (axe.owned ? '[E] Guardar machado' : '[E] Pegar machado')
+          : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`
+            : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   if (!voiceSample.paused) voiceSample.volume = radioVolume(camera.position);
   const caption = !voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '';

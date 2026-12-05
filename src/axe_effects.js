@@ -1,0 +1,67 @@
+import * as THREE from 'three';
+
+export class AxeEffects {
+  constructor(scene, camera, { maxMarks = 400, sound = () => {} } = {}) {
+    this.scene = scene;
+    this.camera = camera;
+    this.maxMarks = maxMarks;
+    this.sound = sound;
+    this.marks = [];
+    this.raycaster = new THREE.Raycaster();
+    this.raycaster.far = 2.8;
+    this.slashGeo = new THREE.BoxGeometry(.24, .018, .016);
+    this.slashMat = new THREE.MeshBasicMaterial({ color: 0x141210, polygonOffset: true, polygonOffsetFactor: -3 });
+    this.direction = new THREE.Vector3();
+    this.normal = new THREE.Vector3();
+  }
+
+  strike() {
+    this.camera.updateMatrixWorld(true);
+    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    this.camera.getWorldDirection(this.direction);
+
+    const hits = this.raycaster.intersectObjects(this.scene.children, true)
+      .filter((item) => !item.object.userData.shotgunIgnore && !item.object.userData.shotgunImpact && !item.object.userData.axeImpact &&
+        item.object.visible && item.object.name !== 'moon' && item.object.name !== 'moon_glow');
+
+    const hit = hits[0];
+    if (!hit) return false;
+
+    const target = hit.object;
+    if (target.userData.onAxeHit) {
+      target.userData.onAxeHit(hit, this.direction);
+    } else if (target.userData.onShot) {
+      target.userData.onShot(hit, this.direction);
+    } else {
+      this.sound('wood');
+    }
+
+    // Adiciona a listra de corte em tudo que o machado acertar (se o objeto ainda estiver na cena).
+    if (target.parent && !target.userData.skipAxeMark) {
+      this.normal.copy(hit.face?.normal || new THREE.Vector3(0, 1, 0))
+        .transformDirection(target.matrixWorld).normalize();
+      const mark = new THREE.Mesh(this.slashGeo, this.slashMat);
+      mark.position.copy(hit.point).addScaledVector(this.normal, .006);
+      mark.lookAt(mark.position.clone().add(this.normal));
+      mark.rotateZ(.55 + (Math.random() - .5) * .4);
+      mark.userData.shotgunImpact = true;
+      mark.userData.axeImpact = true;
+
+      if (target.userData.attachImpact) {
+        target.worldToLocal(mark.position);
+        const targetQuat = target.getWorldQuaternion(new THREE.Quaternion());
+        mark.quaternion.premultiply(targetQuat.invert());
+        target.add(mark);
+      } else {
+        this.scene.add(mark);
+      }
+
+      this.marks.push({ mesh: mark, parent: mark.parent });
+      if (this.marks.length > this.maxMarks) {
+        const oldest = this.marks.shift();
+        oldest.parent?.remove(oldest.mesh);
+      }
+    }
+    return true;
+  }
+}

@@ -218,6 +218,11 @@ function buildFallenTreeMesh(tree, forestTexture = null) {
 
 export function fellTree(forest, tree, holeY = 1.4, fallAngle = 0) {
   if (tree.fallen) return false;
+  if (tree.choppedMesh) {
+    forest.fallenGroup.remove(tree.choppedMesh);
+    tree.choppedMesh = null;
+    tree.chopped = false;
+  }
   tree.fallen = true;
   tree.holeY = holeY;
   tree.fallAngle = fallAngle;
@@ -228,6 +233,91 @@ export function fellTree(forest, tree, holeY = 1.4, fallAngle = 0) {
   forest.fallenTrees.push(tree);
   if (forest.last) updateForest(forest, forest.last, true);
   return true;
+}
+
+function buildStandingChoppedTree(forest, tree, holeY, primaryDir, onHit) {
+  const mesh = buildFallenTreeMesh(tree, forest.texture);
+  mesh.userData.fallArm.children.forEach((child) => {
+    if (child.isMesh) {
+      child.userData.onAxeHit = (hit, dir) => chopTree(forest, tree, hit, dir, onHit);
+      child.userData.onShot = (_hit, pellet) => {
+        if (tree.fallen) return;
+        const fallAngle = pellet ? Math.atan2(pellet.x, pellet.z) : 0;
+        fellTree(forest, tree, holeY, fallAngle);
+        onHit('wood');
+      };
+    }
+  });
+  const notchMat = new THREE.MeshBasicMaterial({ color: 0x161411 });
+  const woodRimMat = new THREE.MeshLambertMaterial({ color: 0x8a7254, flatShading: true });
+  const makeNotch = (dirSign) => {
+    const notch = new THREE.Group();
+    notch.position.set(primaryDir.x * dirSign * .14, Math.max(.25, holeY - .15), primaryDir.z * dirSign * .14);
+    notch.lookAt(notch.position.x + primaryDir.x * dirSign, notch.position.y, notch.position.z + primaryDir.z * dirSign);
+    const cut = new THREE.Mesh(new THREE.BoxGeometry(.26, .16, .22), notchMat);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(.3, .21, .16), woodRimMat);
+    rim.position.z = -.03;
+    notch.add(rim, cut);
+    notch.visible = false;
+    mesh.userData.fallArm.add(notch);
+    return notch;
+  };
+  mesh.userData.notchA = makeNotch(1);
+  mesh.userData.notchB = makeNotch(-1);
+  const pos = nearestWrappedPosition(tree, forest.last || new THREE.Vector3());
+  mesh.position.set(pos.x, 0, pos.z);
+  forest.fallenGroup.add(mesh);
+  return mesh;
+}
+
+export function chopTree(forest, tree, hit, direction, onHit = () => {}) {
+  if (!tree || tree.fallen) return false;
+  const hitDir = direction
+    ? new THREE.Vector3(-direction.x, 0, -direction.z)
+    : new THREE.Vector3(0, 0, 1);
+  if (hitDir.lengthSq() < 1e-6) hitDir.set(0, 0, 1);
+  hitDir.normalize();
+
+  const holeY = THREE.MathUtils.clamp((hit?.point?.y ?? 1.2) / tree.scale, .35, 3.2);
+  if (!tree.chop) {
+    tree.chop = { holeY, primaryDir: hitDir.clone(), sideA: 0, sideB: 0 };
+    tree.chopped = true;
+    tree.choppedMesh = buildStandingChoppedTree(forest, tree, holeY, tree.chop.primaryDir, onHit);
+    if (forest.last) updateForest(forest, forest.last, true);
+  }
+
+  const dot = hitDir.dot(tree.chop.primaryDir);
+  if (dot >= 0) tree.chop.sideA = Math.min(100, tree.chop.sideA + 36);
+  else tree.chop.sideB = Math.min(100, tree.chop.sideB + 36);
+
+  if (tree.choppedMesh) {
+    const { notchA, notchB } = tree.choppedMesh.userData;
+    if (notchA && tree.chop.sideA > 0) {
+      notchA.visible = true;
+      notchA.scale.set(1, .8 + tree.chop.sideA / 150, .6 + tree.chop.sideA / 90);
+    }
+    if (notchB && tree.chop.sideB > 0) {
+      notchB.visible = true;
+      notchB.scale.set(1, .8 + tree.chop.sideB / 150, .6 + tree.chop.sideB / 90);
+    }
+  }
+
+  onHit('wood');
+
+  const { sideA, sideB, primaryDir } = tree.chop;
+  // Se cortou dos dois lados (>70 combinado), cai para trás; se um lado > 70, cai para o lado oposto.
+  if (sideA > 0 && sideB > 0 && sideA + sideB > 70) {
+    const fallAngle = Math.atan2(-primaryDir.x, -primaryDir.z);
+    fellTree(forest, tree, tree.chop.holeY, fallAngle);
+    return true;
+  }
+  if (sideA > 70 || sideB > 70) {
+    const cutDir = sideA > 70 ? primaryDir : primaryDir.clone().negate();
+    const fallAngle = Math.atan2(-cutDir.x, -cutDir.z);
+    fellTree(forest, tree, tree.chop.holeY, fallAngle);
+    return true;
+  }
+  return false;
 }
 
 export function makeBreakableForest(forest, onHit = () => {}) {
@@ -241,6 +331,11 @@ export function makeBreakableForest(forest, onHit = () => {}) {
       const fallAngle = pellet ? Math.atan2(pellet.x, pellet.z) : 0;
       fellTree(forest, tree, holeY, fallAngle);
       onHit('wood');
+    };
+    batch.userData.onAxeHit = (hit, direction) => {
+      const treeIndex = batch.userData.treeIndices?.[hit.instanceId];
+      const tree = forest.trees[treeIndex];
+      chopTree(forest, tree, hit, direction, onHit);
     };
   }
 }
@@ -277,6 +372,10 @@ export function updateForest(forest, cameraPosition, force = false) {
       }
       continue;
     }
+    if (tree.chopped && tree.choppedMesh) {
+      tree.choppedMesh.position.set(position.x, 0, position.z);
+      tree.choppedMesh.visible = horizontal < 52;
+    }
     if (horizontal < 5) {
       const r = .29 * tree.scale;
       colliders.push({ minX: position.x - r, maxX: position.x + r, minY: 0, maxY: 6.4 * tree.scale,
@@ -285,7 +384,7 @@ export function updateForest(forest, cameraPosition, force = false) {
       colliders.push({ minX: position.x - crown, maxX: position.x + crown, minY: 2.1 * tree.scale,
         maxY: 6.4 * tree.scale, minZ: position.z - crown, maxZ: position.z + crown });
     }
-    if (horizontal >= 52) continue;
+    if (tree.chopped || horizontal >= 52) continue;
     const weights = treeLodWeights(Math.hypot(horizontal, cameraPosition.y - 2.2 * tree.scale));
     const first = weights.findIndex((value) => value > 0);
     object.position.set(position.x, 0, position.z);

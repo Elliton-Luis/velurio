@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { Axe, AXE_MOUNT } from '../src/axe.js';
+import { createAxeModel, createAxeMount, updateAxeModel } from '../src/axe_visual.js';
+import { AxeEffects } from '../src/axe_effects.js';
+import { makeBreakableGlass, makeBreakableSofa } from '../src/breakables.js';
+import { createExterior, updateExteriorLOD } from '../src/exterior.js';
+import { makeBreakableForest } from '../src/forest.js';
+
+test('machado pode ser pego na parede, golpear e ser guardado de volta na parede', () => {
+  const axe = new Axe();
+  assert.equal(axe.pickUp({ x: 0, z: 0 }), false);
+  assert.equal(axe.pickUp({ x: AXE_MOUNT.x - .6, z: AXE_MOUNT.z }), true);
+  assert.equal(axe.owned, true);
+  assert.equal(axe.mounted, false);
+
+  assert.equal(axe.swing(), true);
+  let hitTriggered = false;
+  for (let i = 0; i < 20; i++) {
+    if (axe.update(1 / 60).hitFrame) hitTriggered = true;
+  }
+  assert.equal(hitTriggered, true);
+
+  assert.equal(axe.putDown({ x: AXE_MOUNT.x - .6, z: AXE_MOUNT.z }), true);
+  assert.equal(axe.owned, false);
+  assert.equal(axe.mounted, true);
+
+  const model = createAxeModel(null, null);
+  const mount = createAxeMount(null, null);
+  assert.ok(mount.userData.axeMesh);
+  updateAxeModel(model, .35, true);
+  assert.notEqual(model.rotation.x, .18);
+});
+
+test('machado deixa listra de corte e interage com objetos destrutíveis', () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  scene.add(camera);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(4, 4, .2), new THREE.MeshBasicMaterial());
+  wall.position.z = -1.5;
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(2, 2, .1), new THREE.MeshBasicMaterial());
+  glass.position.z = -1.2;
+  const glassCollider = {};
+  glass.userData.collider = glassCollider;
+  scene.add(wall, glass);
+  const colliders = [glassCollider];
+  const glassState = makeBreakableGlass(glass, scene, colliders);
+
+  const sofaMesh = new THREE.Mesh(new THREE.BoxGeometry(2, .5, 1), new THREE.MeshBasicMaterial());
+  sofaMesh.position.set(0, -2, 0);
+  scene.add(sofaMesh);
+  const sofa = makeBreakableSofa([sofaMesh], scene);
+
+  scene.updateMatrixWorld(true);
+  const effects = new AxeEffects(scene, camera);
+
+  // Primeiro golpe quebra o vidro.
+  assert.equal(effects.strike(), true);
+  assert.equal(glassState.broken, true);
+  assert.equal(colliders.length, 0);
+
+  // Segundo golpe atinge a parede atrás e deixa listra de corte.
+  assert.equal(effects.strike(), true);
+  assert.equal(effects.marks.length, 1);
+  assert.equal(effects.marks[0].mesh.userData.axeImpact, true);
+
+  // Golpe no sofá abre buraco e deixa listra.
+  camera.lookAt(0, -2, 0);
+  scene.updateMatrixWorld(true);
+  assert.equal(effects.strike(), true);
+  assert.equal(sofa.hits, 1);
+});
+
+test('corte na árvore cria buraco visível e derruba para o lado oposto (>70%) ou para trás (dois lados)', () => {
+  const scene = new THREE.Scene();
+  const exterior = createExterior(scene);
+  const forest = exterior.userData.forest;
+  makeBreakableForest(forest);
+  updateExteriorLOD(exterior, new THREE.Vector3(0, 1.6, 0), true);
+
+  const batch = forest.batches.flat().find((b) => b.count >= 2);
+  const treeA = forest.trees[batch.userData.treeIndices[0]];
+  const treeB = forest.trees[batch.userData.treeIndices[1]];
+
+  // Árvore A: 1 corte (<70%) cria buraco visível sem derrubar; 2º corte (>70%) derruba para o lado oposto.
+  batch.userData.onAxeHit({ instanceId: 0, point: new THREE.Vector3(treeA.x, 1.2, treeA.z) }, new THREE.Vector3(0, 0, -1));
+  assert.equal(treeA.chopped, true);
+  assert.ok(!treeA.fallen);
+  assert.equal(treeA.choppedMesh.userData.notchA.visible, true);
+
+  treeA.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
+    { point: new THREE.Vector3(treeA.x, 1.2, treeA.z) },
+    new THREE.Vector3(0, 0, -1),
+  );
+  assert.equal(treeA.fallen, true);
+  // Corte foi na frente (+Z), então cai para o lado oposto (-Z -> fallAngle = Math.PI).
+  assert.ok(Math.abs(Math.abs(treeA.fallAngle) - Math.PI) < 1e-5);
+
+  // Árvore B: corte dos dois lados derruba para trás.
+  treeB.chop = null;
+  const idxB = batch.userData.treeIndices.indexOf(forest.trees.indexOf(treeB));
+  batch.userData.onAxeHit({ instanceId: idxB, point: new THREE.Vector3(treeB.x, 1.2, treeB.z) }, new THREE.Vector3(0, 0, -1));
+  assert.ok(!treeB.fallen);
+  treeB.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
+    { point: new THREE.Vector3(treeB.x, 1.2, treeB.z) },
+    new THREE.Vector3(0, 0, 1),
+  );
+  assert.equal(treeB.fallen, true);
+  assert.ok(Math.abs(Math.abs(treeB.fallAngle) - Math.PI) < 1e-5);
+});
