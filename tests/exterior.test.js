@@ -20,10 +20,10 @@ test('lua atingida gira para mostrar o rosto furioso', () => {
   assert.equal(updateMoon(exterior, .6), true);
   assert.ok(moon.scale.x > 1 && moon.scale.x < 1.2);
   assert.equal(updateMoon(exterior, 1), false);
-  const eyes = moon.getObjectByName('moon_face').children.filter((child) => child.name === 'moon_eye');
-  assert.equal(eyes.length, 6);
-  assert.ok(eyes.every((eye) => eye.scale.z === 1 && eye.children[0].position.z > 2.4));
-  assert.ok(eyes.every((eye) => eye.children.length === 3));
+  const eyes = moon.children.filter((child) => child.name === 'moon_eye');
+  assert.equal(eyes.length, 1);
+  assert.ok(eyes[0].getObjectByName('moon_veins').geometry.attributes.position.count > 100);
+  assert.ok(eyes[0].getObjectByName('moon_sclera').position.z > 2.4);
 });
 
 test('floresta densa agrupa árvores variadas em seis níveis de detalhe', () => {
