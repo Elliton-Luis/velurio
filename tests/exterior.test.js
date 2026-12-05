@@ -24,7 +24,7 @@ test('floresta densa agrupa árvores variadas em seis níveis de detalhe', () =>
   updateExteriorLOD(exterior, new THREE.Vector3(0, 1.6, 0));
   assert.ok(forest.batches.flat().reduce((sum, batch) => sum + batch.count, 0) > 0);
   assert.ok(exterior.getObjectByName('moon'));
-  assert.equal(exterior.userData.streetlights.length, 4);
+  assert.equal(exterior.userData.streetlights.length, 16);
   const shader = { vertexShader: '#include <begin_vertex>', fragmentShader: '#include <clipping_planes_fragment>' };
   forest.batches[0][0].material.onBeforeCompile(shader);
   assert.match(shader.fragmentShader, /gl_FragCoord/);
@@ -68,6 +68,7 @@ test('as árvores desenhadas, a lua e a estrada mantêm a posição relativa ao 
   const before = capture();
   const beforeMoon = exterior.getObjectByName('moon').position.clone().sub(camera);
   const roadZ = exterior.userData.road.position.z - camera.z;
+  const posts = exterior.userData.streetlights.map((post) => [post.position.x - camera.x, post.position.z - camera.z, post.visible]);
   const player = { x: camera.x, z: camera.z };
   const offset = wrapPlayer(player);
   camera.x += offset.x; camera.z += offset.z;
@@ -80,6 +81,14 @@ test('as árvores desenhadas, a lua e a estrada mantêm a posição relativa ao 
   }
   assert.ok(exterior.getObjectByName('moon').position.clone().sub(camera).distanceTo(beforeMoon) < 1e-8);
   assert.ok(Math.abs(exterior.userData.road.position.z - camera.z - roadZ) < 1e-8);
+  for (let i = 0; i < posts.length; i++) {
+    const post = exterior.userData.streetlights[i];
+    assert.ok(Math.abs(post.position.x - camera.x - posts[i][0]) < 1e-8);
+    assert.ok(Math.abs(post.position.z - camera.z - posts[i][1]) < 1e-8);
+    assert.equal(post.visible, posts[i][2]);
+    assert.equal(post.userData.collider.minX, post.position.x - .11);
+    assert.equal(post.userData.collider.minZ, post.position.z - .11);
+  }
 });
 
 test('as colisões próximas acompanham o teletransporte da borda', () => {

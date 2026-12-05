@@ -38,9 +38,10 @@ export function createExterior(scene) {
   const lampGeo = new THREE.BoxGeometry(.35, .14, .3);
   const poolGeo = new THREE.PlaneGeometry(9, 9);
   exterior.userData.streetlights = [];
-  for (const x of [-18, -7, 5, 16]) {
+  for (let x = -75; x <= 75; x += 10) {
     const post = new THREE.Group();
     post.position.set(x, 0, 7.2);
+    post.userData.baseX = x;
     const pole = new THREE.Mesh(postGeo, postMat);
     pole.position.y = 2.15;
     const arm = new THREE.Mesh(armGeo, postMat);
@@ -53,8 +54,9 @@ export function createExterior(scene) {
     post.add(pole, arm, lamp, pool);
     exterior.add(post);
     exterior.userData.streetlights.push(post);
-    exterior.userData.colliders.push({ minX: x - .11, maxX: x + .11, minY: 0, maxY: 4.3,
-      minZ: 7.09, maxZ: 7.31 });
+    post.userData.collider = { minX: x - .11, maxX: x + .11, minY: 0, maxY: 4.3,
+      minZ: 7.09, maxZ: 7.31 };
+    exterior.userData.colliders.push(post.userData.collider);
   }
 
   exterior.userData.forest = createForest(exterior);
@@ -84,6 +86,14 @@ export function createExterior(scene) {
 export function updateExteriorLOD(exterior, cameraPosition, force = false) {
   updateForest(exterior.userData.forest, cameraPosition, force);
   exterior.userData.road.position.z = cameraPosition.z + wrapCoordinate(10 - cameraPosition.z);
+  const streetZ = cameraPosition.z + wrapCoordinate(7.2 - cameraPosition.z);
+  for (const post of exterior.userData.streetlights) {
+    const x = cameraPosition.x + wrapCoordinate(post.userData.baseX - cameraPosition.x);
+    post.position.set(x, 0, streetZ);
+    post.visible = Math.hypot(x - cameraPosition.x, streetZ - cameraPosition.z) < 52;
+    Object.assign(post.userData.collider, { minX: x - .11, maxX: x + .11,
+      minZ: streetZ - .11, maxZ: streetZ + .11 });
+  }
   const moon = exterior.getObjectByName('moon');
   moon.position.set(cameraPosition.x + 28, 15, cameraPosition.z - 55);
   exterior.getObjectByName('moon_glow').position.copy(moon.position);

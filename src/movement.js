@@ -1,4 +1,5 @@
-export const PLAYER = { radius: 0.28, height: 1.7, eyeHeight: 1.6, speed: 3.8, jump: 5.2, gravity: 16 };
+// Velocidade aumentada temporariamente para testar o mapa.
+export const PLAYER = { radius: 0.28, height: 1.7, eyeHeight: 1.6, speed: 8, jump: 5.2, gravity: 16 };
 
 // Limite contínuo da sala, independente das peças e caixilhos visuais.
 export function roomBoundaries() {

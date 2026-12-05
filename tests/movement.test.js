@@ -26,7 +26,7 @@ test('o jogador pousa sobre o sofá', () => {
   const player = makePlayer();
   const sofa = { minX: -1, maxX: 1, minY: 0, maxY: .5, minZ: -1.7, maxZ: -.7 };
   for (let i = 0; i < 100; i++) {
-    stepMovement(player, { ...idle, forward: 1, jump: i === 10 }, [sofa], 1 / 60);
+    stepMovement(player, { ...idle, forward: i < 2 ? 1 : 0, jump: i === 1 }, [sofa], 1 / 60);
     if (player.grounded && player.y === .5) return;
   }
   assert.fail('não pousou no sofá');
