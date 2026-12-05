@@ -160,6 +160,7 @@ let muzzleFlash = 0;
 let viewKick = 0;
 let fireHeld = false;
 let aiming = false;
+let blocking = false;
 // Luminária discreta, com luz sem sombras dinâmicas.
 const ceilingLamp = box(0, 3.28, 0, .45, .08, .45, new THREE.MeshBasicMaterial({ color: 0xffd58b, map: makeTexture('light') }));
 makeBreakableLamp(ceilingLamp, roomLight, (sound) => shotgunEffects.sound(sound));
@@ -260,13 +261,16 @@ document.addEventListener('keyup', (event) => keys.delete(event.code));
 document.addEventListener('contextmenu', (event) => { if (document.pointerLockElement === renderer.domElement) event.preventDefault(); });
 document.addEventListener('mousedown', (event) => {
   if (document.pointerLockElement !== renderer.domElement) return;
-  if (activeWeapon === 'axe') {
-    if (event.button === 0 && axe.swing()) shotgunEffects.sound('reload');
+  if (event.button === 0 && (activeWeapon === 'axe' || activeWeapon === 'shotgun')) {
+    blocking = true;
     return;
   }
-  if (!shotgun.owned || activeWeapon !== 'shotgun') return;
-  if (event.button === 2) { aiming = true; return; }
-  if (event.button !== 0 || fireHeld) return;
+  if (event.button !== 2 || blocking) return;
+  if (activeWeapon === 'axe') {
+    if (axe.swing()) shotgunEffects.sound('reload');
+    return;
+  }
+  if (!shotgun.owned || activeWeapon !== 'shotgun' || fireHeld) return;
   fireHeld = true;
   const shot = shotgun.fire();
   if (shot.fired) {
@@ -278,10 +282,10 @@ document.addEventListener('mousedown', (event) => {
   } else if (shot.empty) shotgunEffects.sound('reload');
 });
 document.addEventListener('mouseup', (event) => {
-  if (event.button === 0) fireHeld = false;
-  if (event.button === 2) aiming = false;
+  if (event.button === 0) blocking = false;
+  if (event.button === 2) { fireHeld = false; aiming = false; }
 });
-window.addEventListener('blur', () => { keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; });
+window.addEventListener('blur', () => { keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; blocking = false; });
 document.addEventListener('mousemove', (event) => {
   if (document.pointerLockElement !== renderer.domElement) return;
   player.yaw -= event.movementX * .0022;
@@ -295,7 +299,7 @@ document.querySelector('#start').addEventListener('click', () => {
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
   intro.classList.toggle('hidden', locked);
-  if (!locked) { keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; }
+  if (!locked) { keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; blocking = false; }
 });
 document.addEventListener('pointerlockerror', () => { status.textContent = 'Não foi possível capturar o mouse. Tente novamente.'; });
 window.addEventListener('resize', () => {
@@ -343,14 +347,14 @@ function frame(now) {
   viewKick *= Math.exp(-dt * 8);
   camera.rotation.set(Math.min(1.55, player.pitch + viewKick), player.yaw, 0);
   if (activeWeapon === 'axe' && axe.owned) {
-    updateAxeModel(axeView, axe.swingProgress, axe.swinging);
+    updateAxeModel(axeView, axe.swingProgress, axe.swinging, blocking);
     const label = shotgun.owned ? 'MACHADO  ·  [1] ESCOPETA' : 'MACHADO';
     if (weaponHud.textContent !== label) weaponHud.textContent = label;
   } else if (shotgun.owned && activeWeapon === 'shotgun') {
     shotgunRecoil = Math.max(0, shotgunRecoil - dt * 5);
     muzzleFlash = Math.max(0, muzzleFlash - dt);
     shotgunView.userData.flash.visible = muzzleFlash > 0;
-    updateShotgunModel(shotgunView, shotgun.reloadProgress, shotgun.reloading, shotgunRecoil, aiming && !shotgun.reloading, shotgun.reloadTargets);
+    updateShotgunModel(shotgunView, shotgun.reloadProgress, shotgun.reloading, shotgunRecoil, aiming && !shotgun.reloading, shotgun.reloadTargets, blocking);
     const ammo = `ESCOPETA  ${shotgun.loaded} / ${shotgun.reserve}${shotgun.reloading ? ' · RECARREGANDO' : shotgun.loaded === 0 && shotgun.reserve > 0 ? ' · R PARA CARREGAR' : ''}${axe.owned ? '  ·  [2] MACHADO' : ''}`;
     if (weaponHud.textContent !== ammo) weaponHud.textContent = ammo;
   } else if (shotgun.collected) {

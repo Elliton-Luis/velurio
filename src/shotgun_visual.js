@@ -131,7 +131,7 @@ export function createShotgunModel(woodTexture, metalTexture) {
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
-export function updateShotgunModel(model, progress, reloading, recoil, aiming, reloadTargets = [0, 1]) {
+export function updateShotgunModel(model, progress, reloading, recoil, aiming, reloadTargets = [0, 1], blocking = false) {
   const openRaw = reloading
     ? (progress < .22 ? smooth(progress / .22) : progress > .76 ? smooth((1 - progress) / .24) : 1)
     : 0;
@@ -157,6 +157,11 @@ export function updateShotgunModel(model, progress, reloading, recoil, aiming, r
       shell.rotation.x = -.18 * (1 - approach);
     }
   });
+  if (blocking && !reloading) {
+    model.position.set(.04, -.17, -.42);
+    model.rotation.set(.15, 1.05, -.25);
+    return;
+  }
   model.position.set(aiming ? .03 : .23, (aiming ? -.22 : -.27) - .09 * open, -.54 + recoil * .12);
   model.rotation.set(-.08 * open + recoil * .25, .14 * open, -.22 * open);
 }

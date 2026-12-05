@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Axe, AXE_MOUNT } from '../src/axe.js';
 import { createAxeModel, createAxeMount, updateAxeModel } from '../src/axe_visual.js';
+import { createShotgunModel, updateShotgunModel } from '../src/shotgun_visual.js';
 import { AxeEffects } from '../src/axe_effects.js';
 import { makeBreakableGlass, makeBreakableSofa } from '../src/breakables.js';
 import { createExterior, updateExteriorLOD } from '../src/exterior.js';
@@ -29,8 +30,15 @@ test('machado pode ser pego na parede, golpear e ser guardado de volta na parede
   const model = createAxeModel(null, null);
   const mount = createAxeMount(null, null);
   assert.ok(mount.userData.axeMesh);
+  assert.equal(mount.userData.axeMesh.rotation.x, -Math.PI / 2);
+  updateAxeModel(model, 0, false, true);
+  assert.equal(model.rotation.z, .95);
   updateAxeModel(model, .35, true);
   assert.notEqual(model.rotation.x, .18);
+
+  const sg = createShotgunModel(null, null);
+  updateShotgunModel(sg, 0, false, 0, false, [0, 1], true);
+  assert.equal(sg.rotation.y, 1.05);
 });
 
 test('machado deixa listra de corte e interage com objetos destrutíveis', () => {

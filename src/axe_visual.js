@@ -32,20 +32,26 @@ export function createAxeModel(woodMap, metalMap) {
 export function createAxeMount(woodMap, metalMap) {
   const mount = new THREE.Group();
   const pegMat = new THREE.MeshLambertMaterial({ color: 0x3b332b, flatShading: true });
-  for (const z of [-.08, .08]) {
+  for (const z of [-.14, .12]) {
     const peg = new THREE.Mesh(new THREE.BoxGeometry(.08, .025, .025), pegMat);
-    peg.position.set(0, 0, z);
+    peg.position.set(0, -.01, z);
     mount.add(peg);
   }
   const axe = createAxeModel(woodMap, metalMap);
-  axe.position.set(-.02, -.08, 0);
-  axe.rotation.set(0, Math.PI / 2, -.12);
+  // Estilo viking: cabo na horizontal e lâmina apontada para baixo.
+  axe.position.set(-.03, .02, .02);
+  axe.rotation.set(-Math.PI / 2, 0, 0);
   mount.add(axe);
   mount.userData.axeMesh = axe;
   return mount;
 }
 
-export function updateAxeModel(model, swingProgress, swinging) {
+export function updateAxeModel(model, swingProgress, swinging, blocking = false) {
+  if (blocking && !swinging) {
+    model.position.set(.06, -.18, -.42);
+    model.rotation.set(.1, .35, .95);
+    return;
+  }
   if (!swinging) {
     model.position.set(.28, -.26, -.44);
     model.rotation.set(.18, -.32, .14);
