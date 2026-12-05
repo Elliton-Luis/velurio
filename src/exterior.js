@@ -37,7 +37,8 @@ export function createExterior(scene) {
   const postTexture = makeTexture('metal');
   const postMat = new THREE.MeshLambertMaterial({ color: postTexture ? 0x929993 : 0x383d3a, map: postTexture, flatShading: true });
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd58d, map: makeTexture('light') });
-  const postGeo = new THREE.CylinderGeometry(.07, .11, 4.3, 6);
+  const stumpGeo = new THREE.CylinderGeometry(.1, .11, .45, 6);
+  const postGeo = new THREE.CylinderGeometry(.07, .1, 3.85, 6);
   const armGeo = new THREE.BoxGeometry(.9, .1, .1);
   const lampGeo = new THREE.BoxGeometry(.35, .14, .3);
   const poolGeo = new THREE.PlaneGeometry(9, 9);
@@ -46,16 +47,28 @@ export function createExterior(scene) {
     const post = new THREE.Group();
     post.position.set(x, 0, 7.2);
     post.userData.baseX = x;
+    const stump = new THREE.Mesh(stumpGeo, postMat);
+    stump.position.y = .225;
+    const upper = new THREE.Group();
+    upper.position.y = .45;
     const pole = new THREE.Mesh(postGeo, postMat);
-    pole.position.y = 2.15;
+    pole.position.y = 1.925;
     const arm = new THREE.Mesh(armGeo, postMat);
-    arm.position.set(.4, 4.25, 0);
+    arm.position.set(.4, 3.8, 0);
     const lamp = new THREE.Mesh(lampGeo, bulbMat);
-    lamp.position.set(.82, 4.17, 0);
+    lamp.position.set(.82, 3.72, 0);
+    upper.add(pole, arm, lamp);
     const pool = new THREE.Mesh(poolGeo, poolMat);
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(.82, -.085, 0);
-    post.add(pole, arm, lamp, pool);
+    pool.userData.shotgunIgnore = true;
+    post.add(stump, upper, pool);
+    post.userData.stump = stump;
+    post.userData.upper = upper;
+    post.userData.pole = pole;
+    post.userData.arm = arm;
+    post.userData.lamp = lamp;
+    post.userData.pool = pool;
     exterior.add(post);
     exterior.userData.streetlights.push(post);
     post.userData.collider = { minX: x - .11, maxX: x + .11, minY: 0, maxY: 4.3,
@@ -95,8 +108,10 @@ export function updateExteriorLOD(exterior, cameraPosition, force = false) {
     const x = cameraPosition.x + wrapCoordinate(post.userData.baseX - cameraPosition.x);
     post.position.set(x, 0, streetZ);
     post.visible = Math.hypot(x - cameraPosition.x, streetZ - cameraPosition.z) < 52;
-    Object.assign(post.userData.collider, { minX: x - .11, maxX: x + .11,
-      minZ: streetZ - .11, maxZ: streetZ + .11 });
+    if (!post.userData.broken) {
+      Object.assign(post.userData.collider, { minX: x - .11, maxX: x + .11,
+        minZ: streetZ - .11, maxZ: streetZ + .11 });
+    }
   }
   const moon = exterior.getObjectByName('moon');
   moon.position.set(cameraPosition.x + 28, 15, cameraPosition.z - 55);

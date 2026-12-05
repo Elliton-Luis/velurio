@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 
 export class ShotgunEffects {
-  constructor(scene, camera) {
+  constructor(scene, camera, options = {}) {
     this.scene = scene;
     this.camera = camera;
+    this.impactLifetime = options.impactLifetime ?? 8;
+    this.maxImpacts = options.maxImpacts ?? 54;
     this.ray = new THREE.Raycaster();
     this.ray.far = 65;
     this.impactGeometry = new THREE.PlaneGeometry(.09, .09);
@@ -33,16 +35,29 @@ export class ShotgunEffects {
         !item.object.userData.shotgunIgnore && !item.object.userData.shotgunImpact &&
         item.object.visible && item.object.name !== 'moon' && item.object.name !== 'moon_glow');
       if (!hit) continue;
-      hit.object.userData.onShot?.(hit);
-      if (hit.object.userData.shotgunIgnore) continue;
+      hit.object.userData.onShot?.(hit, pellet);
+      if (hit.object.userData.shotgunIgnore || hit.object.userData.skipDefaultImpact) continue;
       const mark = new THREE.Mesh(this.impactGeometry, this.impactMaterial);
       mark.userData.shotgunImpact = true;
       const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld) || pellet.clone().negate();
-      mark.position.copy(hit.point).addScaledVector(normal, .006);
-      mark.lookAt(mark.position.clone().add(normal));
-      this.scene.add(mark);
-      this.impacts.push({ mesh: mark, remaining: 8 });
-      if (this.impacts.length > 54) this.scene.remove(this.impacts.shift().mesh);
+      const worldPos = hit.point.clone().addScaledVector(normal, .006);
+      const worldTarget = worldPos.clone().add(normal);
+      if (hit.object.userData.attachImpact) {
+        hit.object.worldToLocal(worldPos);
+        hit.object.worldToLocal(worldTarget);
+        mark.position.copy(worldPos);
+        mark.lookAt(worldTarget);
+        hit.object.add(mark);
+      } else {
+        mark.position.copy(worldPos);
+        mark.lookAt(worldTarget);
+        this.scene.add(mark);
+      }
+      this.impacts.push({ mesh: mark, parent: mark.parent, remaining: this.impactLifetime });
+      if (this.impacts.length > this.maxImpacts) {
+        const oldest = this.impacts.shift();
+        oldest.parent?.remove(oldest.mesh);
+      }
     }
     this.sound('shot');
   }
@@ -52,7 +67,7 @@ export class ShotgunEffects {
     if (!AudioContext) return;
     this.audio ||= new AudioContext();
     if (this.audio.state === 'suspended') this.audio.resume().catch(() => {});
-    const duration = kind === 'shot' ? .24 : kind === 'glass' ? .18 : .07;
+    const duration = kind === 'shot' ? .24 : kind === 'glass' ? .18 : kind === 'wood' ? .16 : kind === 'metal' ? .15 : .07;
     const buffer = this.audio.createBuffer(1, Math.floor(this.audio.sampleRate * duration), this.audio.sampleRate);
     const samples = buffer.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / (samples.length * .2));
@@ -60,18 +75,22 @@ export class ShotgunEffects {
     const filter = this.audio.createBiquadFilter();
     const gain = this.audio.createGain();
     source.buffer = buffer;
-    filter.type = kind === 'glass' ? 'highpass' : 'lowpass';
-    filter.frequency.value = kind === 'shot' ? 1100 : kind === 'glass' ? 3200 : 2600;
-    gain.gain.value = kind === 'shot' ? .6 : kind === 'glass' ? .22 : .16;
+    filter.type = kind === 'glass' ? 'highpass' : kind === 'metal' ? 'bandpass' : 'lowpass';
+    filter.frequency.value = kind === 'shot' ? 1100 : kind === 'glass' ? 3200 : kind === 'wood' ? 680 : kind === 'metal' ? 1900 : 2600;
+    gain.gain.value = kind === 'shot' ? .6 : kind === 'glass' ? .22 : kind === 'wood' ? .28 : kind === 'metal' ? .24 : .16;
     source.connect(filter).connect(gain).connect(this.audio.destination);
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
     source.start();
   }
 
   update(dt) {
+    if (!Number.isFinite(this.impactLifetime)) return;
     for (let i = this.impacts.length - 1; i >= 0; i--) {
       this.impacts[i].remaining -= dt;
-      if (this.impacts[i].remaining <= 0) this.scene.remove(this.impacts.splice(i, 1)[0].mesh);
+      if (this.impacts[i].remaining <= 0) {
+        const expired = this.impacts.splice(i, 1)[0];
+        expired.parent?.remove(expired.mesh);
+      }
     }
   }
 }

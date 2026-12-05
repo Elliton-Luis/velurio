@@ -5,7 +5,9 @@ import { Shotgun, SHOTGUN } from '../src/shotgun.js';
 import { createShotgunModel, updateShotgunModel } from '../src/shotgun_visual.js';
 import { ShotgunEffects } from '../src/shotgun_effects.js';
 import { collectShell, createShellPickups, nearestShell } from '../src/shell_pickups.js';
-import { makeBreakableGlass, makeBreakableTv } from '../src/breakables.js';
+import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, stepBrokenPosts } from '../src/breakables.js';
+import { createExterior, updateExteriorLOD } from '../src/exterior.js';
+import { makeBreakableForest, stepFallenTrees } from '../src/forest.js';
 
 test('arma e cartuchos são coletados separadamente, com no máximo dois carregados', () => {
   const gun = new Shotgun();
@@ -179,4 +181,100 @@ test('o tiro quebra a janela e atinge a TV mesmo com sprite 2D na cena', () => {
   assert.equal(tvState.broken, true);
   assert.equal(colliders.length, 0);
   assert.ok(sound > 0);
+});
+
+test('marcas de impacto infinitas permanecem para sempre e escopeta tem dois buracos de câmara', () => {
+  const model = createShotgunModel(null, null);
+  assert.equal(model.userData.shells.every((shell) => shell.parent === model.userData.barrels), true);
+  updateShotgunModel(model, .35, true, 0, false, [0, 1]);
+  assert.equal(model.userData.shells[0].visible, true);
+  assert.equal(model.userData.shells[1].visible, false);
+  updateShotgunModel(model, .55, true, 0, false, [0, 1]);
+  assert.equal(model.userData.shells[0].visible, false);
+  assert.equal(model.userData.shells[1].visible, true);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  scene.add(camera);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(10, 10, .2), new THREE.MeshBasicMaterial());
+  wall.position.z = -5;
+  scene.add(wall);
+  scene.updateMatrixWorld(true);
+  const effects = new ShotgunEffects(scene, camera, { impactLifetime: Infinity, maxImpacts: 400 });
+  effects.sound = () => {};
+  effects.shoot();
+  assert.equal(effects.impacts.length, 9);
+  effects.update(9999);
+  assert.equal(effects.impacts.length, 9);
+});
+
+test('sofá fica furado, rádio e luminária quebram permanentemente e porta recebe marcas locais', () => {
+  const scene = new THREE.Scene();
+  const cushion = new THREE.Mesh(new THREE.BoxGeometry(2, .5, 1), new THREE.MeshBasicMaterial());
+  scene.add(cushion);
+  const sofa = makeBreakableSofa([cushion], scene);
+  cushion.userData.onShot({ point: new THREE.Vector3(0, .25, 0), object: cushion }, new THREE.Vector3(0, 0, -1));
+  cushion.userData.onShot({ point: new THREE.Vector3(.2, .25, 0), object: cushion }, new THREE.Vector3(0, 0, -1));
+  assert.equal(sofa.hits, 2);
+  assert.equal(sofa.holes.length, 2);
+
+  const radioBody = new THREE.Mesh(new THREE.BoxGeometry(.7, .3, .3), new THREE.MeshBasicMaterial());
+  const radioScreen = new THREE.Mesh(new THREE.BoxGeometry(.3, .2, .02), new THREE.MeshBasicMaterial());
+  let paused = false;
+  const fakeAudio = { paused: false, currentTime: 4, pause() { paused = true; this.paused = true; } };
+  const radio = makeBreakableRadio([radioBody, radioScreen], radioScreen, fakeAudio);
+  radioBody.userData.onShot();
+  assert.equal(radio.broken, true);
+  assert.equal(paused, true);
+  assert.equal(fakeAudio.currentTime, 0);
+
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(.4, .1, .4), new THREE.MeshBasicMaterial());
+  const light = new THREE.PointLight(0xffffff, 13, 12);
+  const lampState = makeBreakableLamp(lamp, light);
+  lamp.userData.onShot();
+  assert.equal(lampState.broken, true);
+  assert.ok(light.intensity < 1);
+
+  const doorPivot = new THREE.Group();
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(1, 2, .1), new THREE.MeshBasicMaterial());
+  doorPivot.add(leaf);
+  const door = { pivot: doorPivot, target: 0 };
+  makeBreakableDoor(door);
+  assert.equal(leaf.userData.attachImpact, true);
+  leaf.userData.onShot(null, new THREE.Vector3(0, 0, -1));
+  assert.ok(door.target > 0);
+});
+
+test('poste quebra e cai permanentemente e árvore atingida fica com buraco e cai', () => {
+  const scene = new THREE.Scene();
+  const exterior = createExterior(scene);
+  const posts = exterior.userData.streetlights;
+  const colliders = exterior.userData.colliders;
+  const post = posts[0];
+  makeBreakablePost(post, colliders);
+  const initialColliders = colliders.length;
+  post.userData.pole.userData.onShot(null, new THREE.Vector3(0, 0, -1));
+  assert.equal(post.userData.broken, true);
+  assert.equal(post.userData.pool.visible, false);
+  assert.equal(colliders.length, initialColliders - 1);
+  stepBrokenPosts(posts, 1);
+  assert.ok(post.userData.upper.rotation.x > 1.2);
+  updateExteriorLOD(exterior, new THREE.Vector3(post.userData.baseX, 1.6, 0), true);
+  assert.equal(post.userData.broken, true);
+  assert.equal(post.userData.collider.maxY, 0);
+
+  const forest = exterior.userData.forest;
+  makeBreakableForest(forest);
+  updateExteriorLOD(exterior, new THREE.Vector3(0, 1.6, 0), true);
+  const batch = forest.batches.flat().find((b) => b.count > 0);
+  assert.ok(batch);
+  const treeIndex = batch.userData.treeIndices[0];
+  const tree = forest.trees[treeIndex];
+  batch.userData.onShot({ instanceId: 0, point: new THREE.Vector3(tree.x, 1.5, tree.z) }, new THREE.Vector3(1, 0, 0));
+  assert.equal(tree.fallen, true);
+  assert.ok(tree.fallenMesh);
+  stepFallenTrees(forest, 1);
+  assert.ok(tree.fallenMesh.userData.fallArm.rotation.x > 1.2);
+  updateExteriorLOD(exterior, new THREE.Vector3(10, 1.6, 10), true);
+  assert.equal(tree.fallen, true);
 });

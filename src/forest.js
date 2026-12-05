@@ -135,19 +135,139 @@ export function createForest(parent) {
     parent.add(mesh);
     return mesh;
   }));
-  return { trees, batches, last: null, colliders: [] };
+  const fallenGroup = new THREE.Group();
+  fallenGroup.name = 'fallen_trees';
+  parent.add(fallenGroup);
+  return { trees, batches, fallenGroup, fallenTrees: [], last: null, colliders: [] };
+}
+
+function buildFallenTreeMesh(tree) {
+  const group = new THREE.Group();
+  const holeY = tree.holeY ?? 1.4;
+  const pivot = new THREE.Group();
+  pivot.position.y = .15;
+  group.add(pivot);
+
+  const barkMat = new THREE.MeshLambertMaterial({ color: 0x373b35, flatShading: true });
+  const leafMat = new THREE.MeshLambertMaterial({ color: tree.type === 0 ? 0x354b3f : tree.type === 1 ? 0x455749 : 0x455447, flatShading: true });
+  const holeMat = new THREE.MeshBasicMaterial({ color: 0x161411, side: THREE.DoubleSide });
+  const innerWoodMat = new THREE.MeshLambertMaterial({ color: 0x7e6a52, flatShading: true });
+
+  // Tronco principal com um buraco visível na altura do tiro.
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.14, .28, 4.05, 6), barkMat);
+  trunk.position.y = 1.95;
+  trunk.userData.attachImpact = true;
+  pivot.add(trunk);
+
+  const holePivot = new THREE.Group();
+  holePivot.position.set(0, Math.max(.25, holeY - .15), 0);
+  const cavity = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .38, 6), holeMat);
+  cavity.rotation.x = Math.PI / 2;
+  holePivot.add(cavity);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(.34, .26, .34), innerWoodMat);
+  rim.scale.set(1, 1, .92);
+  holePivot.add(rim);
+  const darkCore = new THREE.Mesh(new THREE.BoxGeometry(.22, .18, .42), holeMat);
+  holePivot.add(darkCore);
+  pivot.add(holePivot);
+
+  if (tree.type < 2) {
+    for (let i = 0; i < 3; i++) {
+      const tier = i * 1.5;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5 - tier * .22, 2.75, 6), leafMat);
+      cone.position.y = 2.85 + tier * .72;
+      cone.userData.attachImpact = true;
+      pivot.add(cone);
+    }
+  } else {
+    for (const [x, y, z, radius] of [[0, 3.95, 0, 1.4], [-.85, 3.45, .15, .9], [.8, 3.65, -.1, .95]]) {
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 0), leafMat);
+      crown.position.set(x, y, z);
+      crown.scale.set(1, .85, .9);
+      crown.userData.attachImpact = true;
+      pivot.add(crown);
+    }
+  }
+
+  // Toco curto na base que permanece no chão após a queda.
+  const stump = new THREE.Mesh(new THREE.CylinderGeometry(.25, .29, .24, 6), barkMat);
+  stump.position.y = .12;
+  stump.userData.attachImpact = true;
+  group.add(stump);
+
+  // Orienta o pivô na direção da queda.
+  pivot.rotation.y = tree.fallAngle ?? 0;
+  const fallArm = new THREE.Group();
+  while (pivot.children.length) fallArm.add(pivot.children[0]);
+  pivot.add(fallArm);
+
+  group.scale.setScalar(tree.scale);
+  group.userData.fallArm = fallArm;
+  group.userData.tree = tree;
+  return group;
+}
+
+export function fellTree(forest, tree, holeY = 1.4, fallAngle = 0) {
+  if (tree.fallen) return false;
+  tree.fallen = true;
+  tree.holeY = holeY;
+  tree.fallAngle = fallAngle;
+  tree.fallProgress = 0;
+  const mesh = buildFallenTreeMesh(tree);
+  tree.fallenMesh = mesh;
+  forest.fallenGroup.add(mesh);
+  forest.fallenTrees.push(tree);
+  if (forest.last) updateForest(forest, forest.last, true);
+  return true;
+}
+
+export function makeBreakableForest(forest, onHit = () => {}) {
+  for (const batch of forest.batches.flat()) {
+    batch.userData.skipDefaultImpact = true;
+    batch.userData.onShot = (hit, pellet) => {
+      const treeIndex = batch.userData.treeIndices?.[hit.instanceId];
+      const tree = forest.trees[treeIndex];
+      if (!tree || tree.fallen) return;
+      const holeY = THREE.MathUtils.clamp(hit.point.y / tree.scale, .35, 3.6);
+      const fallAngle = pellet ? Math.atan2(pellet.x, pellet.z) : 0;
+      fellTree(forest, tree, holeY, fallAngle);
+      onHit('wood');
+    };
+  }
+}
+
+export function stepFallenTrees(forest, dt) {
+  for (const tree of forest.fallenTrees) {
+    if (tree.fallProgress >= 1) continue;
+    tree.fallProgress = Math.min(1, tree.fallProgress + dt * 1.35);
+    const eased = tree.fallProgress * tree.fallProgress;
+    if (tree.fallenMesh?.userData.fallArm) {
+      tree.fallenMesh.userData.fallArm.rotation.x = eased * (Math.PI / 2 - .08);
+    }
+  }
 }
 
 const object = new THREE.Object3D();
 export function updateForest(forest, cameraPosition, force = false) {
   if (!force && forest.last && forest.last.distanceToSquared(cameraPosition) < .0025) return;
   if (forest.last) forest.last.copy(cameraPosition); else forest.last = cameraPosition.clone();
-  for (const batch of forest.batches.flat()) batch.count = 0;
+  for (const batch of forest.batches.flat()) {
+    batch.count = 0;
+    batch.userData.treeIndices = [];
+  }
   const colliders = [];
-  for (const tree of forest.trees) {
+  for (let t = 0; t < forest.trees.length; t++) {
+    const tree = forest.trees[t];
     const position = nearestWrappedPosition(tree, cameraPosition);
     const dx = position.x - cameraPosition.x, dz = position.z - cameraPosition.z;
     const horizontal = Math.hypot(dx, dz);
+    if (tree.fallen) {
+      if (tree.fallenMesh) {
+        tree.fallenMesh.position.set(position.x, 0, position.z);
+        tree.fallenMesh.visible = horizontal < 52;
+      }
+      continue;
+    }
     if (horizontal < 5) {
       const r = .29 * tree.scale;
       colliders.push({ minX: position.x - r, maxX: position.x + r, minY: 0, maxY: 6.4 * tree.scale,
@@ -168,6 +288,7 @@ export function updateForest(forest, cameraPosition, force = false) {
       const batch = forest.batches[tree.type][level];
       const index = batch.count++;
       batch.setMatrixAt(index, object.matrix);
+      batch.userData.treeIndices[index] = t;
       batch.geometry.getAttribute('lodWeight').setX(index, weights[level]);
       batch.geometry.getAttribute('lodInverse').setX(index, level === first && weights[level] < 1 ? 1 : 0);
     }

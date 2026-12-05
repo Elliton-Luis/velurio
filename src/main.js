@@ -6,14 +6,14 @@ import { createExterior, updateExteriorLOD } from './exterior.js';
 import { createBakedBox } from './baked_lighting.js';
 import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
-import { wrapPlayer } from './forest.js';
+import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, stepBrokenPosts } from './breakables.js';
+import { makeBreakableForest, stepFallenTrees, wrapPlayer } from './forest.js';
 import { isNearRadio, radioVolume, toggleRadio } from './radio.js';
 import { RADIO_SUBTITLES, subtitleAt } from './subtitles.js';
 import { Shotgun, SHOTGUN } from './shotgun.js';
 import { createShotgunModel, updateShotgunModel } from './shotgun_visual.js';
 import { ShotgunEffects } from './shotgun_effects.js';
 import { collectShell, createShellPickups, nearestShell } from './shell_pickups.js';
-import { makeBreakableGlass, makeBreakableTv } from './breakables.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -99,10 +99,12 @@ box(-4.86, .08, 0, .08, .16, 7.8, materials.trim);
 box(0, .08, -3.86, 9.8, .16, .08, materials.trim);
 
 // Sofá voltado para a televisão.
-box(-1.2, .28, .6, 2.7, .48, 1.1, materials.fabric, true);
-box(-1.2, .82, 1.08, 2.7, .9, .25, materials.fabric, true);
-for (const x of [-2.48, .08]) box(x, .56, .6, .22, .62, 1.15, materials.fabric, true);
-for (const x of [-1.82, -.58]) box(x, .55, .48, 1.12, .13, .74, materials.fabric);
+const sofaParts = [
+  box(-1.2, .28, .6, 2.7, .48, 1.1, materials.fabric, true),
+  box(-1.2, .82, 1.08, 2.7, .9, .25, materials.fabric, true),
+];
+for (const x of [-2.48, .08]) sofaParts.push(box(x, .56, .6, .22, .62, 1.15, materials.fabric, true));
+for (const x of [-1.82, -.58]) sofaParts.push(box(x, .55, .48, 1.12, .13, .74, materials.fabric));
 for (const x of [-2.25, -.15]) for (const z of [.2, 1]) box(x, .07, z, .16, .14, .16, materials.trim);
 
 // Televisão de tubo sobre um móvel baixo.
@@ -113,11 +115,14 @@ const tvButtonA = box(-.71, 1.1, -3.14, .07, .08, .04, materials.trim);
 const tvButtonB = box(-.71, .94, -3.14, .07, .08, .04, materials.trim);
 // Rádio de mesa com grade e botões, ao lado da televisão.
 box(.85, .34, -3.38, .9, .68, .62, materials.wood);
-box(.85, .87, -3.37, .72, .36, .3, materials.tv);
-box(.72, .87, -3.21, .38, .24, .025, materials.screen);
-for (let i = 0; i < 5; i++) box(.57 + i * .075, .87, -3.19, .018, .2, .02, materials.tv);
-box(1.08, .92, -3.19, .08, .08, .035, materials.trim);
-box(1.08, .81, -3.19, .08, .08, .035, materials.trim);
+const radioScreen = box(.72, .87, -3.21, .38, .24, .025, materials.screen);
+const radioParts = [
+  box(.85, .87, -3.37, .72, .36, .3, materials.tv),
+  radioScreen,
+  box(1.08, .92, -3.19, .08, .08, .035, materials.trim),
+  box(1.08, .81, -3.19, .08, .08, .035, materials.trim),
+];
+for (let i = 0; i < 5; i++) radioParts.push(box(.57 + i * .075, .87, -3.19, .018, .2, .02, materials.tv));
 // Mesa e espingarda de dois canos, com cartuchos limitados.
 box(3, .75, -.25, 1.6, .12, 1.4, materials.wood);
 for (const x of [2.35, 3.65]) for (const z of [-.8, .3]) box(x, .34, z, .14, .68, .14, materials.wood);
@@ -130,19 +135,25 @@ scene.add(shotgunPickup);
 const shotgunView = createShotgunModel(materials.wood.map, materials.tv.map);
 shotgunView.visible = false;
 camera.add(shotgunView);
-const shotgunEffects = new ShotgunEffects(scene, camera);
+const shotgunEffects = new ShotgunEffects(scene, camera, { impactLifetime: Infinity, maxImpacts: 400 });
 makeBreakableGlass(rearGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
 makeBreakableGlass(sideGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
 makeBreakableTv([tvBody, tvScreen, tvButtonA, tvButtonB], tvScreen, (sound) => shotgunEffects.sound(sound));
+makeBreakableSofa(sofaParts, scene, (sound) => shotgunEffects.sound(sound));
+const radioState = makeBreakableRadio(radioParts, radioScreen, voiceSample, (sound) => shotgunEffects.sound(sound));
+makeBreakableForest(exterior.userData.forest, (sound) => shotgunEffects.sound(sound));
+for (const post of exterior.userData.streetlights) makeBreakablePost(post, boxes, (sound) => shotgunEffects.sound(sound));
 let shotgunRecoil = 0;
 let muzzleFlash = 0;
 let viewKick = 0;
 let fireHeld = false;
 let aiming = false;
 // Luminária discreta, com luz sem sombras dinâmicas.
-box(0, 3.28, 0, .45, .08, .45, new THREE.MeshBasicMaterial({ color: 0xffd58b, map: makeTexture('light') }));
+const ceilingLamp = box(0, 3.28, 0, .45, .08, .45, new THREE.MeshBasicMaterial({ color: 0xffd58b, map: makeTexture('light') }));
+makeBreakableLamp(ceilingLamp, roomLight, (sound) => shotgunEffects.sound(sound));
 // A folha da porta tem colisão atualizada durante a abertura.
 const door = createDoor(scene, materials.wood.map, materials.tv.map);
+makeBreakableDoor(door, (sound) => shotgunEffects.sound(sound));
 boxes.push(door.collider);
 
 const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
@@ -175,7 +186,7 @@ document.addEventListener('keydown', (event) => {
       easingCamera = true;
     } else {
       const seat = nearestSeat(player);
-      if (isNearRadio(player)) {
+      if (isNearRadio(player) && !radioState.broken) {
         radioError = false;
         voiceSample.volume = radioVolume(camera.position);
         toggleRadio(voiceSample).catch(() => { radioError = true; });
@@ -214,7 +225,7 @@ document.addEventListener('mousedown', (event) => {
     shotgunRecoil = 1;
     muzzleFlash = .09;
     viewKick = Math.min(.16, viewKick + .09);
-    shotgunView.userData.flash.position.x = shot.chamber === 0 ? -.052 : .052;
+    shotgunView.userData.flash.position.x = shot.chamber === 0 ? -.042 : .042;
     shotgunEffects.shoot();
   } else if (shot.empty) shotgunEffects.sound('reload');
 });
@@ -292,12 +303,14 @@ function frame(now) {
     weaponHud.textContent = `CARTUCHOS  ${shotgun.reserve} / ${SHOTGUN.totalAmmo}`;
   }
   shotgunEffects.update(dt);
+  stepBrokenPosts(exterior.userData.streetlights, dt);
+  stepFallenTrees(exterior.userData.forest, dt);
   const nearby = !occupiedSeat && nearestSeat(player);
   const pickup = !occupiedSeat && pickupChoice();
   const nearRadio = !occupiedSeat && isNearRadio(player);
   const nearDoor = Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
   const prompt = document.pointerLockElement !== renderer.domElement ? '' : occupiedSeat ? '[E] Levantar'
-    : nearRadio ? (radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
+    : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
       : pickup?.kind === 'gun' ? '[E] Pegar espingarda' : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`
         : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
