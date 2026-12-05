@@ -6,8 +6,9 @@ export function createTreeMonster(parent, texture = null) {
   monster.name = 'tree_monster';
   const cover = parent.userData.forest?.trees.find(({ x, z }) => z < -10 && Math.hypot(x, z) > 17 && Math.hypot(x, z) < 23);
   monster.userData.worldPosition = cover ? { x: cover.x + .9, z: cover.z + .7 } : { x: 13, z: -16 };
-  monster.userData.hear = (position) => {
+  monster.userData.hear = (position, kind = 'noise') => {
     monster.userData.target = { x: wrapCoordinate(position.x), z: wrapCoordinate(position.z) };
+    monster.userData.targetKind = kind;
   };
   monster.userData.arms = [];
   const bark = new THREE.MeshLambertMaterial({ color: 0x49453a, flatShading: true, map: texture });
@@ -55,15 +56,37 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
   const current = state.worldPosition;
   let moving = false;
   if (state.target && dt > 0 && !observed) {
-    const dx = wrapCoordinate(state.target.x - current.x);
-    const dz = wrapCoordinate(state.target.z - current.z);
+    let target = state.target;
+    const house = state.house;
+    const insideTarget = Math.abs(target.x) < 5 && Math.abs(target.z) < 4;
+    const outside = Math.abs(current.x) > 5 || Math.abs(current.z) > 4;
+    let entry = null;
+    if (house && insideTarget && outside) {
+      entry = house.entries.reduce((best, item) =>
+        Math.hypot(current.x - item.outer.x, current.z - item.outer.z) <
+        Math.hypot(current.x - best.outer.x, current.z - best.outer.z) ? item : best);
+      target = entry.outer;
+      if (Math.hypot(current.x - entry.outer.x, current.z - entry.outer.z) < .8) {
+        if (entry.blocked()) {
+          state.attackTimer = (state.attackTimer ?? 0) + dt;
+          if (state.attackTimer >= 2.5) { state.attackTimer = 0; entry.attack(); }
+          target = current;
+        } else {
+          state.attackTimer = 0;
+          target = entry.inner;
+        }
+      }
+    }
+    const dx = wrapCoordinate(target.x - current.x);
+    const dz = wrapCoordinate(target.z - current.z);
     const distance = Math.hypot(dx, dz);
-    if (distance > 4) {
-      const step = Math.min(distance - 4, dt * .7);
+    const stop = entry ? 0 : 4;
+    if (!entry && distance <= stop) state.target = null;
+    if (distance > stop + .01) {
+      const step = Math.min(distance - stop, dt * .7);
       const nextX = wrapCoordinate(current.x + dx / distance * step);
       const nextZ = wrapCoordinate(current.z + dz / distance * step);
-      // O abrigo continua seguro enquanto o monstro observa do lado de fora.
-      if (Math.abs(nextX) > 5.5 || Math.abs(nextZ) > 4.5) {
+      if (!insideTarget || house || Math.abs(nextX) > 5.5 || Math.abs(nextZ) > 4.5) {
         current.x = nextX;
         current.z = nextZ;
         moving = true;
@@ -79,6 +102,28 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
   for (let i = 0; i < state.arms.length; i++) {
     state.arms[i].rotation.x = moving ? Math.sin(state.walkTime * 2.5 + i * Math.PI) * .16 : 0;
   }
+}
+
+export function updateMonsterLight(monster, lightOn, dt) {
+  const state = monster.userData;
+  if (!lightOn) {
+    if (state.targetKind === 'light') state.target = null;
+    state.lightTimer = 0;
+    return;
+  }
+  state.lightTimer = (state.lightTimer ?? 0) - dt;
+  if (state.lightTimer > 0) return;
+  state.lightTimer = 2;
+  if ((!state.target || state.targetKind === 'light') &&
+      Math.hypot(wrapCoordinate(state.worldPosition.x), wrapCoordinate(state.worldPosition.z)) < 52) {
+    state.hear({ x: 0, z: 0 }, 'light');
+  }
+}
+
+export function monsterCanReachPlayer(monster, player) {
+  const inside = ({ x, z }) => Math.abs(x) < 5 && Math.abs(z) < 4;
+  return inside(monster.position) === inside(player) &&
+    Math.hypot(monster.position.x - player.x, monster.position.z - player.z) < 1.25;
 }
 
 const ray = new THREE.Raycaster();

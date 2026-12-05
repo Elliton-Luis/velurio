@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createExterior } from '../src/exterior.js';
+import { fellTree, stepFallenTrees, updateForest } from '../src/forest.js';
+import { collectWood, createBarricades, nearestWood, WOOD_CAPACITY } from '../src/survival.js';
+import { createTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from '../src/tree_monster.js';
+
+test('árvore caída precisa ser cortada e a madeira pode ser carregada e usada', () => {
+  const scene = new THREE.Scene();
+  const exterior = createExterior(scene);
+  const forest = exterior.userData.forest;
+  const tree = forest.trees[0];
+  const player = { x: tree.x, z: tree.z };
+  updateForest(forest, new THREE.Vector3(tree.x, 1.6, tree.z), true);
+  fellTree(forest, tree);
+  stepFallenTrees(forest, 1);
+  const trunk = tree.fallenMesh.getObjectByName('fallen_tree_trunk');
+  trunk.userData.onAxeHit();
+  assert.equal(nearestWood(forest, player), null);
+  trunk.userData.onAxeHit();
+  assert.equal(nearestWood(forest, player), tree);
+  const inventory = { wood: 0 };
+  for (let i = 0; i < WOOD_CAPACITY; i++) assert.equal(collectWood(inventory, tree), true);
+  assert.equal(collectWood(inventory, tree), false);
+  assert.equal(tree.woodAvailable, 0);
+  let noises = 0;
+  const barricades = createBarricades(scene, null, () => noises++);
+  const door = { angle: 0, target: 0 };
+  assert.equal(barricades.build(barricades.door, inventory, door), true);
+  assert.equal(inventory.wood, 3);
+  assert.equal(noises, 1);
+  assert.equal(barricades.door.boards.length, 1);
+  barricades.damage(barricades.door);
+  assert.equal(barricades.door.boards.length, 1);
+  barricades.damage(barricades.door);
+  assert.equal(barricades.door.boards.length, 0);
+  assert.equal(barricades.build(barricades.door, inventory, { angle: .3, target: 0 }), false);
+  assert.equal(barricades.build(barricades.rear, inventory, door), true);
+  assert.equal(barricades.remove(barricades.rear, inventory), true);
+  assert.equal(barricades.build(barricades.side, inventory, door), true);
+  assert.equal(barricades.build(barricades.side, inventory, door), true);
+  const first = barricades.side.boards[0];
+  first.userData.onAxeHit();
+  first.userData.onAxeHit();
+  assert.equal(barricades.side.boards.length, 1);
+  assert.equal(barricades.build(barricades.side, inventory, door), true);
+  assert.deepEqual(barricades.side.boards.map((board) => board.userData.slot).sort(), [0, 1]);
+});
+
+test('criatura investiga barulho dentro da casa e ataca entrada barricada', () => {
+  const scene = new THREE.Scene();
+  const monster = createTreeMonster(scene);
+  monster.userData.worldPosition = { x: 2.9, z: 7 };
+  let attacks = 0;
+  let blocked = true;
+  monster.userData.house = { entries: [{ outer: { x: 2.9, z: 4.8 }, inner: { x: 2.9, z: 3.2 },
+    blocked: () => blocked, attack: () => { attacks++; blocked = false; } }] };
+  monster.userData.hear({ x: 2.9, z: 2 });
+  const player = new THREE.Vector3(2.9, 1.6, 2);
+  for (let i = 0; i < 100; i++) updateTreeMonster(monster, player, .1, false);
+  assert.equal(attacks, 1);
+  assert.ok(monster.userData.worldPosition.z < 4);
+});
+
+test('luz acesa atrai o monstro; apagar não elimina a investigação de um tiro', () => {
+  const monster = createTreeMonster(new THREE.Scene());
+  updateMonsterLight(monster, true, .1);
+  assert.equal(monster.userData.targetKind, 'light');
+  assert.deepEqual(monster.userData.target, { x: 0, z: 0 });
+  updateMonsterLight(monster, false, .1);
+  assert.equal(monster.userData.target, null);
+  monster.userData.hear({ x: 8, z: 9 });
+  updateMonsterLight(monster, false, 1);
+  assert.deepEqual(monster.userData.target, { x: 8, z: 9 });
+});
+
+test('criatura não mata através da parede ou janela ao estar do lado de fora', () => {
+  const monster = createTreeMonster(new THREE.Scene());
+  monster.position.set(3, 0, -4.5);
+  assert.equal(monsterCanReachPlayer(monster, { x: 3, z: -3.5 }), false);
+  monster.position.z = -3.9;
+  assert.equal(monsterCanReachPlayer(monster, { x: 3, z: -3.5 }), true);
+});

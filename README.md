@@ -16,6 +16,10 @@ Abra o endereço exibido no terminal, clique em **Entrar** e use **WASD**, mouse
 
 Na mesa há uma espingarda de dois canos e 20 cartuchos separados. Use **E** para pegar a arma e cada cartucho, **R** para carregar até dois, clique para disparar um por vez e segure o botão direito para mirar. Os vidros das janelas e a TV quebram quando atingidos.
 
+Use o machado para derrubar uma árvore e golpeie duas vezes o tronco caído. Aproxime-se do tronco e use **E** para carregar até quatro tábuas. Olhe para a porta fechada ou uma janela e pressione **B** para instalar uma tábua; **N** remove uma tábua. Cada abertura aceita três. A criatura pode danificá-las e entrar pela porta ou por uma janela quando a abertura estiver desprotegida.
+
+Dentro da casa, **L** acende ou apaga a luz. A luz acesa atrai a criatura; tiros, árvores derrubadas e a construção também produzem barulho. Junto ao rádio, **V** pega ou solta o aparelho e **T** liga ou desliga a reprodução. O som acompanha o rádio carregado ou deixado no mundo.
+
 Ao interagir com o rádio da sala, ele reproduz uma amostra temporária em inglês com legendas em português, gerada com a voz `en-GB-RyanNeural` do serviço de voz do Microsoft Edge por meio da ferramenta `edge-tts`. O som diminui com a distância. O arquivo local `public/audio/radio_teste.mp3` não precisa de conexão para ser reproduzido. As falas devem ter legendas sincronizadas em português brasileiro; as legendas do rádio ficam em `src/subtitles.js`.
 
 Para verificar a versão de produção: `npm run build`.

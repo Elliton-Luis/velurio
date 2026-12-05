@@ -8,8 +8,9 @@ import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
 import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, makeBreakableWood, stepBrokenPosts, stepFallingShards } from './breakables.js';
 import { makeBreakableForest, stepFallenTrees, wrapPlayer } from './forest.js';
-import { isNearRadio, radioVolume, toggleRadio } from './radio.js';
+import { carryRadio, createRadioBroadcast, dropRadio, isNearRadio, radioVolume, stepRadioBroadcast, toggleRadio } from './radio.js';
 import { RADIO_SUBTITLES, subtitleAt } from './subtitles.js';
+import { createTvBroadcast, stepTvBroadcast } from './tv.js';
 import { Shotgun, SHOTGUN } from './shotgun.js';
 import { createShotgunModel, updateShotgunModel } from './shotgun_visual.js';
 import { ShotgunEffects } from './shotgun_effects.js';
@@ -19,7 +20,8 @@ import { createAxeModel, createAxeMount, updateAxeModel } from './axe_visual.js'
 import { AxeEffects } from './axe_effects.js';
 import { canUseFridge, closeFridge, createFridge, enterFridge, exitFridge, openFridge, stepFridge } from './fridge.js';
 import { createMoonVoice } from './moon_voice.js';
-import { canSeeTreeMonster, updateTreeMonster } from './tree_monster.js';
+import { canSeeTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from './tree_monster.js';
+import { collectWood, createBarricades, nearestUncutLog, nearestWood, WOOD_CAPACITY } from './survival.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -30,6 +32,8 @@ const deathScreen = document.querySelector('#death-screen');
 let playerDead = false;
 document.querySelector('#restart').addEventListener('click', () => window.location.reload());
 const weaponHud = document.querySelector('#weapon-hud');
+const inventoryHud = document.querySelector('#inventory-hud');
+const inventory = { wood: 0 };
 const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
 let radioError = false;
@@ -157,12 +161,21 @@ axeView.visible = false;
 camera.add(axeView);
 const axeEffects = new AxeEffects(scene, camera, { sound: (sound) => shotgunEffects.sound(sound) });
 let activeWeapon = null;
-makeBreakableGlass(rearGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
-makeBreakableGlass(sideGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
-makeBreakableTv([tvBody, tvScreen, tvButtonA, tvButtonB], tvScreen, (sound) => shotgunEffects.sound(sound));
+const rearWindow = makeBreakableGlass(rearGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
+const sideWindow = makeBreakableGlass(sideGlass, scene, boxes, (sound) => shotgunEffects.sound(sound));
+const tvState = makeBreakableTv([tvBody, tvScreen, tvButtonA, tvButtonB], tvScreen, (sound) => shotgunEffects.sound(sound));
+const tvBroadcast = createTvBroadcast(tvScreen);
 makeBreakableSofa(sofaParts, scene, (sound) => shotgunEffects.sound(sound));
 makeBreakableWood(woodParts, scene, (sound) => shotgunEffects.sound(sound));
 const radioState = makeBreakableRadio(radioParts, radioScreen, voiceSample, (sound) => shotgunEffects.sound(sound));
+const radioBroadcast = createRadioBroadcast();
+const radioGroup = new THREE.Group();
+radioGroup.position.set(.85, .87, -3.35);
+scene.add(radioGroup);
+scene.updateMatrixWorld(true);
+for (const part of radioParts) radioGroup.attach(part);
+const radioPosition = new THREE.Vector3();
+let radioCarried = false;
 makeBreakableForest(exterior.userData.forest, (sound) => shotgunEffects.sound(sound));
 for (const post of exterior.userData.streetlights) makeBreakablePost(post, boxes, (sound) => shotgunEffects.sound(sound));
 let shotgunRecoil = 0;
@@ -173,11 +186,29 @@ let aiming = false;
 let blocking = false;
 // Luminária discreta, com luz sem sombras dinâmicas.
 const ceilingLamp = box(0, 3.28, 0, .45, .08, .45, new THREE.MeshBasicMaterial({ color: 0xffd58b, map: makeTexture('light') }));
-makeBreakableLamp(ceilingLamp, roomLight, (sound) => shotgunEffects.sound(sound));
+const lampState = makeBreakableLamp(ceilingLamp, roomLight, (sound) => shotgunEffects.sound(sound));
+let lightOn = true;
 // A folha da porta tem colisão atualizada durante a abertura.
 const door = createDoor(scene, materials.wood.map, materials.tv.map);
 makeBreakableDoor(door, (sound) => shotgunEffects.sound(sound));
 boxes.push(door.collider);
+const barricades = createBarricades(scene, materials.wood.map, (opening) => {
+  exterior.userData.monster.userData.hear(opening);
+  shotgunEffects.sound('wood');
+});
+exterior.userData.monster.userData.house = {
+  entries: [
+    { outer: { x: 2.9, z: 4.8 }, inner: { x: 2.9, z: 3.2 },
+      blocked: () => barricades.door.boards.length > 0 || door.angle < 1.2,
+      attack: () => { if (!barricades.damage(barricades.door)) door.target = DOOR.openAngle; shotgunEffects.sound('wood'); } },
+    { outer: { x: 3, z: -4.8 }, inner: { x: 3, z: -3.2 },
+      blocked: () => barricades.rear.boards.length > 0 || !rearWindow.broken,
+      attack: () => { if (!barricades.damage(barricades.rear) && !rearWindow.broken) rearGlass.userData.onShot(); else shotgunEffects.sound('wood'); } },
+    { outer: { x: -5.8, z: -.6 }, inner: { x: -4.2, z: -.6 },
+      blocked: () => barricades.side.boards.length > 0 || !sideWindow.broken,
+      attack: () => { if (!barricades.damage(barricades.side) && !sideWindow.broken) sideGlass.userData.onShot(); else shotgunEffects.sound('wood'); } },
+  ],
+};
 const fridge = createFridge(scene, materials.tv.map);
 boxes.push(fridge.collider);
 
@@ -190,6 +221,15 @@ let jumpQueued = false;
 let crouchToggled = false;
 const pickupDirection = new THREE.Vector3();
 const pickupOffset = new THREE.Vector3();
+const carriedWood = new THREE.Group();
+const carriedWoodMaterial = new THREE.MeshLambertMaterial({ color: 0xa49478, map: materials.wood.map });
+for (let i = 0; i < WOOD_CAPACITY; i++) {
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(.7, .08, .15), carriedWoodMaterial);
+  plank.position.set(-.42, -.38 + i * .065, -.7);
+  plank.rotation.z = -.12;
+  carriedWood.add(plank);
+}
+camera.add(carriedWood);
 function pickupChoice() {
   const shell = nearestShell(shellPickups, player);
   const canTakeGun = shotgun.canPickUp(player);
@@ -213,6 +253,32 @@ function setActiveWeapon(next) {
 
 document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
+  if (!event.repeat && document.pointerLockElement === renderer.domElement && !fridge.occupied && !occupiedSeat) {
+    radioGroup.getWorldPosition(radioPosition);
+    if (event.code === 'KeyL' && Math.abs(player.x) < 4.9 && Math.abs(player.z) < 3.9 && !lampState.broken) {
+      lightOn = !lightOn;
+      roomLight.intensity = lightOn ? 8.5 : 0;
+      ceilingLamp.material.color.set(lightOn ? 0xffd58b : 0x34322c);
+      if (!lightOn) updateMonsterLight(exterior.userData.monster, false, 0);
+    }
+    if (event.code === 'KeyB') {
+      barricades.build(barricades.nearest(player, camera), inventory, door);
+    }
+    if (event.code === 'KeyN') barricades.remove(barricades.nearest(player, camera), inventory);
+    if (event.code === 'KeyV' && !radioState.broken && (radioCarried || isNearRadio(player, radioPosition))) {
+      if (radioCarried) {
+        dropRadio(radioGroup, scene, player);
+      } else {
+        carryRadio(radioGroup, camera);
+      }
+      radioCarried = !radioCarried;
+    }
+    if (event.code === 'KeyT' && !radioState.broken && (radioCarried || isNearRadio(player, radioPosition))) {
+      radioError = false;
+      radioBroadcast.enabled = !radioBroadcast.enabled;
+      toggleRadio(voiceSample).catch(() => { radioError = true; });
+    }
+  }
   if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) {
     if (fridge.occupied) {
       if (exitFridge(fridge, player)) {
@@ -225,9 +291,14 @@ document.addEventListener('keydown', (event) => {
       easingCamera = true;
     } else {
       const seat = nearestSeat(player);
-      if (isNearRadio(player) && !radioState.broken) {
+      const wood = nearestWood(exterior.userData.forest, player);
+      radioGroup.getWorldPosition(radioPosition);
+      if (wood && collectWood(inventory, wood)) {
+        shotgunEffects.sound('wood');
+      } else if (!radioCarried && isNearRadio(player, radioPosition) && !radioState.broken) {
         radioError = false;
-        voiceSample.volume = radioVolume(camera.position);
+        radioBroadcast.enabled = !radioBroadcast.enabled;
+        voiceSample.volume = radioVolume(camera.position, radioPosition);
         toggleRadio(voiceSample).catch(() => { radioError = true; });
       } else if (canUseFridge(fridge, player) && !fridge.open && openFridge(fridge, player)) {
         shotgunEffects.sound('wood');
@@ -268,7 +339,7 @@ document.addEventListener('keydown', (event) => {
         sitDown(player, seat);
         occupiedSeat = seat;
         easingCamera = true;
-      } else toggleDoor(door, player);
+      } else if (!barricades.door.boards.length) toggleDoor(door, player);
     }
   }
   if (event.code === 'KeyF' && !event.repeat && document.pointerLockElement === renderer.domElement &&
@@ -408,29 +479,46 @@ function frame(now) {
   stepFallenTrees(exterior.userData.forest, dt);
   const nearby = !occupiedSeat && !fridge.occupied && nearestSeat(player);
   const pickup = !occupiedSeat && !fridge.occupied && pickupChoice();
+  const wood = !occupiedSeat && !fridge.occupied && nearestWood(exterior.userData.forest, player);
+  const log = !occupiedSeat && !fridge.occupied && nearestUncutLog(exterior.userData.forest, player);
+  const opening = !occupiedSeat && !fridge.occupied && barricades.nearest(player, camera);
   const nearFridge = !occupiedSeat && !fridge.occupied && canUseFridge(fridge, player);
   const nearAxeMount = !occupiedSeat && !fridge.occupied && axe.canInteractMount(player) && (!axe.owned || activeWeapon === 'axe');
-  const nearRadio = !occupiedSeat && !fridge.occupied && isNearRadio(player);
+  radioGroup.getWorldPosition(radioPosition);
+  const nearRadio = !occupiedSeat && !fridge.occupied && !radioCarried && isNearRadio(player, radioPosition);
   const nearDoor = !fridge.occupied && Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
-  const prompt = document.pointerLockElement !== renderer.domElement ? '' : fridge.occupied ? (fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '')
+  let prompt = document.pointerLockElement !== renderer.domElement ? '' : fridge.occupied ? (fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '')
     : occupiedSeat ? '[E] Levantar'
+      : wood && inventory.wood < WOOD_CAPACITY ? `[E] Pegar madeira (${wood.woodAvailable} disponíveis)`
+        : log ? '[Machado] Cortar tronco caído'
       : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
         : nearFridge ? (fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira')
           : pickup?.kind === 'gun' ? '[E] Pegar espingarda'
             : nearAxeMount ? (axe.owned ? '[E] Guardar machado' : '[E] Pegar machado')
               : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`
-                : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? '[E] Abrir / fechar porta' : '';
+            : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? (barricades.door.boards.length ? 'Porta barricada' : '[E] Abrir / fechar porta') : '';
+  if (document.pointerLockElement === renderer.domElement && opening && !fridge.occupied && !occupiedSeat) {
+    prompt += `${prompt ? '\n' : ''}[B] Barricar ${opening.label} (${opening.boards.length}/3) · [N] Retirar tábua`;
+  }
+  if (document.pointerLockElement === renderer.domElement && !radioState.broken && (nearRadio || radioCarried)) {
+    prompt += `${prompt ? '\n' : ''}[V] ${radioCarried ? 'Soltar' : 'Pegar'} rádio · [T] Ligar / desligar`;
+  }
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
-  if (!voiceSample.paused) voiceSample.volume = radioVolume(camera.position);
-  const radioCaption = !voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '';
-  const caption = [moonVoice.caption, radioCaption].filter(Boolean).join('\n');
+  for (let i = 0; i < carriedWood.children.length; i++) carriedWood.children[i].visible = i < inventory.wood && !fridge.occupied;
+  const inventoryText = `MADEIRA ${inventory.wood}/${WOOD_CAPACITY} · RÁDIO ${radioCarried ? 'COM VOCÊ' : radioState.broken ? 'QUEBRADO' : 'NO CHÃO/MESA'} · LUZ ${lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
+  if (inventoryHud.textContent !== inventoryText) inventoryHud.textContent = inventoryText;
+  const tvCaption = stepTvBroadcast(tvBroadcast, dt, tvState.broken, camera.position, tvScreen.position, (sound) => shotgunEffects.sound(sound));
+  const radioLoreCaption = stepRadioBroadcast(radioBroadcast, dt, radioState.broken, camera.position, radioCarried ? camera.position : radioPosition, voiceSample, (sound) => shotgunEffects.sound(sound));
+  const radioCaption = (!voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '') || radioLoreCaption;
+  const caption = [moonVoice.caption, radioCaption, tvCaption].filter(Boolean).join('\n');
   if (subtitle.textContent !== caption) subtitle.textContent = caption;
   updateExteriorLOD(exterior, camera.position);
   const monster = exterior.userData.monster;
   if (!playerDead && document.pointerLockElement === renderer.domElement) {
+    updateMonsterLight(monster, lightOn && !lampState.broken, dt);
     const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
     updateTreeMonster(monster, camera.position, dt, observed);
-    if (!fridge.occupied && Math.hypot(monster.position.x - player.x, monster.position.z - player.z) < 1.25 &&
+    if (!fridge.occupied && monsterCanReachPlayer(monster, player) &&
         canSeeTreeMonster(camera, monster, scene, false)) {
       playerDead = true;
       deathScreen.hidden = false;

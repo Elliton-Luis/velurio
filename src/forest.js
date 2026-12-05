@@ -269,6 +269,17 @@ export function fellTree(forest, tree, holeY = 1.4, fallAngle = 0) {
   tree.fallProgress = 0;
   const mesh = buildFallenTreeMesh(tree, forest.texture);
   tree.fallenMesh = mesh;
+  tree.woodHits = 0;
+  tree.woodAvailable = 0;
+  const trunk = mesh.userData.fallArm.children[0];
+  trunk.name = 'fallen_tree_trunk';
+  trunk.userData.onAxeHit = () => {
+    if (tree.fallProgress < 1 || tree.woodHits >= 2) return;
+    tree.woodHits++;
+    forest.onHit?.('wood');
+    forest.parent.getObjectByName('tree_monster')?.userData.hear?.(tree);
+    if (tree.woodHits === 2) tree.woodAvailable = 4;
+  };
   forest.fallenGroup.add(mesh);
   forest.fallenTrees.push(tree);
   if (forest.last) updateForest(forest, forest.last, true);
@@ -343,6 +354,7 @@ export function chopTree(forest, tree, hit, direction, onHit = () => {}) {
 }
 
 export function makeBreakableForest(forest, onHit = () => {}) {
+  forest.onHit = onHit;
   for (const batch of forest.batches.flat()) {
     batch.userData.skipDefaultImpact = true;
     batch.userData.onShot = (hit, pellet) => {

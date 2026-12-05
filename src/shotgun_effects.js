@@ -89,17 +89,17 @@ export class ShotgunEffects {
       this.playMoonGrowl();
       return;
     }
-    const duration = kind === 'shot' ? .24 : kind === 'wood' ? .16 : kind === 'metal' ? .15 : .07;
+    const duration = kind === 'shot' ? .24 : kind === 'static' ? .14 : kind === 'wood' ? .16 : kind === 'metal' ? .15 : .07;
     const buffer = this.audio.createBuffer(1, Math.floor(this.audio.sampleRate * duration), this.audio.sampleRate);
     const samples = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / (samples.length * .2));
+    for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / (samples.length * (kind === 'static' ? .6 : .2)));
     const source = this.audio.createBufferSource();
     const filter = this.audio.createBiquadFilter();
     const gain = this.audio.createGain();
     source.buffer = buffer;
-    filter.type = kind === 'metal' ? 'bandpass' : 'lowpass';
-    filter.frequency.value = kind === 'shot' ? 1100 : kind === 'wood' ? 680 : kind === 'metal' ? 1900 : 2600;
-    gain.gain.value = kind === 'shot' ? .6 : kind === 'wood' ? .28 : kind === 'metal' ? .24 : .16;
+    filter.type = kind === 'metal' || kind === 'static' ? 'bandpass' : 'lowpass';
+    filter.frequency.value = kind === 'shot' ? 1100 : kind === 'static' ? 2400 : kind === 'wood' ? 680 : kind === 'metal' ? 1900 : 2600;
+    gain.gain.value = kind === 'shot' ? .6 : kind === 'static' ? .07 : kind === 'wood' ? .28 : kind === 'metal' ? .24 : .16;
     source.connect(filter).connect(gain).connect(this.audio.destination);
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
     source.start();
