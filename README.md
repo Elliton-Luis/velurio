@@ -1,6 +1,7 @@
 # Velúrio
 
 Protótipo em primeira pessoa de uma sala, com visual retrô de texturas pequenas e serrilhado, inspirado na referência `chaos_democracy/docs/estilo_grafico.md`.
+Pelas janelas é possível ver uma paisagem com rua, casas, árvores e montanhas.
 
 ## Executar
 

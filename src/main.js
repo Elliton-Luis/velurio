@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import '../style.css';
 import { makeTexture } from './textures.js';
 import { PLAYER, stepMovement } from './movement.js';
+import { createExterior } from './exterior.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -13,8 +14,8 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x414b4b);
-scene.fog = new THREE.Fog(0x414b4b, 14, 42);
+scene.background = new THREE.Color(0x9daaa2);
+scene.fog = new THREE.Fog(0x9daaa2, 34, 95);
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 100);
 camera.rotation.order = 'YXZ';
 scene.add(new THREE.HemisphereLight(0xdbe2cf, 0x514536, 1.05));
@@ -33,8 +34,9 @@ const materials = {
   wood: material(0xffffff, makeTexture('wood', 1, 1)),
   trim: material(0x554639), ceiling: material(0x8c8b7c),
   tv: material(0x494844), screen: new THREE.MeshBasicMaterial({ color: 0x252e2e }),
-  glass: new THREE.MeshBasicMaterial({ color: 0x52666b }),
+  glass: new THREE.MeshBasicMaterial({ color: 0xa3c2c4, transparent: true, opacity: 0.12, depthWrite: false }),
 };
+createExterior(scene);
 const boxes = [];
 function box(x, y, z, w, h, d, mat, solid = false) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
