@@ -6,6 +6,7 @@ export const PLAYER = {
   eyeHeight: 1.6,
   crouchEyeHeight: 0.95,
   speed: 8,
+  sprintSpeed: 13,
   crouchSpeed: 3.6,
   jump: 5.2,
   gravity: 16,
@@ -35,7 +36,7 @@ export function stepMovement(player, input, boxes, dt) {
   if (input.crouch) player.crouching = true;
   else if (player.crouching && canStandUp(player, boxes)) player.crouching = false;
   const activeHeight = player.crouching ? PLAYER.crouchHeight : PLAYER.height;
-  const activeSpeed = player.crouching ? PLAYER.crouchSpeed : PLAYER.speed;
+  const activeSpeed = player.crouching ? PLAYER.crouchSpeed : input.sprint ? PLAYER.sprintSpeed : PLAYER.speed;
   const targetEye = player.crouching ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight;
   player.eyeHeight = (player.eyeHeight ?? PLAYER.eyeHeight) + (targetEye - (player.eyeHeight ?? PLAYER.eyeHeight)) * Math.min(1, 14 * dt);
 

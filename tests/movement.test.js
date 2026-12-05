@@ -91,3 +91,16 @@ test('agachar abaixa a câmera, reduz a velocidade e respeita teto baixo', () =>
   stepMovement(crouching, { ...idle, crouch: false }, [lowCeiling], 1 / 60);
   assert.equal(crouching.crouching, true);
 });
+
+test('correr com sprint aumenta a velocidade sem sobrepor o agachamento', () => {
+  const walking = makePlayer();
+  const sprinting = makePlayer();
+  const crouchSprinting = makePlayer();
+  for (let i = 0; i < 60; i++) {
+    stepMovement(walking, { ...idle, forward: 1, sprint: false }, [], 1 / 60);
+    stepMovement(sprinting, { ...idle, forward: 1, sprint: true }, [], 1 / 60);
+    stepMovement(crouchSprinting, { ...idle, forward: 1, crouch: true, sprint: true }, [], 1 / 60);
+  }
+  assert.ok(Math.abs(sprinting.z) > Math.abs(walking.z) * 1.4);
+  assert.ok(Math.abs(crouchSprinting.z) < Math.abs(walking.z) * .6);
+});

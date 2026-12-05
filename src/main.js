@@ -257,7 +257,7 @@ document.addEventListener('keydown', (event) => {
     shotgunEffects.sound('reload');
   }
   if (event.code === 'Space' && !event.repeat && document.pointerLockElement === renderer.domElement) jumpQueued = true;
-  if (['KeyC', 'ShiftLeft', 'ControlLeft', 'ControlRight'].includes(event.code) && !event.repeat && document.pointerLockElement === renderer.domElement) {
+  if (['KeyC', 'ControlLeft', 'ControlRight'].includes(event.code) && !event.repeat && document.pointerLockElement === renderer.domElement) {
     crouchToggled = !crouchToggled;
   }
   keys.add(event.code);
@@ -335,7 +335,8 @@ function frame(now) {
       if (!occupiedSeat) {
         stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
           strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued,
-          crouch: crouchToggled },
+          crouch: crouchToggled,
+          sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') },
         [...boxes, ...exterior.userData.forest.colliders], 1 / 60);
         const offset = wrapPlayer(player);
         if (offset.x || offset.z) {
