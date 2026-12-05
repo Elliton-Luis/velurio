@@ -128,6 +128,39 @@ export function createExterior(scene) {
   faceShape([[-1.18, -1.09], [-.7, -.9], [-.24, -1.04], [.2, -.99], [.69, -.87], [1.12, -1.12], [.75, -1.58], [.18, -1.77], [-.45, -1.7], [-.9, -1.52]], 0x210100, 2.18);
   faceShape([[-1.1, -1.08], [-.7, -.9], [-.24, -1.04], [.2, -.99], [.69, -.87], [1.1, -1.12], [.64, -1.04], [.2, -1.16], [-.24, -1.17], [-.69, -1.05]], 0x810c08, 2.20);
   faceShape([[-.8, -1.12], [-.59, -1.09], [-.48, -1.32], [-.34, -1.14], [-.13, -1.16], [0, -1.39], [.14, -1.15], [.35, -1.12], [.48, -1.31], [.6, -1.08], [.83, -1.13], [.62, -1.29], [.25, -1.33], [-.25, -1.34], [-.63, -1.3]], 0xbc9c7b, 2.22);
+  // Relevo facetado irregular, compartilhado em poucos desenhos para manter o céu leve.
+  const relief = (name, geometry, color, pieces) => {
+    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ color, fog: false }), pieces.length);
+    mesh.name = name;
+    mesh.userData.shotgunIgnore = true;
+    const transform = new THREE.Object3D();
+    pieces.forEach(([x, y, z, sx, sy, sz, angle], i) => {
+      transform.position.set(x, y, z);
+      transform.scale.set(sx, sy, sz);
+      transform.rotation.set(0, 0, angle);
+      transform.updateMatrix();
+      mesh.setMatrixAt(i, transform.matrix);
+    });
+    mesh.computeBoundingSphere();
+    face.add(mesh);
+  };
+  relief('moon_flesh', new THREE.IcosahedronGeometry(1, 0), 0x63100c, [
+    [-1.68, .48, 1.74, .46, .92, .48, -.35], [1.66, .38, 1.75, .39, .85, .49, .38],
+    [-1.47, -.65, 1.86, .4, .65, .39, -.55], [1.4, -.72, 1.91, .44, .57, .4, .55],
+    [-.75, 1.7, 1.65, .72, .31, .38, -.25], [.85, 1.68, 1.64, .7, .34, .4, .22],
+    [-.42, -.66, 2.28, .25, .31, .18, -.4], [.48, -.62, 2.29, .21, .29, .17, .5],
+  ]);
+  relief('moon_brow', new THREE.IcosahedronGeometry(1, 0), 0x350403, [
+    [-.89, .63, 2.46, .72, .14, .17, -.30], [.42, .68, 2.46, .69, .14, .17, .30],
+    [-.94, 1.34, 2.39, .55, .12, .16, -.34], [.94, 1.32, 2.39, .54, .12, .16, .30],
+  ]);
+  relief('moon_teeth', new THREE.ConeGeometry(1, 1, 5), 0xb79a7a, [
+    [-.76, -1.21, 2.53, .10, .32, .08, Math.PI], [-.46, -1.25, 2.54, .09, .22, .08, 3.3],
+    [-.15, -1.24, 2.54, .10, .28, .08, Math.PI], [.2, -1.24, 2.54, .09, .24, .08, 3.0],
+    [.52, -1.2, 2.54, .1, .32, .08, Math.PI], [.76, -1.16, 2.53, .08, .21, .08, 3.3],
+    [-.5, -1.55, 2.52, .08, .19, .07, .12], [-.12, -1.61, 2.52, .09, .21, .07, -.1],
+    [.29, -1.57, 2.52, .08, .19, .07, .12], [.6, -1.48, 2.52, .08, .2, .07, -.15],
+  ]);
   moon.add(face);
   exterior.add(moon);
   const pixels = new Uint8Array(64 * 64 * 4);
