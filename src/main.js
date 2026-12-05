@@ -12,7 +12,7 @@ const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
 const status = document.querySelector('#status');
 const interaction = document.querySelector('#interaction');
-const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3`);
+const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
 const voiceButton = document.querySelector('#play-radio-sample');
 voiceButton.addEventListener('click', () => {

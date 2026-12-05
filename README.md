@@ -14,7 +14,7 @@ npm run dev
 
 Abra o endereço exibido no terminal, clique em **Entrar** e use **WASD**, mouse e espaço. **E** abre ou fecha a porta e permite sentar ou levantar do sofá; **Esc** libera o cursor.
 
-No menu, **Ouvir teste de voz** reproduz uma amostra temporária em inglês, gerada com a voz `en-US-GuyNeural` do serviço de voz do Microsoft Edge por meio da ferramenta `edge-tts`. O arquivo local `public/audio/radio_teste.mp3` não precisa de conexão para ser reproduzido.
+No menu, **Ouvir teste de voz** reproduz uma amostra temporária em inglês, gerada com a voz `en-GB-RyanNeural`, mais grave e pausada, do serviço de voz do Microsoft Edge por meio da ferramenta `edge-tts`. O arquivo local `public/audio/radio_teste.mp3` não precisa de conexão para ser reproduzido.
 
 Para verificar a versão de produção: `npm run build`.
 
