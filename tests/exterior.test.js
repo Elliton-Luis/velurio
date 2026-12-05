@@ -29,7 +29,9 @@ test('lua atingida gira para mostrar o rosto furioso', () => {
 test('floresta densa agrupa árvores variadas em seis níveis de detalhe', () => {
   const exterior = createExterior(new THREE.Scene());
   const forest = exterior.userData.forest;
-  assert.ok(forest.trees.length > 400);
+  assert.ok(forest.trees.length > 1000);
+  assert.ok(forest.trees.filter(({ x, z }) => Math.abs(x) <= 53 && Math.abs(z) <= 53).length > 400);
+  assert.ok(forest.trees.every(({ x, z }) => (Math.abs(x) >= 9 || Math.abs(z) >= 9) && Math.abs(z - 10) >= 3.4));
   assert.ok(forest.trees.filter(({ x, z }) => Math.abs(x) > 53 || Math.abs(z) > 53).length > 400);
   assert.ok(forest.trees.filter((tree) => tree.type < 2).length > forest.trees.length * .8);
   assert.equal(new Set(forest.trees.map((tree) => tree.type)).size, 3);

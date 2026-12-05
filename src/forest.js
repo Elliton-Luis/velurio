@@ -57,13 +57,11 @@ export function createForestLayout() {
     const variant = randomFor(ix, iz, 3);
     trees.push({ x, z, type: variant < .72 ? 0 : variant < .9 ? 1 : 2,
       scale: .9 + randomFor(ix, iz, 4) * .6, yaw: randomFor(ix, iz, 5) * Math.PI * 2 });
-    // Um segundo pinheiro por célula nas bordas reforça a cobertura da transição.
-    if (Math.abs(x) > 53 || Math.abs(z) > 53) {
-      const extraX = wrapCoordinate(x + 2.3);
-      const extraZ = wrapCoordinate(z + 2.4);
-      if (Math.abs(extraZ - 10) >= 3.4) trees.push({ x: extraX, z: extraZ, type: 1,
-        scale: .9 + randomFor(ix, iz, 6) * .45, yaw: randomFor(ix, iz, 7) * Math.PI * 2 });
-    }
+    // Um segundo pinheiro reforça a floresta também perto da casa e da estrada.
+    const extraX = wrapCoordinate(x + 2.3);
+    const extraZ = wrapCoordinate(z + 2.4);
+    if (!(Math.abs(extraX) < 9 && Math.abs(extraZ) < 9) && Math.abs(extraZ - 10) >= 3.4) trees.push({ x: extraX, z: extraZ, type: 1,
+      scale: .9 + randomFor(ix, iz, 6) * .45, yaw: randomFor(ix, iz, 7) * Math.PI * 2 });
   }
   return trees;
 }
