@@ -6,7 +6,8 @@ export function roomBoundaries() {
     { minX: -5.1, maxX: -4.9, minY: 0, maxY: 3.4, minZ: -4.1, maxZ: 4.1 },
     { minX: 4.9, maxX: 5.1, minY: 0, maxY: 3.4, minZ: -4.1, maxZ: 4.1 },
     { minX: -5.1, maxX: 5.1, minY: 0, maxY: 3.4, minZ: -4.1, maxZ: -3.9 },
-    { minX: -5.1, maxX: 5.1, minY: 0, maxY: 3.4, minZ: 3.9, maxZ: 4.1 },
+    { minX: -5.1, maxX: 2.2, minY: 0, maxY: 3.4, minZ: 3.9, maxZ: 4.1 },
+    { minX: 3.6, maxX: 5.1, minY: 0, maxY: 3.4, minZ: 3.9, maxZ: 4.1 },
   ];
 }
 

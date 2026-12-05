@@ -3,6 +3,8 @@ import '../style.css';
 import { makeTexture } from './textures.js';
 import { PLAYER, roomBoundaries, stepMovement } from './movement.js';
 import { createExterior } from './exterior.js';
+import { createBakedBox } from './baked_lighting.js';
+import { createDoor, stepDoor, toggleDoor } from './door.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -22,11 +24,7 @@ scene.add(new THREE.HemisphereLight(0x9aaac4, 0x34302e, 0.8));
 const moonlight = new THREE.DirectionalLight(0x8a9dbd, 0.5);
 moonlight.position.set(-5, 8, -4);
 scene.add(moonlight);
-const roomLight = new THREE.PointLight(0xe5c898, 15, 12);
-roomLight.position.set(0, 3, 0);
-scene.add(roomLight);
-
-const material = (color, map = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true });
+const material = (color, map = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true, vertexColors: true });
 const materials = {
   wall: material(0xffffff, makeTexture('wall', 2, 1)),
   floor: material(0xffffff, makeTexture('wood', 4, 4)),
@@ -36,10 +34,11 @@ const materials = {
   tv: material(0x494844), screen: new THREE.MeshBasicMaterial({ color: 0x252e2e }),
   glass: new THREE.MeshBasicMaterial({ color: 0x98acbd, transparent: true, opacity: 0.08, depthWrite: false }),
 };
-createExterior(scene);
-const boxes = roomBoundaries();
+const exterior = createExterior(scene);
+const boxes = [...roomBoundaries(), ...exterior.userData.colliders];
 function box(x, y, z, w, h, d, mat, solid = true) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const geometry = mat.vertexColors ? createBakedBox(w, h, d, x, y, z) : new THREE.BoxGeometry(w, h, d);
+  const mesh = new THREE.Mesh(geometry, mat);
   mesh.position.set(x, y, z);
   scene.add(mesh);
   if (solid) boxes.push({ minX: x - w / 2, maxX: x + w / 2, minY: y - h / 2, maxY: y + h / 2, minZ: z - d / 2, maxZ: z + d / 2 });
@@ -49,7 +48,9 @@ function box(x, y, z, w, h, d, mat, solid = true) {
 // Aberturas modeladas nas paredes; os vidros e as paredes mantêm a sala fechada.
 box(0, -0.1, 0, 10, 0.2, 8, materials.floor);
 box(0, 3.45, 0, 10, 0.2, 8, materials.ceiling, true);
-box(0, 1.7, 4, 10, 3.4, 0.2, materials.wall, true);
+box(-1.4, 1.7, 4, 7.2, 3.4, 0.2, materials.wall, true);
+box(4.3, 1.7, 4, 1.4, 3.4, 0.2, materials.wall, true);
+box(2.9, 2.925, 4, 1.4, .95, .2, materials.wall, true);
 box(5, 1.7, 0, 0.2, 3.4, 8, materials.wall, true);
 // Parede do fundo: janela à direita da TV.
 box(-1.65, 1.7, -4, 6.7, 3.4, 0.2, materials.wall, true);
@@ -69,7 +70,8 @@ for (const y of [1.1, 1.95, 2.8]) box(3, y, -3.87, 2.7, .09, .12, materials.trim
 for (const z of [-1.8, -0.6, 0.6]) box(-4.87, 1.95, z, .12, 1.85, .09, materials.trim);
 for (const y of [1.1, 1.95, 2.8]) box(-4.87, y, -0.6, .12, .09, 2.5, materials.trim);
 // Rodapés simples.
-box(0, .08, 3.86, 9.8, .16, .08, materials.trim);
+box(-1.4, .08, 3.86, 7.2, .16, .08, materials.trim);
+box(4.3, .08, 3.86, 1.4, .16, .08, materials.trim);
 box(4.86, .08, 0, .08, .16, 7.8, materials.trim);
 box(-4.86, .08, 0, .08, .16, 7.8, materials.trim);
 box(0, .08, -3.86, 9.8, .16, .08, materials.trim);
@@ -87,12 +89,16 @@ box(-1.2, 1.06, -3.45, 1.35, .88, .55, materials.tv, true);
 box(-1.29, 1.08, -3.16, .99, .61, .035, materials.screen);
 box(-.71, 1.1, -3.14, .07, .08, .04, materials.trim);
 box(-.71, .94, -3.14, .07, .08, .04, materials.trim);
+// A folha da porta tem colisão atualizada durante a abertura.
+const door = createDoor(scene, materials.wood.map);
+boxes.push(door.collider);
 
 const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
 const keys = new Set();
 let jumpQueued = false;
 document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
+  if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) toggleDoor(door, player);
   if (event.code === 'Space' && !event.repeat && document.pointerLockElement === renderer.domElement) jumpQueued = true;
   keys.add(event.code);
 });
@@ -129,6 +135,7 @@ function frame(now) {
   if (document.pointerLockElement === renderer.domElement) {
     accumulator += dt;
     while (accumulator >= 1 / 60) {
+      stepDoor(door, player, 1 / 60);
       stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
         strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued }, boxes, 1 / 60);
       jumpQueued = false;

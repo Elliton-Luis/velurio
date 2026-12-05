@@ -1,7 +1,7 @@
 # Velúrio
 
 Protótipo em primeira pessoa de uma sala, com visual retrô de texturas pequenas e serrilhado, inspirado na referência `chaos_democracy/docs/estilo_grafico.md`.
-Pelas janelas é possível ver um terreno plano à noite, envolto em neblina.
+Pelas janelas é possível ver árvores, a lua e um terreno plano à noite, envoltos em neblina. A porta abre para o exterior.
 
 ## Executar
 
@@ -12,7 +12,7 @@ npm install
 npm run dev
 ```
 
-Abra o endereço exibido no terminal, clique em **Entrar** e use **WASD**, mouse e espaço. **Esc** libera o cursor.
+Abra o endereço exibido no terminal, clique em **Entrar** e use **WASD**, mouse e espaço. **E** abre ou fecha a porta nas proximidades; **Esc** libera o cursor.
 
 Para verificar a versão de produção: `npm run build`.
 
