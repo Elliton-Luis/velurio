@@ -107,6 +107,48 @@ export function createExterior(scene) {
   glow.position.copy(moon.position);
   glow.scale.set(13, 13, 1);
   exterior.add(glow);
+
+  // Nuvens 2D densas e granuladas cobrindo o céu noturno para um clima mais sombrio.
+  const cloudPixels = new Uint8Array(64 * 64 * 4);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const nx = (x - 31.5) / 31;
+    const ny = (y - 31.5) / 22;
+    const d1 = Math.hypot(nx, ny);
+    const d2 = Math.hypot(nx - .34, ny + .1) * 1.15;
+    const d3 = Math.hypot(nx + .36, ny + .08) * 1.2;
+    const puff = Math.max(0, 1 - Math.min(d1, d2, d3));
+    const grain = ((x * 37 + y * 91) % 11) / 45;
+    const alpha = Math.max(0, Math.min(1, puff * 1.35 - grain));
+    const i = (y * 64 + x) * 4;
+    cloudPixels[i] = 26; cloudPixels[i + 1] = 32; cloudPixels[i + 2] = 40;
+    cloudPixels[i + 3] = Math.round(alpha * 210);
+  }
+  const cloudTexture = new THREE.DataTexture(cloudPixels, 64, 64, THREE.RGBAFormat);
+  cloudTexture.magFilter = THREE.NearestFilter;
+  cloudTexture.needsUpdate = true;
+  const clouds = new THREE.Group();
+  clouds.name = 'clouds';
+  for (let i = 0; i < 34; i++) {
+    const angle = (i / 34) * Math.PI * 2 + (i % 3) * .21;
+    const dist = 22 + (i % 5) * 10;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: cloudTexture,
+      color: i % 2 ? 0x202833 : 0x161c24,
+      transparent: true,
+      opacity: .5 + (i % 4) * .08,
+      depthWrite: false,
+      fog: false,
+    }));
+    sprite.position.set(Math.cos(angle) * dist, 11.5 + (i % 6) * 1.7, Math.sin(angle) * dist);
+    sprite.scale.set(20 + (i % 4) * 5, 7 + (i % 3) * 2.2, 1);
+    sprite.userData.baseX = sprite.position.x;
+    sprite.userData.speed = .35 + (i % 5) * .12;
+    sprite.userData.shotgunIgnore = true;
+    clouds.add(sprite);
+  }
+  exterior.add(clouds);
+  exterior.userData.clouds = clouds;
+
   scene.add(exterior);
   return exterior;
 }
@@ -144,4 +186,16 @@ export function updateExteriorLOD(exterior, cameraPosition, force = false) {
   const moon = exterior.getObjectByName('moon');
   moon.position.set(cameraPosition.x + 28, 15, cameraPosition.z - 55);
   exterior.getObjectByName('moon_glow').position.copy(moon.position);
+  if (exterior.userData.clouds) {
+    exterior.userData.clouds.position.set(cameraPosition.x, 0, cameraPosition.z);
+  }
+}
+
+export function stepClouds(exterior, dt) {
+  const clouds = exterior.userData.clouds;
+  if (!clouds) return;
+  for (const sprite of clouds.children) {
+    sprite.position.x += sprite.userData.speed * dt;
+    if (sprite.position.x > 65) sprite.position.x = -65;
+  }
 }

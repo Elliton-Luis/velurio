@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createExterior, updateExteriorLOD, updateMoon } from '../src/exterior.js';
+import { createExterior, stepClouds, updateExteriorLOD, updateMoon } from '../src/exterior.js';
 import { nearestWrappedPosition, treeLodWeights, wrapPlayer, WORLD_SIZE } from '../src/forest.js';
 
 test('lua atingida gira para mostrar o rosto furioso', () => {
@@ -48,6 +48,11 @@ test('floresta densa agrupa árvores variadas em seis níveis de detalhe', () =>
   updateExteriorLOD(exterior, new THREE.Vector3(0, 1.6, 0));
   assert.ok(forest.batches.flat().reduce((sum, batch) => sum + batch.count, 0) > 0);
   assert.ok(exterior.getObjectByName('moon'));
+  assert.ok(exterior.userData.clouds.children.length >= 20);
+  assert.ok(exterior.userData.clouds.children.every((c) => c.isSprite && c.userData.shotgunIgnore));
+  const cloudX = exterior.userData.clouds.children[0].position.x;
+  stepClouds(exterior, 1);
+  assert.ok(exterior.userData.clouds.children[0].position.x > cloudX);
   assert.equal(exterior.userData.streetlights.length, 16);
   const shader = { vertexShader: '#include <begin_vertex>', fragmentShader: '#include <clipping_planes_fragment>' };
   forest.batches[0][0].material.onBeforeCompile(shader);

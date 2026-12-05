@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import '../style.css';
 import { makeTexture } from './textures.js';
 import { PLAYER, roomBoundaries, stepMovement } from './movement.js';
-import { createExterior, updateExteriorLOD, updateMoon } from './exterior.js';
+import { createExterior, stepClouds, updateExteriorLOD, updateMoon } from './exterior.js';
 import { createBakedBox } from './baked_lighting.js';
 import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
@@ -36,16 +36,16 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x17212b);
-scene.fog = new THREE.Fog(0x17212b, 7, 36);
+scene.background = new THREE.Color(0x0a0f14);
+scene.fog = new THREE.Fog(0x0a0f14, 5, 27);
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 100);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(0x9aaac4, 0x34302e, 0.8));
-const moonlight = new THREE.DirectionalLight(0x8a9dbd, 0.5);
+scene.add(new THREE.HemisphereLight(0x5a6a82, 0x1c1a19, 0.36));
+const moonlight = new THREE.DirectionalLight(0x7488a8, 0.28);
 moonlight.position.set(-5, 8, -4);
 scene.add(moonlight);
-const roomLight = new THREE.PointLight(0xe5c898, 13, 12);
+const roomLight = new THREE.PointLight(0xe5c898, 8.5, 12);
 roomLight.position.set(0, 3, 0);
 scene.add(roomLight);
 const material = (color, map = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true, vertexColors: true });
@@ -392,6 +392,7 @@ function frame(now) {
   }
   shotgunEffects.update(dt);
   if (updateMoon(exterior, dt)) moonVoice.speak();
+  stepClouds(exterior, dt);
   stepFallingShards(dt);
   stepBrokenPosts(exterior.userData.streetlights, dt);
   stepFallenTrees(exterior.userData.forest, dt);
