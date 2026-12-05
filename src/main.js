@@ -175,6 +175,7 @@ let easingCamera = false;
 const cameraTarget = new THREE.Vector3();
 const keys = new Set();
 let jumpQueued = false;
+let crouchToggled = false;
 const pickupDirection = new THREE.Vector3();
 const pickupOffset = new THREE.Vector3();
 function pickupChoice() {
@@ -251,6 +252,9 @@ document.addEventListener('keydown', (event) => {
     shotgunEffects.sound('reload');
   }
   if (event.code === 'Space' && !event.repeat && document.pointerLockElement === renderer.domElement) jumpQueued = true;
+  if (['KeyC', 'ShiftLeft', 'ControlLeft', 'ControlRight'].includes(event.code) && !event.repeat && document.pointerLockElement === renderer.domElement) {
+    crouchToggled = !crouchToggled;
+  }
   keys.add(event.code);
 });
 document.addEventListener('keyup', (event) => keys.delete(event.code));
@@ -326,7 +330,7 @@ function frame(now) {
       if (!occupiedSeat) {
         stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
           strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued,
-          crouch: keys.has('KeyC') || keys.has('ShiftLeft') || keys.has('ControlLeft') || keys.has('ControlRight') },
+          crouch: crouchToggled },
         [...boxes, ...exterior.userData.forest.colliders], 1 / 60);
         const offset = wrapPlayer(player);
         if (offset.x || offset.z) {
