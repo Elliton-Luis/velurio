@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import '../style.css';
 import { makeTexture } from './textures.js';
-import { PLAYER, stepMovement } from './movement.js';
+import { PLAYER, roomBoundaries, stepMovement } from './movement.js';
 import { createExterior } from './exterior.js';
 
 const container = document.querySelector('#game');
@@ -37,7 +37,7 @@ const materials = {
   glass: new THREE.MeshBasicMaterial({ color: 0x98acbd, transparent: true, opacity: 0.08, depthWrite: false }),
 };
 createExterior(scene);
-const boxes = [];
+const boxes = roomBoundaries();
 function box(x, y, z, w, h, d, mat, solid = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);

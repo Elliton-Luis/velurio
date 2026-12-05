@@ -1,5 +1,15 @@
 export const PLAYER = { radius: 0.28, height: 1.7, eyeHeight: 1.6, speed: 3.8, jump: 5.2, gravity: 16 };
 
+// Limite contínuo da sala, independente das peças e caixilhos visuais.
+export function roomBoundaries() {
+  return [
+    { minX: -5.1, maxX: -4.9, minY: 0, maxY: 3.4, minZ: -4.1, maxZ: 4.1 },
+    { minX: 4.9, maxX: 5.1, minY: 0, maxY: 3.4, minZ: -4.1, maxZ: 4.1 },
+    { minX: -5.1, maxX: 5.1, minY: 0, maxY: 3.4, minZ: -4.1, maxZ: -3.9 },
+    { minX: -5.1, maxX: 5.1, minY: 0, maxY: 3.4, minZ: 3.9, maxZ: 4.1 },
+  ];
+}
+
 export function stepMovement(player, input, boxes, dt) {
   let x = -Math.sin(player.yaw) * input.forward + Math.cos(player.yaw) * input.strafe;
   let z = -Math.cos(player.yaw) * input.forward - Math.sin(player.yaw) * input.strafe;
@@ -12,16 +22,24 @@ export function stepMovement(player, input, boxes, dt) {
   player.vy -= PLAYER.gravity * dt;
 
   for (const axis of ['x', 'z']) {
-    player[axis] += player[`v${axis}`] * dt;
+    const start = player[axis];
+    const velocity = player[`v${axis}`];
+    let end = start + velocity * dt;
+    const other = axis === 'x' ? 'z' : 'x';
+    const min = axis === 'x' ? 'minX' : 'minZ';
+    const max = axis === 'x' ? 'maxX' : 'maxZ';
+    const otherMin = other === 'x' ? 'minX' : 'minZ';
+    const otherMax = other === 'x' ? 'maxX' : 'maxZ';
     for (const box of boxes) {
       if (player.y >= box.maxY || player.y + PLAYER.height <= box.minY) continue;
-      if (player.x + PLAYER.radius <= box.minX || player.x - PLAYER.radius >= box.maxX ||
-          player.z + PLAYER.radius <= box.minZ || player.z - PLAYER.radius >= box.maxZ) continue;
-      const velocity = player[`v${axis}`];
-      if (velocity > 0) player[axis] = box[axis === 'x' ? 'minX' : 'minZ'] - PLAYER.radius;
-      else if (velocity < 0) player[axis] = box[axis === 'x' ? 'maxX' : 'maxZ'] + PLAYER.radius;
-      player[`v${axis}`] = 0;
+      if (player[other] + PLAYER.radius <= box[otherMin] || player[other] - PLAYER.radius >= box[otherMax]) continue;
+      const near = box[min] - PLAYER.radius;
+      const far = box[max] + PLAYER.radius;
+      if (velocity > 0 && start <= near && end > near) end = near;
+      else if (velocity < 0 && start >= far && end < far) end = far;
     }
+    player[axis] = end;
+    if (Math.abs(end - (start + velocity * dt)) > 1e-9) player[`v${axis}`] = 0;
   }
 
   const previousY = player.y;
