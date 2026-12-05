@@ -150,12 +150,12 @@ export function createForest(parent) {
 }
 
 function buildCarvedTrunkGeometry(depth = .88) {
-  const raw = new THREE.CylinderGeometry(.14, .28, 4.05, 8, 12).toNonIndexed();
+  const raw = new THREE.CylinderGeometry(.14, .28, 4.05, 8, 20).toNonIndexed();
   remapAtlasUv(raw, 'bark');
   const rawPos = raw.getAttribute('position');
   const rawUv = raw.getAttribute('uv');
   const cutLocalY = -.95;
-  const halfH = .22;
+  const halfH = .2;
 
   const barkPos = [];
   const barkUv = [];
@@ -163,7 +163,7 @@ function buildCarvedTrunkGeometry(depth = .88) {
   const woodUv = [];
 
   for (let i = 0; i < rawPos.count; i += 3) {
-    let inDent = 0;
+    let displaced = false;
     const tri = [];
     for (let k = 0; k < 3; k++) {
       const idx = i + k;
@@ -173,13 +173,15 @@ function buildCarvedTrunkGeometry(depth = .88) {
       const dy = Math.abs(y - cutLocalY);
       if (z > .02 && dy < halfH) {
         const t = 1 - dy / halfH;
-        z *= 1 - depth * t;
-        inDent++;
+        if (t > .02) {
+          z *= 1 - depth * t;
+          displaced = true;
+        }
       }
       tri.push([x, y, z, rawUv.getX(idx), rawUv.getY(idx)]);
     }
-    const targetPos = inDent >= 2 ? woodPos : barkPos;
-    const targetUv = inDent >= 2 ? woodUv : barkUv;
+    const targetPos = displaced ? woodPos : barkPos;
+    const targetUv = displaced ? woodUv : barkUv;
     for (const [x, y, z, u, v] of tri) {
       targetPos.push(x, y, z);
       targetUv.push(u, v);
