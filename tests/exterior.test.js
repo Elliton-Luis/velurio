@@ -72,6 +72,14 @@ test('o monstro sem cabeça mantém sua posição no mundo em loop', () => {
   assert.ok(monster.position.clone().sub(camera).distanceTo(offset) < 1e-8);
 });
 
+test('nuvens são visuais e não participam de colisões de raio', () => {
+  const exterior = createExterior(new THREE.Scene());
+  const clouds = exterior.userData.clouds;
+  exterior.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(new THREE.Vector3(0, 15, 0), new THREE.Vector3(1, 0, 0), 0, 100);
+  assert.deepEqual(ray.intersectObject(clouds, true), []);
+});
+
 test('atravessar qualquer borda preserva posição relativa das árvores e velocidade', () => {
   const exterior = createExterior(new THREE.Scene());
   const trees = exterior.userData.forest.trees;

@@ -6,6 +6,7 @@ import { createTreeMonster, updateTreeMonster } from './tree_monster.js';
 
 const angryMoonColor = new THREE.Color(0xe51414);
 const angryGlowColor = new THREE.Color(0xff1616);
+const ignoreCloudRaycast = () => {};
 
 // Terreno plano visível pelas janelas; o chão físico é compartilhado com a sala.
 export function createExterior(scene) {
@@ -144,6 +145,7 @@ export function createExterior(scene) {
     sprite.userData.baseX = sprite.position.x;
     sprite.userData.speed = .35 + (i % 5) * .12;
     sprite.userData.shotgunIgnore = true;
+    sprite.raycast = ignoreCloudRaycast;
     clouds.add(sprite);
   }
   exterior.add(clouds);
