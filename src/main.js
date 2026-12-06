@@ -27,6 +27,7 @@ import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
 import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateKnifePickup, updateNailsPickup } from './hammer_visual.js';
 import { CraftBook, createBookOverlay, createBookPickup } from './book.js';
+import { CANDLE_COST, createLightSourceSystem, TORCH_COST } from './lights.js';
 import { setupCheats } from './cheats.js';
 import { pickAimedTarget } from './aim.js';
 import { createGenerator } from './generator.js';
@@ -41,7 +42,7 @@ let playerDead = false;
 document.querySelector('#restart').addEventListener('click', () => window.location.reload());
 const weaponHud = document.querySelector('#weapon-hud');
 const inventoryHud = document.querySelector('#inventory-hud');
-const inventory = { wood: 0, darkWood: 0, steel: 0, iron: 0, nails: 0, knife: false };
+const inventory = { wood: 0, darkWood: 0, steel: 0, iron: 0, nails: 0, wax: 0, torches: 0, candles: 0, knife: false };
 const droppedPlanks = [];
 const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
@@ -191,7 +192,12 @@ scene.updateMatrixWorld(true);
 for (const part of radioParts) radioGroup.attach(part);
 const radioPosition = new THREE.Vector3();
 let radioCarried = false;
-makeBreakableForest(exterior.userData.forest, (sound) => shotgunEffects.sound(sound));
+makeBreakableForest(
+  exterior.userData.forest,
+  (sound) => shotgunEffects.sound(sound),
+  () => { inventory.wax++; },
+);
+const lightSources = createLightSourceSystem(scene, materials.wood.map);
 for (const post of exterior.userData.streetlights) makeBreakablePost(post, boxes, (sound) => shotgunEffects.sound(sound));
 let shotgunRecoil = 0;
 let muzzleFlash = 0;
@@ -375,6 +381,12 @@ document.addEventListener('keydown', (event) => {
     }
     if (event.code === 'KeyX') {
       woodCrates.craft(player, inventory);
+    }
+    if (event.code === 'KeyZ') {
+      if (lightSources.placeTorch(player, inventory)) shotgunEffects.sound('wood');
+    }
+    if (event.code === 'KeyH') {
+      if (lightSources.placeCandle(player, inventory)) shotgunEffects.sound('wood');
     }
     if (event.code === 'KeyV' && !radioState.broken && (radioCarried || isNearRadio(player, radioPosition))) {
       if (radioCarried) {
@@ -660,7 +672,7 @@ function frame(now) {
         knifeState.progress = Math.min(1, knifeState.progress + (1 / 60) * 4.5);
         if (knifeState.hitPending && knifeState.progress >= .35) {
           knifeState.hitPending = false;
-          axeEffects.strike();
+          axeEffects.strike('knife');
         }
         if (knifeState.progress >= 1) { knifeState.swinging = false; knifeState.progress = 0; }
       }
@@ -732,6 +744,7 @@ function frame(now) {
   stepFallingShards(dt);
   stepBrokenPosts(exterior.userData.streetlights, dt);
   stepFallenTrees(exterior.userData.forest, dt);
+  lightSources.step(dt);
   const aimed = currentAimed();
   const aimedTree = aimed?.kind === 'fallenWood' ? exterior.userData.forest.fallenTrees.find((t) => t.fallenMesh === aimed.hit.object || t.fallenMesh?.getObjectById(aimed.hit.object.id)) : null;
   const aimedCrate = aimed?.kind === 'crate' ? woodCrates.crates.find((c) => c.mesh === aimed.hit.object || c.mesh.getObjectById(aimed.hit.object.id)) : null;
@@ -785,6 +798,12 @@ function frame(now) {
     if (inventory.wood > 0) {
       prompt += `${prompt ? '\n' : ''}[Q] Largar madeiras`;
     }
+    if (inventory.torches > 0 || inventory.wood >= TORCH_COST) {
+      prompt += `${prompt ? '\n' : ''}[Z] Colocar tocha (${inventory.torches > 0 ? '1 tocha' : `${TORCH_COST} madeira`})`;
+    }
+    if (inventory.candles > 0 || inventory.wax >= CANDLE_COST) {
+      prompt += `${prompt ? '\n' : ''}[H] Colocar vela (${inventory.candles > 0 ? '1 vela' : `${CANDLE_COST} cera`})`;
+    }
     if (!radioState.broken && (aimed?.kind === 'radio' || radioCarried)) {
       prompt += `${prompt ? '\n' : ''}[V] ${radioCarried ? 'Soltar' : 'Pegar'} rádio · [T] Ligar / desligar`;
     }
@@ -799,7 +818,7 @@ function frame(now) {
       plank.material.color.setHex(i < inventory.darkWood ? 0x263628 : 0xa49478);
     }
   }
-  const inventoryText = `MADEIRA ${carriedCount}/${WOOD_CAPACITY}${inventory.darkWood ? ` (${inventory.darkWood} escura)` : ''} · AÇO ${inventory.steel} · FERRO ${inventory.iron} · PREGOS ${inventory.nails} · GERADOR ${Math.ceil(generator.fuel)}%${book.owned ? ' · [Tab] Livro' : ''} · LUZ ${generator.running && lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
+  const inventoryText = `MADEIRA ${carriedCount}/${WOOD_CAPACITY}${inventory.darkWood ? ` (${inventory.darkWood} escura)` : ''} · CERA ${inventory.wax} · TOCHAS ${inventory.torches} · VELAS ${inventory.candles} · AÇO ${inventory.steel} · FERRO ${inventory.iron} · PREGOS ${inventory.nails} · GERADOR ${Math.ceil(generator.fuel)}%${book.owned ? ' · [Tab] Guia' : ''} · LUZ ${generator.running && lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
   if (inventoryHud.textContent !== inventoryText) inventoryHud.textContent = inventoryText;
   const tvCaption = stepTvBroadcast(tvBroadcast, dt, tvState.broken, camera.position, tvScreen.position, (sound) => shotgunEffects.sound(sound));
   const radioLoreCaption = stepRadioBroadcast(radioBroadcast, dt, radioState.broken, camera.position, radioCarried ? camera.position : radioPosition, voiceSample, (sound) => shotgunEffects.sound(sound));

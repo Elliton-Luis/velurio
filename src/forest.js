@@ -343,6 +343,7 @@ function buildStandingChoppedTree(forest, tree, holeY, primaryDir, onHit) {
   mesh.userData.fallArm.children.forEach((child) => {
     if (child.isMesh) {
       child.userData.onAxeHit = (hit, dir) => chopTree(forest, tree, hit, dir, onHit);
+      child.userData.onKnifeHit = (hit, dir) => scrapeTreeWax(forest, tree, hit, dir, onHit, forest.onWax);
       child.userData.onShot = (_hit, pellet) => {
         if (tree.fallen) return;
         const fallAngle = pellet ? Math.atan2(pellet.x, pellet.z) : 0;
@@ -410,8 +411,19 @@ export function chopTree(forest, tree, hit, direction, onHit = () => {}) {
   return false;
 }
 
-export function makeBreakableForest(forest, onHit = () => {}) {
+export function scrapeTreeWax(forest, tree, _hit, _direction, onHit = () => {}, onWax = () => {}) {
+  if (!tree || tree.fallen) return false;
+  if (tree.wax === undefined) tree.wax = 3;
+  onHit('wood');
+  if (tree.wax <= 0) return false;
+  tree.wax--;
+  onWax(tree);
+  return true;
+}
+
+export function makeBreakableForest(forest, onHit = () => {}, onWax = () => {}) {
   forest.onHit = onHit;
+  forest.onWax = onWax;
   for (const batch of forest.batches.flat()) {
     batch.userData.skipDefaultImpact = true;
     batch.userData.onShot = (hit, pellet) => {
@@ -427,6 +439,11 @@ export function makeBreakableForest(forest, onHit = () => {}) {
       const treeIndex = batch.userData.treeIndices?.[hit.instanceId];
       const tree = forest.trees[treeIndex];
       chopTree(forest, tree, hit, direction, onHit);
+    };
+    batch.userData.onKnifeHit = (hit, direction) => {
+      const treeIndex = batch.userData.treeIndices?.[hit.instanceId];
+      const tree = forest.trees[treeIndex];
+      scrapeTreeWax(forest, tree, hit, direction, onHit, onWax);
     };
   }
 }

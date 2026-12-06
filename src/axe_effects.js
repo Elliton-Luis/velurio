@@ -15,7 +15,7 @@ export class AxeEffects {
     this.normal = new THREE.Vector3();
   }
 
-  strike() {
+  strike(tool = 'axe') {
     this.camera.updateMatrixWorld(true);
     this.raycaster.camera = this.camera;
     this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
@@ -34,7 +34,9 @@ export class AxeEffects {
     if (!hit) return false;
 
     const target = hit.object;
-    if (target.userData.onAxeHit) {
+    if (tool === 'knife' && target.userData.onKnifeHit) {
+      target.userData.onKnifeHit(hit, this.direction);
+    } else if (target.userData.onAxeHit) {
       target.userData.onAxeHit(hit, this.direction);
     } else if (target.userData.onShot) {
       target.userData.onShot(hit, this.direction);

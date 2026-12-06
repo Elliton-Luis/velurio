@@ -34,9 +34,9 @@ export const BOOK_PAGES = [
       <text x="354" y="82" font-family="monospace" font-size="11" fill="#000">[N] Retirar</text>
     </svg>`,
     lines: [
-      'Machado: 7 golpes derrubam uma árvore (corte dos dois lados cai para trás). Depois corte o tronco caído e pegue até 4 tábuas com [E].',
-      'Caixa de madeira: com 2 madeiras em mãos, aperte [X] em espaço livre para montar uma caixa (guarda até 12 tábuas com [E] e [N]).',
-      'Largar: [Q] solta suas madeiras no chão, mas cada tábua tem 10% de chance de quebrar na queda.',
+      'Machado: 7 golpes derrubam uma árvore. Depois corte o tronco caído e pegue até 4 tábuas com [E].',
+      'Faca na árvore: raspa Cera da árvore para fazer Velas ([H] coloca vela com 1 cera). Tochas usam 1 Madeira ([Z] coloca tocha).',
+      'Caixa de madeira: com 2 madeiras, aperte [X] em espaço livre (guarda até 12 tábuas com [E] e [N]). [Q] larga madeiras.',
     ],
   },
   {
