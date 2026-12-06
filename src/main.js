@@ -22,7 +22,7 @@ import { AxeEffects } from './axe_effects.js';
 import { canUseFridge, closeFridge, createFridge, enterFridge, exitFridge, openFridge, stepFridge } from './fridge.js';
 import { createMoonVoice } from './moon_voice.js';
 import { canSeeTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from './tree_monster.js';
-import { collectWood, createBarricades, nearestUncutLog, nearestWood, WOOD_CAPACITY } from './survival.js';
+import { collectDroppedWood, collectWood, createBarricades, dropWood, nearestDroppedWood, nearestUncutLog, nearestWood, WOOD_CAPACITY } from './survival.js';
 import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.js';
 
 const container = document.querySelector('#game');
@@ -36,6 +36,7 @@ document.querySelector('#restart').addEventListener('click', () => window.locati
 const weaponHud = document.querySelector('#weapon-hud');
 const inventoryHud = document.querySelector('#inventory-hud');
 const inventory = { wood: 0 };
+const droppedPlanks = [];
 const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
 let radioError = false;
@@ -311,9 +312,12 @@ document.addEventListener('keydown', (event) => {
     } else {
       const seat = nearestSeat(player);
       const wood = nearestWood(exterior.userData.forest, player);
+      const droppedPlank = nearestDroppedWood(droppedPlanks, player);
       const crate = woodCrates.nearest(player);
       radioGroup.getWorldPosition(radioPosition);
       if (wood && collectWood(inventory, wood)) {
+        shotgunEffects.sound('wood');
+      } else if (droppedPlank && collectDroppedWood(scene, droppedPlanks, droppedPlank, inventory)) {
         shotgunEffects.sound('wood');
       } else if (crate && woodCrates.store(crate, inventory)) {
         // Som já tocado pelo callback de criação/uso da caixa.
@@ -370,7 +374,14 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.code === 'Digit1' && shotgun.owned) setActiveWeapon('shotgun');
   if (event.code === 'Digit2' && axe.owned) setActiveWeapon('axe');
-  if (event.code === 'KeyQ' && shotgun.owned && axe.owned) setActiveWeapon(activeWeapon === 'axe' ? 'shotgun' : 'axe');
+  if (event.code === 'KeyQ' && !event.repeat && document.pointerLockElement === renderer.domElement && !occupiedSeat && !fridge.occupied) {
+    const result = dropWood(scene, droppedPlanks, player, inventory, {
+      texture: materials.wood.map,
+      onDrop: () => shotgunEffects.sound('wood'),
+      onBreak: () => shotgunEffects.sound('wood'),
+    });
+    if (result.dropped || result.broken) shotgunEffects.sound('wood');
+  }
   if (event.code === 'KeyR' && !event.repeat && document.pointerLockElement === renderer.domElement && activeWeapon === 'shotgun' && shotgun.startReload()) {
     shotgunEffects.sound('reload');
   }
@@ -502,6 +513,7 @@ function frame(now) {
   const nearby = !occupiedSeat && !fridge.occupied && nearestSeat(player);
   const pickup = !occupiedSeat && !fridge.occupied && pickupChoice();
   const wood = !occupiedSeat && !fridge.occupied && nearestWood(exterior.userData.forest, player);
+  const droppedPlank = !occupiedSeat && !fridge.occupied && nearestDroppedWood(droppedPlanks, player);
   const crate = !occupiedSeat && !fridge.occupied && woodCrates.nearest(player);
   const log = !occupiedSeat && !fridge.occupied && nearestUncutLog(exterior.userData.forest, player);
   const opening = !occupiedSeat && !fridge.occupied && barricades.nearest(player, camera);
@@ -513,7 +525,8 @@ function frame(now) {
   let prompt = document.pointerLockElement !== renderer.domElement ? '' : fridge.occupied ? (fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '')
     : occupiedSeat ? '[E] Levantar'
       : wood && inventory.wood < WOOD_CAPACITY ? `[E] Pegar madeira (${wood.woodAvailable} disponíveis)`
-        : crate && inventory.wood > 0 && crate.wood < CRATE_CAPACITY ? `[E] Guardar madeira na caixa (${crate.wood}/${CRATE_CAPACITY})`
+        : droppedPlank && inventory.wood < WOOD_CAPACITY ? '[E] Pegar madeira no chão'
+          : crate && inventory.wood > 0 && crate.wood < CRATE_CAPACITY ? `[E] Guardar madeira na caixa (${crate.wood}/${CRATE_CAPACITY})`
           : log ? '[Machado] Cortar tronco caído'
       : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
         : nearFridge ? (fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira')
@@ -529,6 +542,9 @@ function frame(now) {
   }
   if (document.pointerLockElement === renderer.domElement && inventory.wood >= CRATE_COST && !fridge.occupied && !occupiedSeat) {
     prompt += `${prompt ? '\n' : ''}[X] Criar caixa de madeira (${CRATE_COST} madeiras)`;
+  }
+  if (document.pointerLockElement === renderer.domElement && inventory.wood > 0 && !fridge.occupied && !occupiedSeat) {
+    prompt += `${prompt ? '\n' : ''}[Q] Largar madeiras`;
   }
   if (document.pointerLockElement === renderer.domElement && !radioState.broken && (nearRadio || radioCarried)) {
     prompt += `${prompt ? '\n' : ''}[V] ${radioCarried ? 'Soltar' : 'Pegar'} rádio · [T] Ligar / desligar`;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createExterior } from '../src/exterior.js';
 import { fellTree, stepFallenTrees, updateForest } from '../src/forest.js';
-import { collectWood, createBarricades, nearestWood, WOOD_CAPACITY } from '../src/survival.js';
+import { collectDroppedWood, collectWood, createBarricades, dropWood, nearestDroppedWood, nearestWood, WOOD_CAPACITY } from '../src/survival.js';
 import { createTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from '../src/tree_monster.js';
 
 test('árvore caída precisa ser cortada e a madeira pode ser carregada e usada', () => {
@@ -95,4 +95,26 @@ test('criatura não mata através da parede ou janela ao estar do lado de fora',
   assert.equal(monsterCanReachPlayer(monster, { x: 3, z: -3.5 }), false);
   monster.position.z = -3.9;
   assert.equal(monsterCanReachPlayer(monster, { x: 3, z: -3.5 }), true);
+});
+
+test('largar madeiras no chão aplica 10% de chance de quebra e permite recolher as intactas', () => {
+  const scene = new THREE.Scene();
+  const droppedPlanks = [];
+  const player = { x: 0, y: 0, z: 0, yaw: 0 };
+  const inventory = { wood: 3 };
+  const rolls = [0.05, 0.5, 0.99];
+  let rollIdx = 0;
+
+  const result = dropWood(scene, droppedPlanks, player, inventory, {
+    random: () => rolls[rollIdx++],
+  });
+  assert.deepEqual(result, { dropped: 2, broken: 1 });
+  assert.equal(inventory.wood, 0);
+  assert.equal(droppedPlanks.length, 2);
+
+  const near = nearestDroppedWood(droppedPlanks, player);
+  assert.ok(near);
+  assert.equal(collectDroppedWood(scene, droppedPlanks, near, inventory), true);
+  assert.equal(inventory.wood, 1);
+  assert.equal(droppedPlanks.length, 1);
 });

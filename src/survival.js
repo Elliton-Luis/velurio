@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { nearestWrappedPosition } from './forest.js';
 
 export const WOOD_CAPACITY = 4;
+export const WOOD_BREAK_CHANCE = 0.1;
 
 function distanceToFallenTrunk(tree, player) {
   const base = nearestWrappedPosition(tree, player);
@@ -97,4 +98,75 @@ export function createBarricades(scene, texture, onNoise = () => {}) {
     return true;
   };
   return { openings, nearest, build, remove, damage, door: openings[0], rear: openings[1], side: openings[2] };
+}
+
+export function dropWood(scene, droppedPlanks, player, inventory, { texture = null, random = Math.random, onDrop = () => {}, onBreak = () => {} } = {}) {
+  const count = inventory?.wood ?? 0;
+  if (count <= 0) return { dropped: 0, broken: 0 };
+  inventory.wood = 0;
+
+  const yaw = player.yaw ?? 0;
+  const forwardX = -Math.sin(yaw);
+  const forwardZ = -Math.cos(yaw);
+  const rightX = Math.cos(yaw);
+  const rightZ = -Math.sin(yaw);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xa49478, map: texture, flatShading: true });
+  let dropped = 0;
+  let broken = 0;
+
+  for (let i = 0; i < count; i++) {
+    const spread = (i - (count - 1) / 2) * .22;
+    let x = player.x + forwardX * 1.05 + rightX * spread;
+    let z = player.z + forwardZ * 1.05 + rightZ * spread;
+    if (Math.abs(player.x) < 4.9 && Math.abs(player.z) < 3.9) {
+      x = Math.max(-4.5, Math.min(4.5, x));
+      z = Math.max(-3.5, Math.min(3.5, z));
+    }
+
+    if (random() < WOOD_BREAK_CHANCE) {
+      broken++;
+      for (const side of [-1, 1]) {
+        const splinter = new THREE.Mesh(new THREE.BoxGeometry(.26, .04, .09), mat);
+        splinter.position.set(x + side * .12, .02, z + side * .06);
+        splinter.rotation.y = yaw + side * .45;
+        splinter.userData.shotgunIgnore = true;
+        scene.add(splinter);
+      }
+      onBreak();
+    } else {
+      dropped++;
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(.7, .08, .15), mat);
+      plank.position.set(x, .04, z);
+      plank.rotation.y = yaw + (i % 2 === 0 ? .18 : -.18);
+      plank.userData.shotgunIgnore = true;
+      scene.add(plank);
+      droppedPlanks.push(plank);
+      onDrop(plank);
+    }
+  }
+  return { dropped, broken };
+}
+
+export function nearestDroppedWood(droppedPlanks, player, maxDist = 2.0) {
+  let best = null;
+  let bestDist = maxDist;
+  for (const plank of droppedPlanks) {
+    const dist = Math.hypot(plank.position.x - player.x, plank.position.z - player.z);
+    if (dist < bestDist) {
+      best = plank;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+export function collectDroppedWood(scene, droppedPlanks, plank, inventory) {
+  if (!plank || !inventory || inventory.wood >= WOOD_CAPACITY) return false;
+  const index = droppedPlanks.indexOf(plank);
+  if (index < 0) return false;
+  droppedPlanks.splice(index, 1);
+  scene.remove(plank);
+  plank.geometry.dispose();
+  inventory.wood++;
+  return true;
 }
