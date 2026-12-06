@@ -22,9 +22,9 @@ export function createPlayerStatus() {
     if (inLight && monsterDistance >= 14) fearDelta -= 9;
     state.fear = Math.max(0, Math.min(100, state.fear + fearDelta * dt));
 
-    const tremorStrength = state.fear > 45 ? ((state.fear - 45) / 55) * .009 : 0;
-    const tremorX = tremorStrength * Math.sin(state.elapsed * 19);
-    const tremorY = tremorStrength * Math.cos(state.elapsed * 23);
+    const tremorStrength = state.fear > 45 ? ((state.fear - 45) / 55) * .0022 : 0;
+    const tremorX = tremorStrength * Math.sin(state.elapsed * 7);
+    const tremorY = tremorStrength * Math.cos(state.elapsed * 9);
 
     return {
       canSprint: !state.exhausted && state.stamina > 0,

@@ -21,6 +21,7 @@ test('fôlego reduz ao correr e recupera parado; medo sobe no escuro e cai na lu
 
   const trem = status.step(.1, { sprinting: false, moving: false, inLight: false, monsterDistance: 5 });
   assert.ok(Math.abs(trem.tremorX) > 0 || Math.abs(trem.tremorY) > 0);
+  assert.ok(Math.abs(trem.tremorX) <= .0025 && Math.abs(trem.tremorY) <= .0025);
 
   status.rest();
   assert.equal(status.stamina, 100);

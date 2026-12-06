@@ -79,6 +79,9 @@ scene.add(moonlight);
 const roomLight = new THREE.PointLight(0xe5c898, 8.5, 12);
 roomLight.position.set(0, 3, 0);
 scene.add(roomLight);
+// Única luz dinâmica compartilhada pelo poste aceso mais próximo para iluminar itens na mão sem pesar na GPU.
+const streetPoolLight = new THREE.PointLight(0xe8d0a3, 0, 11);
+scene.add(streetPoolLight);
 const material = (color, map = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true, vertexColors: true });
 const materials = {
   wall: material(0xffffff, makeTexture('wall', 2, 1)),
@@ -840,8 +843,21 @@ function frame(now) {
       const powered = generator.running;
       roomLight.intensity = powered && lightOn && !lampState.broken ? 8.5 : 0;
       ceilingLamp.material.color.set(powered && lightOn && !lampState.broken ? 0xffd58b : 0x34322c);
+      let nearestLitPost = null;
+      let nearestPostDist = 14;
       for (const post of exterior.userData.streetlights) {
-        if (post.userData.pool) post.userData.pool.visible = powered && !post.userData.broken && !post.userData.lampBroken;
+        const lit = powered && !post.userData.broken && !post.userData.lampBroken;
+        if (post.userData.pool) post.userData.pool.visible = lit;
+        if (lit) {
+          const d = Math.hypot((post.position.x + .82) - player.x, post.position.z - player.z);
+          if (d < nearestPostDist) { nearestPostDist = d; nearestLitPost = post; }
+        }
+      }
+      if (nearestLitPost) {
+        streetPoolLight.position.set(nearestLitPost.position.x + .82, 3.6, nearestLitPost.position.z);
+        streetPoolLight.intensity = 7.5;
+      } else {
+        streetPoolLight.intensity = 0;
       }
       if (!powered && tvBroadcast.on) toggleTv(tvBroadcast, false);
       knifeState.cooldown = Math.max(0, knifeState.cooldown - 1 / 60);
@@ -1091,7 +1107,10 @@ function frame(now) {
   const monsters = exterior.userData.monsters;
   const wolves = exterior.userData.wolves;
   const insideCabin = Math.abs(player.x) < 4.9 && Math.abs(player.z) < 3.9;
+  const underStreetlight = !insideCabin && streetPoolLight.intensity > 0 &&
+    Math.hypot(streetPoolLight.position.x - player.x, streetPoolLight.position.z - player.z) < 5.5;
   const inLight = (insideCabin && generator.running && lightOn && !lampState.broken) ||
+    underStreetlight ||
     Boolean(flashlight?.on) ||
     lightSources.hasLightNear(player.x, player.z);
   let monsterDist = Infinity;
