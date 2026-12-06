@@ -98,8 +98,8 @@ export function createWolf(parent, texture = null) {
     if (wolf.userData.dead || wolf.userData.phase === 'dormant') return;
     wolf.userData.dead = true;
     wolf.userData.phase = 'dead';
-    wolf.rotation.z = Math.PI / 2;
-    wolf.position.y = .28;
+    wolf.userData.deathProgress = 0;
+    wolf.userData.deathStartY = wolf.position.y;
     wolf.traverse((child) => { if (child.isMesh) child.userData.shotgunIgnore = true; });
   };
   wolf.traverse((child) => {
@@ -115,7 +115,26 @@ export function createWolf(parent, texture = null) {
 
 export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
   const state = wolf.userData;
-  if (state.dead || state.phase === 'dead') return;
+  if (state.dead || state.phase === 'dead') {
+    if ((state.deathProgress ?? 1) < 1) {
+      state.deathProgress = Math.min(1, (state.deathProgress ?? 0) + Math.max(0, dt) * 1.8);
+      const p = state.deathProgress;
+      const stagger = p < .35 ? Math.sin((p / .35) * Math.PI) : 0;
+      const fallT = Math.max(0, (p - .25) / .75);
+      const fallEase = fallT * fallT * (3 - 2 * fallT);
+      wolf.rotation.x = -stagger * .34;
+      wolf.rotation.z = fallEase * (Math.PI / 2);
+      const startY = state.deathStartY ?? 0;
+      const bounce = p > .82 ? Math.sin(((p - .82) / .18) * Math.PI) * .05 : 0;
+      wolf.position.y = THREE.MathUtils.lerp(startY, .28, fallEase) + bounce;
+      for (let i = 0; i < state.legs.length; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        state.legs[i].rotation.x = (i < 2 ? -.35 : .42) * fallEase - stagger * .25;
+        state.legs[i].rotation.z = side * .28 * fallEase;
+      }
+    }
+    return;
+  }
   if (angry) state.graceRemaining = 0;
 
   if (state.graceRemaining > 0) {

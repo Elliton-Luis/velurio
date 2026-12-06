@@ -100,16 +100,29 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
   if (state.dead) {
     if ((state.fallProgress ?? 1) < 1) {
       state.fallProgress = Math.min(1, (state.fallProgress ?? 0) + Math.max(0, delta) * 1.4);
-      const eased = state.fallProgress * state.fallProgress;
-      monster.rotation.z = eased * (Math.PI / 2 - .06);
-      for (let i = 0; i < state.arms.length; i++) {
-        state.arms[i].rotation.x = eased * .35;
+      const p = state.fallProgress;
+      // Fase 1: recuo brusco com espasmo dos braços; Fase 2: desaba de lado no chão.
+      const stagger = p < .3 ? Math.sin((p / .3) * Math.PI) : 0;
+      const fallT = Math.max(0, (p - .22) / .78);
+      const fallEase = fallT * fallT;
+      const shudder = p < .5 ? Math.sin(p * 42) * .04 * (1 - p * 2) : 0;
+      monster.rotation.x = -stagger * .2 + shudder;
+      monster.rotation.z = fallEase * (Math.PI / 2 - .06);
+      if (state.arms[0]) {
+        state.arms[0].rotation.x = fallEase * .55;
+        state.arms[0].rotation.z = stagger * .5 + fallEase * .18;
+      }
+      if (state.arms[1]) {
+        state.arms[1].rotation.x = fallEase * -.35;
+        state.arms[1].rotation.z = -stagger * .5 - fallEase * .22;
       }
     } else {
+      monster.rotation.x = 0;
       monster.rotation.z = Math.PI / 2 - .06;
     }
     const position = nearestWrappedPosition(state.worldPosition, cameraPosition);
-    monster.position.set(position.x, 0, position.z);
+    const dip = (state.fallProgress ?? 1) < 1 ? Math.sin((state.fallProgress ?? 0) * Math.PI) * -.08 : 0;
+    monster.position.set(position.x, dip, position.z);
     monster.visible = Math.hypot(position.x - cameraPosition.x, position.z - cameraPosition.z) < 52;
     return;
   }

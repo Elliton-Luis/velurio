@@ -49,8 +49,15 @@ test('lobo uiva exatamente 5s antes de pular pela janela, quebra vidro e ataca n
   assert.equal(wolf.userData.phase, 'hunting');
   assert.equal(wolfCanReachPlayer(wolf, player), true);
 
-  // Tiro mata o lobo e impede ataque.
+  // Tiro mata o lobo, inicia animação de morte e impede ataque.
   wolf.children[0].userData.onShot();
   assert.equal(wolf.userData.dead, true);
+  assert.equal(wolf.userData.deathProgress, 0);
   assert.equal(wolfCanReachPlayer(wolf, player), false);
+  updateWolf(wolf, player, 0.15);
+  assert.ok(wolf.userData.deathProgress > 0 && wolf.userData.deathProgress < 1);
+  assert.ok(wolf.rotation.x < 0);
+  for (let i = 0; i < 10; i++) updateWolf(wolf, player, 0.1);
+  assert.equal(wolf.userData.deathProgress, 1);
+  assert.ok(wolf.rotation.z > 1.4);
 });

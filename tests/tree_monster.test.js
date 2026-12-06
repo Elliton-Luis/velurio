@@ -115,7 +115,9 @@ test('tiro real na boca mata a criatura e ela deixa de perseguir ou atacar', () 
   assert.equal(monster.userData.dead, true);
   assert.equal(monster.userData.fallProgress, 0);
   monster.userData.hear({ x: 4, z: 4 });
-  for (let i = 0; i < 60; i++) updateTreeMonster(monster, camera.position, 1 / 60);
+  for (let i = 0; i < 12; i++) updateTreeMonster(monster, camera.position, 1 / 60);
+  assert.ok(monster.rotation.x < 0);
+  for (let i = 0; i < 50; i++) updateTreeMonster(monster, camera.position, 1 / 60);
   assert.equal(monster.userData.fallProgress, 1);
   assert.ok(monster.rotation.z > 1.4);
   assert.equal(monster.userData.target, null);
