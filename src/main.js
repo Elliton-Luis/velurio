@@ -27,6 +27,7 @@ import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
 import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateKnifePickup, updateNailsPickup } from './hammer_visual.js';
 import { CraftBook, createBookOverlay, createBookPickup } from './book.js';
+import { createBagOverlay, RusticBag } from './bag.js';
 import { CANDLE_COST, createLightSourceSystem, TORCH_COST } from './lights.js';
 import { setupCheats } from './cheats.js';
 import { pickAimedTarget } from './aim.js';
@@ -264,6 +265,8 @@ boxes.push(...tower.colliders);
 const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
+const bag = new RusticBag();
+const bagOverlay = createBagOverlay(bag);
 
 const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
 let occupiedSeat = null;
@@ -355,7 +358,13 @@ const cheats = setupCheats({
 
 document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab'].includes(event.code)) event.preventDefault();
-  if ((event.code === 'Tab' || event.code === 'KeyG') && !event.repeat && book.owned && (book.open || document.pointerLockElement === renderer.domElement)) {
+  if (event.code === 'KeyI' && !event.repeat && !book.open && (bag.open || document.pointerLockElement === renderer.domElement)) {
+    bag.toggle();
+    bagOverlay.sync({ inventory, shotgun, axe, hammer, book, generator, lightOn, lampBroken: lampState.broken });
+    keys.clear();
+    return;
+  }
+  if ((event.code === 'Tab' || event.code === 'KeyG') && !event.repeat && book.owned && !bag.open && (book.open || document.pointerLockElement === renderer.domElement)) {
     book.toggle();
     bookOverlay.sync();
     keys.clear();
@@ -407,7 +416,10 @@ document.addEventListener('keydown', (event) => {
     }
   }
   if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) {
-    if (fridge.occupied) {
+    if (bag.open) {
+      bag.toggle(false);
+      bagOverlay.sync();
+    } else if (fridge.occupied) {
       if (exitFridge(fridge, player)) {
         easingCamera = true;
         shotgunEffects.sound('wood');
@@ -695,7 +707,7 @@ function frame(now) {
         hammerView.visible = hammer.owned && activeWeapon === 'hammer';
         knifeView.visible = inventory.knife && activeWeapon === 'knife';
       }
-      if (!occupiedSeat && !fridge.occupied && !book.open) {
+      if (!occupiedSeat && !fridge.occupied && !book.open && !bag.open) {
         if (cheats.flying) {
           cheats.stepFly(player, keys, 1 / 60);
         } else {
@@ -767,7 +779,7 @@ function frame(now) {
   const nearRadio = !occupiedSeat && !fridge.occupied && !radioCarried && isNearRadio(player, radioPosition);
 
   let prompt = '';
-  if (document.pointerLockElement === renderer.domElement && !book.open) {
+  if (document.pointerLockElement === renderer.domElement && !book.open && !bag.open) {
     if (fridge.occupied) {
       prompt = fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '';
     } else if (occupiedSeat) {
@@ -809,18 +821,6 @@ function frame(now) {
     if (opening) {
       prompt += `${prompt ? '\n' : ''}[B] Barricar ${opening.label} (${opening.boards.length}/${opening.maxBoards}) · [N] Retirar tábua`;
     }
-    if (inventory.wood >= CRATE_COST) {
-      prompt += `${prompt ? '\n' : ''}${woodCrates.canPlace(player) ? `[X] Criar caixa de madeira (${CRATE_COST} madeiras)` : 'Sem espaço livre para colocar a caixa aqui'}`;
-    }
-    if (inventory.wood > 0) {
-      prompt += `${prompt ? '\n' : ''}[Q] Largar madeiras`;
-    }
-    if (inventory.torches > 0 || inventory.wood >= TORCH_COST) {
-      prompt += `${prompt ? '\n' : ''}[Z] Colocar tocha (${inventory.torches > 0 ? '1 tocha' : `${TORCH_COST} madeira`})`;
-    }
-    if (inventory.candles > 0 || inventory.wax >= CANDLE_COST) {
-      prompt += `${prompt ? '\n' : ''}[H] Colocar vela (${inventory.candles > 0 ? '1 vela' : `${CANDLE_COST} cera`})`;
-    }
     if (!radioState.broken && (aimed?.kind === 'radio' || radioCarried)) {
       prompt += `${prompt ? '\n' : ''}[V] ${radioCarried ? 'Soltar' : 'Pegar'} rádio · [T] Ligar / desligar`;
     }
@@ -835,8 +835,10 @@ function frame(now) {
       plank.material.color.setHex(i < inventory.darkWood ? 0x263628 : 0xa49478);
     }
   }
-  const inventoryText = `MADEIRA ${carriedCount}/${WOOD_CAPACITY}${inventory.darkWood ? ` (${inventory.darkWood} escura)` : ''} · CERA ${inventory.wax} · TOCHAS ${inventory.torches} · VELAS ${inventory.candles} · AÇO ${inventory.steel} · FERRO ${inventory.iron} · PREGOS ${inventory.nails} · GERADOR ${Math.ceil(generator.fuel)}%${tower.radioInstalled && !tower.rescued ? ` · RESGATE ${Math.ceil(tower.signalRemaining)}s` : ''}${book.owned ? ' · [Tab] Guia' : ''} · LUZ ${generator.running && lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
-  if (inventoryHud.textContent !== inventoryText) inventoryHud.textContent = inventoryText;
+  if (bag.open) bagOverlay.sync({ inventory, shotgun, axe, hammer, book, generator, lightOn, lampBroken: lampState.broken });
+  const rescueText = tower.radioInstalled && !tower.rescued ? `RESGATE ${Math.ceil(tower.signalRemaining)}s` : '';
+  inventoryHud.hidden = !rescueText;
+  if (rescueText && inventoryHud.textContent !== rescueText) inventoryHud.textContent = rescueText;
   const tvCaption = stepTvBroadcast(tvBroadcast, dt, tvState.broken, camera.position, tvScreen.position, (sound) => shotgunEffects.sound(sound));
   const radioLoreCaption = stepRadioBroadcast(radioBroadcast, dt, radioState.broken, camera.position, radioCarried ? camera.position : radioPosition, voiceSample, (sound) => shotgunEffects.sound(sound));
   const radioCaption = (!voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '') || radioLoreCaption;
