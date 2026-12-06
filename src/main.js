@@ -35,6 +35,7 @@ import { pickAimedTarget } from './aim.js';
 import { createGenerator } from './generator.js';
 import { createRadioTower, stepTowerClimb, TOWER_COST } from './tower.js';
 import { createForestLoot, createWallPainting } from './forest_loot.js';
+import { createFlashlightSystem } from './flashlight.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -296,6 +297,7 @@ const tower = createRadioTower(scene, materials.wood.map, (pos, kind) => exterio
 boxes.push(...tower.colliders);
 const forestLoot = createForestLoot(exterior, exterior.userData.forest, materials.wood.map, materials.tv.map);
 const wallPainting = createWallPainting(scene, materials.wood.map, materials.tv.map);
+const flashlight = createFlashlightSystem(scene, camera, materials.tv.map);
 const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
@@ -363,6 +365,8 @@ function currentAimed() {
     { kind: 'hammerPickup', objects: hammerPickup, reach: 1.9, when: () => !hammer.owned },
     { kind: 'shelfItem', objects: shelfMeshes, reach: 2.1, when: () => shelfMeshes.length > 0 },
     { kind: 'forestLoot', objects: lootMeshes, reach: 2.3, when: () => lootMeshes.length > 0 },
+    { kind: 'flashlight', objects: flashlight.pickup, reach: 2.1, when: () => !flashlight.owned },
+    { kind: 'battery', objects: flashlight.batteryPickups, reach: 2.1, when: () => flashlight.batteries < 2 },
     { kind: 'wallPainting', objects: wallPainting.group, reach: 2.4, when: () => !wallPainting.looted },
     { kind: 'droppedPlank', objects: droppedPlanks, reach: 2.2, when: () => droppedPlanks.length > 0 },
     { kind: 'crate', objects: crateMeshes, reach: 2.2, when: () => crateMeshes.length > 0 },
@@ -426,6 +430,9 @@ document.addEventListener('keydown', (event) => {
       ceilingLamp.material.color.set(lightOn ? 0xffd58b : 0x34322c);
       if (!lightOn) updateMonsterLight(exterior.userData.monster, false, 0);
     }
+    if (event.code === 'KeyC' && flashlight.owned) {
+      if (flashlight.toggle()) shotgunEffects.sound('reload');
+    }
     if (event.code === 'KeyB') {
       barricades.build(barricades.nearest(player, camera), inventory, door);
     }
@@ -452,6 +459,7 @@ document.addEventListener('keydown', (event) => {
       radioCarried = !radioCarried;
     }
     if (event.code === 'KeyT' && !radioState.broken && (radioCarried || isNearRadio(player, radioPosition))) {
+      if (!radioBroadcast.enabled && !flashlight.canPower()) return;
       radioError = false;
       radioBroadcast.enabled = !radioBroadcast.enabled;
       toggleRadio(voiceSample).catch(() => { radioError = true; });
@@ -488,6 +496,10 @@ document.addEventListener('keydown', (event) => {
           if (item.kind === 'axe' && !activeWeapon) { setActiveWeapon('axe'); weaponHud.hidden = false; }
           shotgunEffects.sound(item.kind === 'arrow' ? 'wood' : 'metal');
         }
+      } else if (aimed.kind === 'flashlight' && flashlight.collectFlashlight()) {
+        shotgunEffects.sound('metal');
+      } else if (aimed.kind === 'battery' && flashlight.collectBattery(aimed.hit.object)) {
+        shotgunEffects.sound('metal');
       } else if (aimed.kind === 'wallPainting') {
         if (!wallPainting.fallen && wallPainting.knockDown()) shotgunEffects.sound('wood');
         else if (wallPainting.loot(inventory)) { nailsPickupProgress = .01; shotgunEffects.sound('metal'); }
@@ -538,6 +550,7 @@ document.addEventListener('keydown', (event) => {
         const crate = woodCrates.crates.find((c) => c.mesh === aimed.hit.object || c.mesh.getObjectById(aimed.hit.object.id));
         if (crate) woodCrates.store(crate, inventory);
       } else if (aimed.kind === 'radio' && !radioState.broken) {
+        if (!radioBroadcast.enabled && voiceSample.paused && !flashlight.canPower()) return;
         radioError = false;
         radioBroadcast.enabled = !radioBroadcast.enabled;
         radioGroup.getWorldPosition(radioPosition);
@@ -738,7 +751,8 @@ function frame(now) {
         if (knifePickupProgress >= 1) knifePickupProgress = 0;
       }
       const moonAngry = Boolean(exterior.getObjectByName('moon')?.userData.anger);
-      generator.step((1 / 60) * (moonAngry ? 1.5 : 1));
+      const tvLoad = tvBroadcast.on && !tvState.broken ? .65 : 0;
+      generator.step((1 / 60) * ((moonAngry ? 1.5 : 1) + tvLoad));
       const powered = generator.running;
       roomLight.intensity = powered && lightOn && !lampState.broken ? 8.5 : 0;
       ceilingLamp.material.color.set(powered && lightOn && !lampState.broken ? 0xffd58b : 0x34322c);
@@ -867,6 +881,8 @@ function frame(now) {
       if (aimed.kind === 'book') prompt = '[E] Pegar guia de sobrevivência';
       else if (aimed.kind === 'shelfItem' && aimedShelfItem) prompt = `[E] Pegar ${aimedShelfItem.kind} (+1 aço)`;
       else if (aimed.kind === 'forestLoot' && aimedForestLoot) prompt = `[E] Pegar ${aimedForestLoot.label}`;
+      else if (aimed.kind === 'flashlight') prompt = '[E] Pegar lanterna';
+      else if (aimed.kind === 'battery') prompt = `[E] Pegar pilha (${flashlight.batteries}/2)`;
       else if (aimed.kind === 'wallPainting') prompt = wallPainting.fallen ? '[E] Pegar 2 pregos e 4 filepas' : '[E] Derrubar quadro';
       else if (aimed.kind === 'deadWolf') prompt = '[E] Tirar pele do lobo e vestir disfarce';
       else if (aimed.kind === 'brokenPost') prompt = '[E] Extrair aço do poste (+2)';
@@ -898,7 +914,7 @@ function frame(now) {
       }
       else if (aimed.kind === 'droppedPlank' && inventory.wood < WOOD_CAPACITY) prompt = '[E] Pegar madeira no chão';
       else if (aimed.kind === 'crate' && aimedCrate) prompt = `Caixa de madeira (${aimedCrate.wood}/${CRATE_CAPACITY})${inventory.wood > 0 && aimedCrate.wood < CRATE_CAPACITY ? ' · [E] Guardar' : ''}${aimedCrate.wood > 0 && inventory.wood < WOOD_CAPACITY ? ' · [N] Retirar' : ''}`;
-      else if (aimed.kind === 'radio') prompt = radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio';
+      else if (aimed.kind === 'radio') prompt = radioState.broken ? 'Rádio quebrado' : !flashlight.canPower() && !radioBroadcast.enabled && voiceSample.paused ? `Rádio sem pilhas (${flashlight.batteries}/2 · ${Math.ceil(flashlight.batteryCharge)}%)` : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio';
       else if (aimed.kind === 'tv') prompt = tvState.broken ? 'TV quebrada' : !generator.running ? 'TV sem energia (abasteça o gerador)' : tvBroadcast.on ? '[E] Desligar TV' : '[E] Ligar TV';
       else if (aimed.kind === 'fridge') prompt = fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira';
       else if (aimed.kind === 'gun') prompt = '[E] Pegar espingarda';
@@ -926,7 +942,12 @@ function frame(now) {
   }
   bagOpenProgress = bag.open ? Math.min(1, bagOpenProgress + dt * 7) : Math.max(0, bagOpenProgress - dt * 8);
   updateBagModel(bagView, bagOpenProgress);
-  if (bag.open) bagOverlay.sync({ inventory, shotgun, axe, hammer, book });
+  if (bag.open) bagOverlay.sync({ inventory, shotgun, axe, hammer, book, flashlight });
+  const radioActive = !radioState.broken && (radioBroadcast.enabled || (!voiceSample.paused && !voiceSample.ended));
+  if (!flashlight.step(dt, radioActive) && radioActive) {
+    radioBroadcast.enabled = false;
+    if (!voiceSample.paused) voiceSample.pause();
+  }
   const rescueText = tower.radioInstalled && !tower.rescued ? `RESGATE ${Math.ceil(tower.signalRemaining)}s` : '';
   inventoryHud.hidden = !rescueText;
   if (rescueText && inventoryHud.textContent !== rescueText) inventoryHud.textContent = rescueText;

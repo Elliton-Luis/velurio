@@ -124,6 +124,8 @@ const ICONS = {
   nails: `<svg viewBox="0 0 28 28" width="26" height="26"><line x1="9" y1="8" x2="9" y2="21" stroke="#aeb4b8" stroke-width="2.5"/><line x1="6" y1="8" x2="12" y2="8" stroke="#aeb4b8" stroke-width="2.5"/><line x1="17" y1="8" x2="17" y2="21" stroke="#aeb4b8" stroke-width="2.5"/><line x1="14" y1="8" x2="20" y2="8" stroke="#aeb4b8" stroke-width="2.5"/></svg>`,
   kindling: `<svg viewBox="0 0 28 28" width="26" height="26"><rect x="5" y="13" width="18" height="3.5" rx="1" fill="#8b6b4b" transform="rotate(-18 14 14)"/><rect x="6" y="16" width="16" height="3" rx="1" fill="#6b5035" transform="rotate(14 14 17)"/></svg>`,
   wolfPelt: `<svg viewBox="0 0 28 28" width="26" height="26"><path d="M6 19 L9 7 L14 10 L19 7 L22 19 L14 23 Z" fill="#2c3036" stroke="#141619" stroke-width="1.4"/><circle cx="11.5" cy="13.5" r="1.2" fill="#e03a26"/><circle cx="16.5" cy="13.5" r="1.2" fill="#e03a26"/></svg>`,
+  flashlight: `<svg viewBox="0 0 28 28" width="26" height="26"><rect x="4" y="11" width="12" height="6" rx="1" fill="#464d52"/><polygon points="16,10 22,8 22,20 16,18" fill="#677077"/><line x1="23" y1="10" x2="26" y2="8" stroke="#ffe599" stroke-width="1.5"/><line x1="23" y1="14" x2="27" y2="14" stroke="#ffe599" stroke-width="1.5"/><line x1="23" y1="18" x2="26" y2="20" stroke="#ffe599" stroke-width="1.5"/></svg>`,
+  battery: `<svg viewBox="0 0 28 28" width="26" height="26"><rect x="8" y="8" width="12" height="15" rx="1.5" fill="#25282c" stroke="#9ea4a8" stroke-width="1.2"/><rect x="11" y="5" width="6" height="3" fill="#c77b36"/><rect x="8" y="8" width="12" height="4" fill="#c77b36"/></svg>`,
   ammo: `<svg viewBox="0 0 28 28" width="26" height="26"><rect x="9" y="7" width="4" height="14" fill="#a43d32" stroke="#16110c" stroke-width="1.2"/><rect x="15" y="7" width="4" height="14" fill="#a43d32" stroke="#16110c" stroke-width="1.2"/><rect x="9" y="18" width="4" height="3" fill="#d1aa55"/><rect x="15" y="18" width="4" height="3" fill="#d1aa55"/></svg>`,
   shotgun: `<svg viewBox="0 0 28 28" width="26" height="26"><rect x="3" y="12" width="17" height="3.5" fill="#63686b" stroke="#16110c" stroke-width="1.2"/><polygon points="18,13 25,15 24,19 16,15.5" fill="#7a5738" stroke="#16110c" stroke-width="1.2"/></svg>`,
   axe: `<svg viewBox="0 0 28 28" width="26" height="26"><line x1="7" y1="22" x2="20" y2="8" stroke="#6f5034" stroke-width="3.2"/><polygon points="15,6 23,8 21,15 15,12" fill="#8d9599" stroke="#16110c" stroke-width="1.3"/></svg>`,
@@ -134,7 +136,7 @@ const ICONS = {
 
 export function collectVisibleBagItems(state) {
   if (!state) return [];
-  const { inventory = {}, shotgun = {}, axe = {}, hammer = {}, book = {} } = state;
+  const { inventory = {}, shotgun = {}, axe = {}, hammer = {}, book = {}, flashlight = {} } = state;
   const items = [];
 
   const woodCount = totalWood(inventory);
@@ -147,6 +149,8 @@ export function collectVisibleBagItems(state) {
   if ((inventory.nails ?? 0) > 0) items.push({ icon: ICONS.nails, label: 'Pregos', value: `${inventory.nails}` });
   if ((inventory.kindling ?? 0) > 0) items.push({ icon: ICONS.kindling, label: 'Filepas', value: `${inventory.kindling}` });
   if (inventory.wearingWolfPelt) items.push({ icon: ICONS.wolfPelt, label: 'Pele de lobo', value: 'Vestida' });
+  if (flashlight.owned) items.push({ icon: ICONS.flashlight, label: 'Lanterna', value: '[C]' });
+  if ((flashlight.batteries ?? 0) > 0) items.push({ icon: ICONS.battery, label: 'Pilhas', value: `${flashlight.batteries}/2 · ${Math.ceil(flashlight.batteryCharge)}%` });
 
   const shells = (shotgun.owned ? (shotgun.loaded ?? 0) : 0) + (shotgun.reserve ?? 0);
   if (shells > 0) items.push({ icon: ICONS.ammo, label: 'Cartuchos', value: `${shells}` });
