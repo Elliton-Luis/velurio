@@ -528,7 +528,9 @@ document.addEventListener('keydown', (event) => {
     }
   }
   if (event.code === 'KeyE' && !event.repeat && document.pointerLockElement === renderer.domElement) {
-    if (bag.open) {
+    if (book.open) {
+      bookOverlay.triggerAction?.();
+    } else if (bag.open) {
       bag.toggle(false);
       bagOverlay.sync();
     } else if (fridge.occupied) {

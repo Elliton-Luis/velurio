@@ -175,7 +175,7 @@ export const BOOK_PAGES = [
       <text x="224" y="128" font-family="monospace" font-size="11" fill="#000">4. Leve o rádio ao topo e volte ao abrigo.</text>
     </svg>`,
     lines: [
-      'Clique no papel abaixo estando fora da cabana para posicionar a área base da Torre de Rádio no terreno à sua frente.',
+      'Aperte [E] nesta página estando fora da cabana para posicionar a área base da Torre de Rádio no terreno à sua frente.',
       'Depois segure [E] mirando na base para erguer os 3 níveis e instale o rádio no topo.',
     ],
   },
@@ -299,21 +299,24 @@ export function createBookOverlay(book, { onPlaceTower = null, isTowerPlaced = (
     if (showTowerAction) {
       const placed = isTowerPlaced();
       actionBtn.disabled = placed;
-      actionBtn.textContent = placed ? '✓ Área base da torre posicionada' : '📄 Usar papel: Posicionar base da torre';
+      actionBtn.textContent = placed ? '✓ Área base da torre posicionada' : '[E] Usar papel: Posicionar base da torre';
       actionBtn.style.opacity = placed ? '0.6' : '1';
       actionNote.textContent = '';
     }
   };
 
-  actionBtn.addEventListener('click', () => {
-    if (!onPlaceTower) return;
+  const triggerAction = () => {
+    if (!book.open || book.current().action !== 'placeTower' || !onPlaceTower) return false;
     const ok = onPlaceTower();
     if (!ok && !isTowerPlaced()) {
       actionNote.textContent = 'Saia para fora da cabana para marcar a base!';
     } else {
       sync();
     }
-  });
+    return ok;
+  };
 
-  return { sync };
+  actionBtn.addEventListener('click', triggerAction);
+
+  return { sync, triggerAction };
 }
