@@ -134,6 +134,7 @@ export function createWorkbench(scene, woodMap = null, metalMap = null) {
       }
       if (this.step === 3) {
         inventory.candles = (inventory.candles ?? 0) + 1;
+        inventory.steel = (inventory.steel ?? 0) + 1; // Devolve o molde de aço reutilizável.
         this.step = 0;
         this.syncVisuals();
         return 'wood';
@@ -171,7 +172,7 @@ export function createWorkbench(scene, woodMap = null, metalMap = null) {
         const ok = (inventory.kindling ?? 0) >= 1 || (inventory.wood ?? 0) >= 1;
         return ok ? 'Vela (2/3) · [E] Colocar pavio (1 Filepa ou 1 Madeira)' : 'Vela (2/3) · Precisa 1 Filepa ou 1 Madeira';
       }
-      return 'Vela pronta! · [E] Pegar vela';
+      return 'Vela pronta! · [E] Pegar vela (+molde de aço de volta)';
     },
   };
 

@@ -4,11 +4,23 @@ import { totalWood } from './survival.js';
 export class RusticBag {
   constructor() {
     this.open = false;
+    this.selectedIndex = 0;
   }
 
   toggle(force) {
     this.open = typeof force === 'boolean' ? force : !this.open;
+    if (this.open) this.selectedIndex = 0;
     return this.open;
+  }
+
+  moveSelection(delta, count) {
+    if (!count || count <= 0) {
+      this.selectedIndex = 0;
+      return 0;
+    }
+    const clamped = Math.max(0, Math.min(count - 1, this.selectedIndex));
+    this.selectedIndex = (clamped + delta + count * 4) % count;
+    return this.selectedIndex;
   }
 }
 
@@ -140,26 +152,26 @@ export function collectVisibleBagItems(state) {
   const items = [];
 
   const woodCount = totalWood(inventory);
-  if (woodCount > 0) items.push({ icon: ICONS.wood, label: 'Madeira', value: `${woodCount}` });
-  if ((inventory.wax ?? 0) > 0) items.push({ icon: ICONS.wax, label: 'Cera', value: `${inventory.wax}` });
-  if ((inventory.torches ?? 0) > 0) items.push({ icon: ICONS.torch, label: 'Tocha', value: `${inventory.torches}` });
-  if ((inventory.candles ?? 0) > 0) items.push({ icon: ICONS.candle, label: 'Vela', value: `${inventory.candles}` });
-  if ((inventory.steel ?? 0) > 0) items.push({ icon: ICONS.steel, label: 'Aço', value: `${inventory.steel}` });
-  if ((inventory.iron ?? 0) > 0) items.push({ icon: ICONS.iron, label: 'Ferro', value: `${inventory.iron}` });
-  if ((inventory.nails ?? 0) > 0) items.push({ icon: ICONS.nails, label: 'Pregos', value: `${inventory.nails}` });
-  if ((inventory.kindling ?? 0) > 0) items.push({ icon: ICONS.kindling, label: 'Filepas', value: `${inventory.kindling}` });
-  if (inventory.wearingWolfPelt) items.push({ icon: ICONS.wolfPelt, label: 'Pele de lobo', value: 'Vestida' });
-  if (flashlight.owned) items.push({ icon: ICONS.flashlight, label: 'Lanterna', value: '[C]' });
-  if ((flashlight.batteries ?? 0) > 0) items.push({ icon: ICONS.battery, label: 'Pilhas', value: `${flashlight.batteries}/2 · ${Math.ceil(flashlight.batteryCharge)}%` });
+  if (woodCount > 0) items.push({ id: 'wood', icon: ICONS.wood, label: 'Madeira', value: `${woodCount}` });
+  if ((inventory.wax ?? 0) > 0) items.push({ id: 'wax', icon: ICONS.wax, label: 'Cera', value: `${inventory.wax}` });
+  if ((inventory.torches ?? 0) > 0) items.push({ id: 'torch', icon: ICONS.torch, label: 'Tocha', value: `${inventory.torches}` });
+  if ((inventory.candles ?? 0) > 0) items.push({ id: 'candle', icon: ICONS.candle, label: 'Vela', value: `${inventory.candles}` });
+  if ((inventory.steel ?? 0) > 0) items.push({ id: 'steel', icon: ICONS.steel, label: 'Aço', value: `${inventory.steel}` });
+  if ((inventory.iron ?? 0) > 0) items.push({ id: 'iron', icon: ICONS.iron, label: 'Ferro', value: `${inventory.iron}` });
+  if ((inventory.nails ?? 0) > 0) items.push({ id: 'nails', icon: ICONS.nails, label: 'Pregos', value: `${inventory.nails}` });
+  if ((inventory.kindling ?? 0) > 0) items.push({ id: 'kindling', icon: ICONS.kindling, label: 'Filepas', value: `${inventory.kindling}` });
+  if (inventory.wolfPelt) items.push({ id: 'wolfPelt', icon: ICONS.wolfPelt, label: 'Pele de lobo', value: inventory.wearingWolfPelt ? 'Vestida' : 'Guardada' });
+  if (flashlight.owned) items.push({ id: 'flashlight', icon: ICONS.flashlight, label: 'Lanterna', value: '[C]' });
+  if ((flashlight.batteries ?? 0) > 0) items.push({ id: 'battery', icon: ICONS.battery, label: 'Pilhas', value: `${flashlight.batteries}/2 · ${Math.ceil(flashlight.batteryCharge)}%` });
 
   const shells = (shotgun.owned ? (shotgun.loaded ?? 0) : 0) + (shotgun.reserve ?? 0);
-  if (shells > 0) items.push({ icon: ICONS.ammo, label: 'Cartuchos', value: `${shells}` });
+  if (shells > 0) items.push({ id: 'ammo', icon: ICONS.ammo, label: 'Cartuchos', value: `${shells}` });
 
-  if (shotgun.owned) items.push({ icon: ICONS.shotgun, label: 'Espingarda', value: '[1]' });
-  if (axe.owned) items.push({ icon: ICONS.axe, label: 'Machado', value: '[2]' });
-  if (hammer.owned) items.push({ icon: ICONS.hammer, label: 'Marreta', value: '[3]' });
-  if (inventory.knife) items.push({ icon: ICONS.knife, label: 'Faca', value: '[4]' });
-  if (book.owned) items.push({ icon: ICONS.book, label: 'Guia', value: '[Tab]' });
+  if (shotgun.owned) items.push({ id: 'shotgun', icon: ICONS.shotgun, label: 'Espingarda', value: '[1]' });
+  if (axe.owned) items.push({ id: 'axe', icon: ICONS.axe, label: 'Machado', value: '[2]' });
+  if (hammer.owned) items.push({ id: 'hammer', icon: ICONS.hammer, label: 'Marreta', value: '[3]' });
+  if (inventory.knife) items.push({ id: 'knife', icon: ICONS.knife, label: 'Faca', value: '[4]' });
+  if (book.owned) items.push({ id: 'book', icon: ICONS.book, label: 'Guia', value: '[Tab]' });
 
   return items;
 }
@@ -183,13 +195,18 @@ export function createBagOverlay(bag) {
   emptyNote.textContent = 'Bolsa vazia';
   emptyNote.style.cssText = 'color:#9b8b70;font-size:11px;letter-spacing:1px;text-shadow:0 1px 3px #000;';
 
-  mouthHud.append(grid);
+  const hintNote = document.createElement('div');
+  hintNote.style.cssText = 'margin-top:6px;text-align:center;color:#d6c49e;font-size:10px;text-shadow:0 1px 2px #000;';
+
+  mouthHud.append(grid, hintNote);
   overlay.append(mouthHud);
   document.body.appendChild(overlay);
 
-  const makeSlot = (icon, label, value) => {
+  const makeSlot = (icon, label, value, selected) => {
     const cell = document.createElement('div');
-    cell.style.cssText = 'width:62px;background:rgba(12,9,6,.55);border:1px solid rgba(110,85,56,.45);border-radius:4px;padding:4px 3px;display:flex;flex-direction:column;align-items:center;gap:1px;';
+    cell.style.cssText = selected
+      ? 'width:62px;background:rgba(58,42,24,.88);border:2px solid #e5b869;border-radius:4px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;box-shadow:0 0 8px rgba(229,184,105,.35);'
+      : 'width:62px;background:rgba(12,9,6,.55);border:1px solid rgba(110,85,56,.45);border-radius:4px;padding:4px 3px;display:flex;flex-direction:column;align-items:center;gap:1px;';
     const ico = document.createElement('div');
     ico.innerHTML = icon;
     const lbl = document.createElement('div');
@@ -221,9 +238,12 @@ export function createBagOverlay(bag) {
         }
         if (state) {
           const items = collectVisibleBagItems(state);
+          if (bag.selectedIndex >= items.length) bag.selectedIndex = Math.max(0, items.length - 1);
           grid.replaceChildren(...(items.length
-            ? items.map((it) => makeSlot(it.icon, it.label, it.value))
+            ? items.map((it, idx) => makeSlot(it.icon, it.label, it.value, idx === bag.selectedIndex))
             : [emptyNote]));
+          const sel = items[bag.selectedIndex];
+          hintNote.textContent = sel ? `[WASD] Selecionar · [E] ${sel.label}` : '';
         }
       } else if (wasOpen) {
         wasOpen = false;

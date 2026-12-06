@@ -35,4 +35,10 @@ test('bolsa rústica alterna abertura, anima modelo 3D e mostra apenas itens pos
     book: { owned: false },
   });
   assert.deepEqual(partial.map((i) => i.label), ['Madeira', 'Cera', 'Machado', 'Faca']);
+
+  bag.toggle(true);
+  assert.equal(bag.selectedIndex, 0);
+  assert.equal(bag.moveSelection(1, partial.length), 1);
+  assert.equal(bag.moveSelection(-1, partial.length), 0);
+  assert.equal(bag.moveSelection(-1, partial.length), 3);
 });

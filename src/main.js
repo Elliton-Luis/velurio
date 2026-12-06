@@ -30,7 +30,7 @@ import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
 import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateKnifePickup, updateNailsPickup } from './hammer_visual.js';
 import { CraftBook, createBookOverlay, createBookPickup } from './book.js';
-import { createBagModel, createBagOverlay, RusticBag, updateBagModel } from './bag.js';
+import { collectVisibleBagItems, createBagModel, createBagOverlay, RusticBag, updateBagModel } from './bag.js';
 import { CANDLE_COST, createLightSourceSystem, TORCH_COST } from './lights.js';
 import { setupCheats } from './cheats.js';
 import { pickAimedTarget } from './aim.js';
@@ -470,7 +470,7 @@ document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyI' && !event.repeat && !book.open && (bag.open || document.pointerLockElement === renderer.domElement)) {
     bag.toggle();
-    bagOverlay.sync({ inventory, shotgun, axe, hammer, book, generator, lightOn, lampBroken: lampState.broken });
+    bagOverlay.sync({ inventory, shotgun, axe, hammer, book, flashlight });
     keys.clear();
     return;
   }
@@ -485,6 +485,42 @@ document.addEventListener('keydown', (event) => {
     if (event.code === 'KeyD' || event.code === 'ArrowRight') { book.nextPage(); bookOverlay.sync(); }
     if (event.code === 'KeyE') { bookOverlay.triggerAction?.(); }
     if (event.code === 'Escape') { event.preventDefault(); book.open = false; bookOverlay.sync(); }
+    return;
+  }
+  if (bag.open && !event.repeat) {
+    const bagState = { inventory, shotgun, axe, hammer, book, flashlight };
+    const items = collectVisibleBagItems(bagState);
+    if (event.code === 'KeyA' || event.code === 'ArrowLeft') bag.moveSelection(-1, items.length);
+    else if (event.code === 'KeyD' || event.code === 'ArrowRight') bag.moveSelection(1, items.length);
+    else if (event.code === 'KeyW' || event.code === 'ArrowUp') bag.moveSelection(-4, items.length);
+    else if (event.code === 'KeyS' || event.code === 'ArrowDown') bag.moveSelection(4, items.length);
+    else if (event.code === 'KeyE') {
+      const sel = items[bag.selectedIndex];
+      if (sel?.id === 'shotgun' || sel?.id === 'axe' || sel?.id === 'hammer' || sel?.id === 'knife') {
+        setActiveWeapon(sel.id);
+        bag.toggle(false);
+      } else if (sel?.id === 'flashlight') {
+        if (!flashlight.on && totalWood(inventory) > 0) return;
+        if (flashlight.toggle()) shotgunEffects.sound('reload');
+      } else if (sel?.id === 'torch') {
+        if (lightSources.placeTorch(player, inventory)) { shotgunEffects.sound('wood'); bag.toggle(false); }
+      } else if (sel?.id === 'candle') {
+        if (lightSources.placeCandle(player, inventory)) { shotgunEffects.sound('wood'); bag.toggle(false); }
+      } else if (sel?.id === 'wolfPelt') {
+        inventory.wearingWolfPelt = !inventory.wearingWolfPelt;
+        shotgunEffects.sound('wood');
+      } else if (sel?.id === 'book') {
+        bag.toggle(false);
+        book.toggle(true);
+        bookOverlay.sync();
+      } else {
+        bag.toggle(false);
+      }
+    } else if (event.code === 'Escape') {
+      event.preventDefault();
+      bag.toggle(false);
+    }
+    bagOverlay.sync(bagState);
     return;
   }
   if (!event.repeat && document.pointerLockElement === renderer.domElement && !fridge.occupied && !occupiedSeat) {

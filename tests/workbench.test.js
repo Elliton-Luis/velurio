@@ -29,7 +29,7 @@ test('bancada 3D monta tocha em etapas (madeira, cera e faca) e vela com aço, c
   assert.equal(bench.interact(inv), 'wood');
   assert.equal(bench.interact(inv), 'wood');
   assert.equal(inv.candles, 1);
-  assert.equal(inv.steel, 0);
+  assert.equal(inv.steel, 1); // molde de aço é reaproveitado!
   assert.equal(inv.wax, 0);
   assert.equal(inv.kindling, 0);
 });
