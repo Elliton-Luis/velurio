@@ -48,12 +48,12 @@ export function createFlashlightSystem(scene, camera, metalMap = null) {
   });
 
   const viewModel = makeFlashlightMesh();
-  viewModel.position.set(.26, -.24, -.42);
+  viewModel.position.set(-.28, -.24, -.42);
   viewModel.visible = false;
   camera.add(viewModel);
 
   const spotLight = new THREE.SpotLight(0xfff1d6, 0, 18, Math.PI / 5.5, .45, 1.4);
-  spotLight.position.set(.15, -.1, -.2);
+  spotLight.position.set(-.18, -.1, -.2);
   spotLight.target.position.set(0, -.05, -6);
   camera.add(spotLight);
   camera.add(spotLight.target);
