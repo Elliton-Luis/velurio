@@ -446,6 +446,7 @@ document.addEventListener('keydown', (event) => {
       if (!lightOn) updateMonsterLight(exterior.userData.monster, false, 0);
     }
     if (event.code === 'KeyC' && flashlight.owned) {
+      if (!flashlight.on && totalWood(inventory) > 0) return;
       if (flashlight.toggle()) shotgunEffects.sound('reload');
     }
     if (event.code === 'KeyB') {
@@ -975,9 +976,13 @@ function frame(now) {
   }
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   const carriedCount = totalWood(inventory);
+  if (carriedCount > 0 && flashlight.on) {
+    flashlight.on = false;
+    flashlight.syncVisuals();
+  }
   for (let i = 0; i < carriedWood.children.length; i++) {
     const plank = carriedWood.children[i];
-    plank.visible = i < carriedCount && !fridge.occupied;
+    plank.visible = i < carriedCount && !fridge.occupied && !flashlight.on;
     if (plank.visible) {
       plank.material = plank.material;
       plank.material.color.setHex(i < inventory.darkWood ? 0x263628 : 0xa49478);
@@ -992,7 +997,7 @@ function frame(now) {
     if (!voiceSample.paused) voiceSample.pause();
   }
   const batteryText = flashlight.batteries > 0 || flashlight.owned
-    ? `PILHAS ${flashlight.batteries}/2 · ${Math.ceil(flashlight.batteryCharge)}%${flashlight.owned ? (flashlight.on ? ' · LANTERNA ON [C]' : ' · [C]') : ''}`
+    ? `PILHAS ${flashlight.batteries}/2 · ${Math.ceil(flashlight.batteryCharge)}%${flashlight.owned ? (flashlight.on ? ' · LANTERNA ON [C]' : carriedCount > 0 ? ' · MÃO OCUPADA (MADEIRA)' : ' · [C]') : ''}`
     : '';
   const rescueText = tower.radioInstalled && !tower.rescued ? `RESGATE ${Math.ceil(tower.signalRemaining)}s` : '';
   const hudText = [batteryText, rescueText].filter(Boolean).join('  ·  ');
