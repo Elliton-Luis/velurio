@@ -231,7 +231,7 @@ exterior.userData.monster.userData.house = {
 const fridge = createFridge(scene, materials.tv.map);
 boxes.push(fridge.collider);
 const shelf = createSteelShelf(scene, materials.wood.map, materials.tv.map);
-const forge = createForgeStation(scene, materials.tv.map, (pos, kind) => exterior.userData.monster.userData.hear(pos, kind));
+const forge = createForgeStation(scene, materials.tv.map, (pos, kind) => exterior.userData.monster.userData.hear(pos, kind), materials.wood.map);
 boxes.push(...forge.colliders);
 const hammer = new Hammer();
 const hammerPickup = createHammerModel(materials.wood.map, materials.tv.map);
@@ -746,7 +746,7 @@ function frame(now) {
       else if (aimed.kind === 'shelfItem' && aimedShelfItem) prompt = `[E] Pegar ${aimedShelfItem.kind} (+1 aço)`;
       else if (aimed.kind === 'brokenPost') prompt = '[E] Extrair aço do poste (+2)';
       else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : (inventory.steel >= 1 && inventory.wood >= 1 ? '[E] Derreter aço (1 Aço + 1 Madeira)' : `Forja: precisa 1 Aço e 1 Madeira (tem ${inventory.steel} Aço, ${inventory.wood} Madeira)`);
-      else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${inventory.wood > 0 && generator.fuel < 100 ? ' · [E] Abastecer (+35% com 1 Madeira)' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
+      else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${inventory.wood > 0 && generator.fuel <= 97 ? ' · [E] Abastecer (+35% com 1 Madeira)' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
       else if (aimed.kind === 'hammerPickup') prompt = '[E] Pegar marreta';
       else if (aimed.kind === 'anvil') {
         const rec = forge.currentRecipe();

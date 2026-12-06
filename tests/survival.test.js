@@ -92,12 +92,24 @@ test('luz acesa afasta o monstro e gerador fora da casa funciona com madeira', (
 
   const generator = createGenerator(scene, null, null);
   assert.equal(generator.running, true);
+  assert.ok(generator.fireLight.intensity > 0);
+  assert.equal(generator.addWood({ wood: 1 }), false);
+  generator.step(3);
+  assert.ok(generator.fuel > 97);
+  assert.equal(generator.addWood({ wood: 1 }), false);
+  generator.fuel = 97;
+  const invTop = { wood: 1 };
+  assert.equal(generator.addWood(invTop), true);
+  assert.equal(invTop.wood, 0);
+
   generator.step(200);
   assert.equal(generator.running, false);
+  assert.equal(generator.fireLight.intensity, 0);
   const inv = { wood: 1 };
   assert.equal(generator.addWood(inv), true);
   assert.equal(inv.wood, 0);
   assert.equal(generator.running, true);
+  assert.ok(generator.fireLight.intensity > 0);
 });
 
 test('criatura não mata através da parede ou janela ao estar do lado de fora', () => {

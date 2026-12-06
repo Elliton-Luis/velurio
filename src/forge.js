@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 export const SHELF_POS = { x: -3.15, y: 1.35, z: -3.84 };
-export const FORGE_POS = { x: 4.35, z: 2.75 };
-export const ANVIL_POS = { x: 4.35, z: 1.95 };
+export const FORGE_POS = { x: 5.85, z: -1.45 };
+export const ANVIL_POS = { x: 5.85, z: -.55 };
 
 export const FORGE_RECIPES = [
   { id: 'nails', label: 'Pregos (x4)', iron: 1, hits: 3 },
@@ -135,10 +135,28 @@ export function collectShelfItem(item, inventory) {
   return true;
 }
 
-export function createForgeStation(scene, metalMap = null, onNoise = () => {}) {
+export function createForgeStation(scene, metalMap = null, onNoise = () => {}, woodMap = null) {
   const stoneMat = new THREE.MeshLambertMaterial({ color: 0x4c453f, flatShading: true });
   const ironMat = new THREE.MeshLambertMaterial({ color: 0x383b3a, map: metalMap, flatShading: true });
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x5c4735, map: woodMap, flatShading: true });
   const coalMat = new THREE.MeshBasicMaterial({ color: 0x24140d });
+
+  // Área externa coberta (alpendre da ferraria) ao lado leste da casa.
+  const shed = new THREE.Group();
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.2, .08, 3.1), woodMat);
+  deck.position.set(6.1, -.04, -.9);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.35, .08, 3.25), woodMat);
+  roof.position.set(6.15, 2.55, -.9);
+  roof.rotation.z = -.18;
+  shed.add(deck, roof);
+  const postColliders = [];
+  for (const pz of [-2.3, .5]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(.14, 2.45, .14), woodMat);
+    post.position.set(7.1, 1.225, pz);
+    shed.add(post);
+    postColliders.push({ minX: 7.03, maxX: 7.17, minY: 0, maxY: 2.5, minZ: pz - .07, maxZ: pz + .07 });
+  }
+  scene.add(shed);
 
   // Forja de tijolos/pedra.
   const forgeGroup = new THREE.Group();
@@ -200,6 +218,7 @@ export function createForgeStation(scene, metalMap = null, onNoise = () => {}) {
   const colliders = [
     { minX: FORGE_POS.x - .4, maxX: FORGE_POS.x + .4, minY: 0, maxY: 1.5, minZ: FORGE_POS.z - .38, maxZ: FORGE_POS.z + .38 },
     { minX: ANVIL_POS.x - .26, maxX: ANVIL_POS.x + .26, minY: 0, maxY: .9, minZ: ANVIL_POS.z - .24, maxZ: ANVIL_POS.z + .24 },
+    ...postColliders,
   ];
 
   const state = {

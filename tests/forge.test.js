@@ -24,6 +24,7 @@ test('prateleira fornece itens de aço, forja derrete com madeira e bigorna forj
   assert.equal(inventory.steel, 3);
 
   let noises = 0;
+  assert.ok(FORGE_POS.x > 5 && ANVIL_POS.x > 5, 'forja e bigorna devem ficar na parte externa da casa');
   const forge = createForgeStation(scene, null, () => noises++);
   // Derrete 3 aços gastando 3 madeiras -> 3 ferros.
   for (let i = 0; i < 3; i++) {

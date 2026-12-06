@@ -10,6 +10,7 @@ export function createGenerator(scene, woodMap = null, metalMap = null) {
   const darkMat = new THREE.MeshLambertMaterial({ color: 0x2a2d2b, flatShading: true });
   const woodMat = new THREE.MeshLambertMaterial({ color: 0x6b533e, map: woodMap, flatShading: true });
   const indicatorMat = new THREE.MeshBasicMaterial({ color: 0x6be072 });
+  const fireboxMat = new THREE.MeshBasicMaterial({ color: 0xff8432 });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(.9, .78, .66), metalMat);
   body.position.y = .39;
@@ -21,8 +22,12 @@ export function createGenerator(scene, woodMap = null, metalMap = null) {
   cable.position.set(-.52, .12, 0);
   const indicator = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, .03), indicatorMat);
   indicator.position.set(0, .62, .34);
+  const firebox = new THREE.Mesh(new THREE.BoxGeometry(.26, .16, .04), fireboxMat);
+  firebox.position.set(.12, .34, .34);
+  const fireLight = new THREE.PointLight(0xff8432, 2.2, 4.8, 2);
+  fireLight.position.set(.18, .48, .56);
 
-  group.add(body, hopper, exhaust, cable, indicator);
+  group.add(body, hopper, exhaust, cable, indicator, firebox, fireLight);
   scene.add(group);
 
   const collider = {
@@ -37,24 +42,32 @@ export function createGenerator(scene, woodMap = null, metalMap = null) {
   return {
     group,
     indicator,
+    firebox,
+    fireLight,
     collider,
     fuel: 100,
     running: true,
     burnRate: .55,
+    time: 0,
     addWood(inventory) {
-      if ((inventory.wood ?? 0) < 1 || this.fuel >= 100) return false;
+      if ((inventory.wood ?? 0) < 1 || this.fuel > 97) return false;
       inventory.wood--;
       this.fuel = Math.min(100, this.fuel + 35);
       this.running = this.fuel > 0;
       this.indicator.material.color.setHex(this.running ? 0x6be072 : 0x522320);
+      this.firebox.material.color.setHex(this.running ? 0xff8432 : 0x1c1410);
+      this.fireLight.intensity = this.running ? 2.2 : 0;
       return true;
     },
     step(dt) {
+      this.time += dt;
       if (this.fuel > 0) {
         this.fuel = Math.max(0, this.fuel - this.burnRate * dt);
       }
       this.running = this.fuel > 0;
       this.indicator.material.color.setHex(this.running ? 0x6be072 : 0x522320);
+      this.firebox.material.color.setHex(this.running ? 0xff8432 : 0x1c1410);
+      this.fireLight.intensity = this.running ? 2.0 + Math.sin(this.time * 14) * .25 : 0;
       return this.running;
     },
   };
