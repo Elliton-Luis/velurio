@@ -78,7 +78,10 @@ export function createBarricades(scene, texture, onNoise = () => {}) {
     while (slot < opening.maxBoards && opening.boards.some((item) => item.userData.slot === slot)) slot++;
     board.position.set(opening.x, opening.baseY + slot * opening.stepY, opening.z);
     board.rotation.y = opening.angle;
-    board.userData.durability = 2;
+    const reinforced = (inventory.nails ?? 0) > 0;
+    if (reinforced) inventory.nails--;
+    board.userData.durability = reinforced ? 4 : 2;
+    board.userData.reinforced = reinforced;
     board.userData.slot = slot;
     board.userData.skipDefaultImpact = true;
     board.userData.skipAxeMark = true;
