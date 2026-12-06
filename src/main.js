@@ -6,6 +6,7 @@ import { createExterior, stepClouds, updateExteriorLOD, updateMoon } from './ext
 import { createBakedBox } from './baked_lighting.js';
 import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
+import { createBed } from './bed.js';
 import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, makeBreakableWood, stepBrokenPosts, stepFallingShards } from './breakables.js';
 import { makeBreakableForest, stepFallenTrees, wrapPlayer } from './forest.js';
 import { carryRadio, createRadioBroadcast, dropRadio, isNearRadio, radioVolume, stepRadioBroadcast, toggleRadio } from './radio.js';
@@ -61,6 +62,8 @@ const materials = {
   wall: material(0xffffff, makeTexture('wall', 2, 1)),
   floor: material(0xffffff, makeTexture('wood', 4, 4)),
   fabric: material(0xffffff, makeTexture('fabric', 1, 1)),
+  pillow: material(0xe6dfd3, makeTexture('fabric', 1, 1)),
+  blanket: material(0x9ca49b, makeTexture('fabric', 1, 1)),
   wood: material(0xffffff, makeTexture('wood', 1, 1)),
   trim: material(0xc3b8a1, makeTexture('wood')), ceiling: material(0xa5a69b, makeTexture('wall', 2, 2)),
   tv: material(0xa0a09a, makeTexture('metal')), screen: new THREE.MeshBasicMaterial({ color: 0x9b9f9b, map: makeTexture('screen') }),
@@ -139,6 +142,10 @@ for (let i = 0; i < 5; i++) radioParts.push(box(.57 + i * .075, .87, -3.19, .018
 // Mesa e espingarda de dois canos, com cartuchos limitados.
 woodParts.push(box(3, .75, -.25, 1.6, .12, 1.4, materials.wood));
 for (const x of [2.35, 3.65]) for (const z of [-.8, .3]) woodParts.push(box(x, .34, z, .14, .68, .14, materials.wood));
+// Cama no canto com parte fofa igual ao sofá e estrutura de madeira.
+const bed = createBed(box, materials);
+sofaParts.push(...bed.softParts);
+woodParts.push(...bed.woodParts);
 const shotgun = new Shotgun();
 const shellPickups = createShellPickups(scene, materials.tv.map);
 const shotgunPickup = createShotgunModel(materials.wood.map, materials.tv.map);
