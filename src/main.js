@@ -39,6 +39,7 @@ import { createRadioTower, stepTowerClimb, TOWER_COST } from './tower.js';
 import { createForestLoot, createWallPainting } from './forest_loot.js';
 import { createFlashlightSystem } from './flashlight.js';
 import { createDeathSequence } from './death_anim.js';
+import { createWorkbench } from './workbench.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -336,6 +337,7 @@ const tower = createRadioTower(scene, materials.wood.map, (pos, kind) => hearMon
 boxes.push(...tower.colliders);
 const forestLoot = createForestLoot(exterior, exterior.userData.forest, materials.wood.map, materials.tv.map);
 const wallPainting = createWallPainting(scene, materials.wood.map, materials.tv.map);
+const workbench = createWorkbench(scene, materials.wood.map, materials.tv.map);
 const flashlight = createFlashlightSystem(scene, camera, materials.tv.map);
 const deathSequence = createDeathSequence();
 let activeKillerWolf = exterior.userData.wolf;
@@ -421,6 +423,7 @@ function currentAimed() {
     { kind: 'gun', objects: shotgunPickup, reach: 2.1, when: () => !shotgun.owned },
     { kind: 'shell', objects: shellPickups, reach: 2.1, when: () => shellPickups.length > 0 },
     { kind: 'barricadeBoard', objects: barricadeBoards, reach: 2.3, when: () => activeWeapon === 'hammer' && hammer.owned && barricadeBoards.length > 0 },
+    { kind: 'workbench', objects: workbench.group, reach: 2.3 },
     { kind: 'axeMount', objects: axeMount, reach: 1.85, when: () => !axe.owned || activeWeapon === 'axe' },
     { kind: 'hammerPickup', objects: hammerPickup, reach: 1.9, when: () => !hammer.owned },
     { kind: 'shelfItem', objects: shelfMeshes, reach: 2.1, when: () => shelfMeshes.length > 0 },
@@ -508,10 +511,10 @@ document.addEventListener('keydown', (event) => {
       woodCrates.craft(player, inventory);
     }
     if (event.code === 'KeyZ') {
-      if (lightSources.placeTorch(player, inventory)) shotgunEffects.sound('wood');
+      if ((inventory.torches ?? 0) > 0 && lightSources.placeTorch(player, inventory)) shotgunEffects.sound('wood');
     }
     if (event.code === 'KeyH') {
-      if (lightSources.placeCandle(player, inventory)) shotgunEffects.sound('wood');
+      if ((inventory.candles ?? 0) > 0 && lightSources.placeCandle(player, inventory)) shotgunEffects.sound('wood');
     }
     if (event.code === 'KeyK') {
       if (traps.place(player, inventory)) shotgunEffects.sound('wood');
@@ -596,6 +599,9 @@ document.addEventListener('keydown', (event) => {
           inventory.steel += 2;
           shotgunEffects.sound('metal');
         }
+      } else if (aimed.kind === 'workbench') {
+        const sfx = workbench.interact(inventory);
+        if (sfx) shotgunEffects.sound(sfx);
       } else if (aimed.kind === 'forge' && forge.smeltSteel(inventory)) {
         shotgunEffects.sound('wood');
       } else if (aimed.kind === 'generator' && generator.addWood(inventory)) {
@@ -706,7 +712,10 @@ document.addEventListener('keydown', (event) => {
     }
   }
   if (event.code === 'KeyF' && !event.repeat && document.pointerLockElement === renderer.domElement && !occupiedSeat) {
-    if (canUseFridge(fridge, player) && fridge.open && closeFridge(fridge, player)) {
+    const aimed = currentAimed();
+    if (aimed?.kind === 'workbench') {
+      if (workbench.cycleRecipe()) shotgunEffects.sound('wood');
+    } else if (canUseFridge(fridge, player) && fridge.open && closeFridge(fridge, player)) {
       shotgunEffects.sound('wood');
     } else if (forge.nearAnvil(player)) {
       forge.nextRecipe();
@@ -768,6 +777,14 @@ document.addEventListener('mousedown', (event) => {
     return;
   }
   if (activeWeapon === 'knife') {
+    const aimed = currentAimed();
+    if (aimed?.kind === 'workbench' && workbench.knifeFinish()) {
+      knifeState.swinging = true;
+      knifeState.progress = 0;
+      knifeState.cooldown = .28;
+      shotgunEffects.sound('metal');
+      return;
+    }
     if (!knifeState.swinging && knifeState.cooldown <= 0) {
       knifeState.swinging = true;
       knifeState.progress = 0;
@@ -1037,6 +1054,7 @@ function frame(now) {
           prompt = '[E] Extrair aço do poste (+2)';
         }
       }
+      else if (aimed.kind === 'workbench') prompt = workbench.prompt(inventory, activeWeapon, inventory.knife);
       else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : (inventory.steel >= 1 && inventory.wood >= 1 ? '[E] Derreter aço (1 Aço + 1 Madeira)' : `Forja: precisa 1 Aço e 1 Madeira (tem ${inventory.steel} Aço, ${inventory.wood} Madeira)`);
       else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${(totalWood(inventory) > 0 || inventory.kindling > 0) && generator.fuel <= 97 ? ' · [E] Abastecer com madeira' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
       else if (aimed.kind === 'tower') {
