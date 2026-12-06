@@ -27,6 +27,7 @@ import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
 import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateNailsPickup } from './hammer_visual.js';
 import { CraftBook, createBookOverlay, createBookPickup } from './book.js';
+import { setupCheats } from './cheats.js';
 import { pickAimedTarget } from './aim.js';
 
 const container = document.querySelector('#game');
@@ -250,6 +251,11 @@ let nailsPickupProgress = 0;
 const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
+const cheats = setupCheats({
+  player, shotgun, shotgunPickup, axe, axeMount, hammer, hammerPickup,
+  book, bookPickup, inventory, weaponHud, setActiveWeapon,
+  getMonster: () => exterior.userData.monster,
+});
 
 const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
 let occupiedSeat = null;
@@ -637,11 +643,15 @@ function frame(now) {
         knifeView.visible = inventory.knife && activeWeapon === 'knife';
       }
       if (!occupiedSeat && !fridge.occupied && !book.open) {
-        stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
-          strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued,
-          crouch: crouchToggled,
-          sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') },
-        [...boxes, ...exterior.userData.forest.colliders], 1 / 60);
+        if (cheats.flying) {
+          cheats.stepFly(player, keys, 1 / 60);
+        } else {
+          stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
+            strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued,
+            crouch: crouchToggled,
+            sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') },
+          [...boxes, ...exterior.userData.forest.colliders], 1 / 60);
+        }
         const offset = wrapPlayer(player);
         if (offset.x || offset.z) {
           camera.position.x += offset.x; camera.position.z += offset.z;
@@ -756,7 +766,7 @@ function frame(now) {
     updateMonsterLight(monster, lightOn && !lampState.broken, dt);
     const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
     updateTreeMonster(monster, camera.position, dt, observed);
-    if (!fridge.occupied && monsterCanReachPlayer(monster, player) &&
+    if (!cheats.godMode && !fridge.occupied && monsterCanReachPlayer(monster, player) &&
         canSeeTreeMonster(camera, monster, scene, false)) {
       playerDead = true;
       deathScreen.hidden = false;
