@@ -67,8 +67,30 @@ export function createFlashlightSystem(scene, camera, metalMap = null) {
     on: false,
     batteries: 0,
     batteryCharge: 100,
-    canPower() {
-      return this.batteries >= MAX_BATTERIES && this.batteryCharge > 0;
+    batterySlot: 'none', // 'none' | 'flashlight' | 'radio'
+    canPower(slot = null) {
+      if (this.batteries < MAX_BATTERIES || this.batteryCharge <= 0) return false;
+      return slot ? this.batterySlot === slot : true;
+    },
+    insertInto(slot) {
+      if (this.batteries < MAX_BATTERIES || this.batteryCharge <= 0) return false;
+      if (slot !== 'flashlight' && slot !== 'radio') return false;
+      if (slot === 'radio') this.on = false;
+      this.batterySlot = slot;
+      this.syncVisuals();
+      return true;
+    },
+    removeBatteries() {
+      if (this.batterySlot === 'none') return false;
+      this.batterySlot = 'none';
+      this.on = false;
+      this.syncVisuals();
+      return true;
+    },
+    swapSlot(targetSlot) {
+      if (this.batteries < MAX_BATTERIES || this.batteryCharge <= 0) return false;
+      if (this.batterySlot === targetSlot) return this.removeBatteries();
+      return this.insertInto(targetSlot);
     },
     collectFlashlight() {
       if (this.owned) return false;
@@ -90,7 +112,8 @@ export function createFlashlightSystem(scene, camera, metalMap = null) {
         this.syncVisuals();
         return true;
       }
-      if (!this.canPower()) return false;
+      if (this.batterySlot === 'none' && this.canPower()) this.batterySlot = 'flashlight';
+      if (!this.canPower('flashlight')) return false;
       this.on = true;
       this.syncVisuals();
       return true;
@@ -101,12 +124,13 @@ export function createFlashlightSystem(scene, camera, metalMap = null) {
     },
     step(dt, radioActive = false) {
       if (this.batteries >= MAX_BATTERIES && this.batteryCharge > 0) {
-        const drain = (this.on ? 1.1 : 0) + (radioActive ? 1.4 : 0);
+        const drain = (this.on && this.batterySlot === 'flashlight' ? 1.1 : 0) +
+          (radioActive && this.batterySlot === 'radio' ? 1.4 : 0);
         if (drain > 0) {
           this.batteryCharge = Math.max(0, this.batteryCharge - drain * dt);
         }
       }
-      if (this.batteryCharge <= 0 || this.batteries < MAX_BATTERIES) {
+      if (this.batteryCharge <= 0 || this.batteries < MAX_BATTERIES || this.batterySlot !== 'flashlight') {
         this.on = false;
       }
       this.syncVisuals();

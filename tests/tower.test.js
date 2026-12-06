@@ -55,3 +55,18 @@ test('torre custa 90 madeiras em 3 partes (50/25/15) exigindo estar no nível e 
   assert.equal(tower.step(1, { x: 0, z: 0 }, false), true);
   assert.equal(tower.rescued, true);
 });
+
+test('torre começa sem posição fixa e coloca só a área base ao posicionar pelo diário', () => {
+  const scene = new THREE.Scene();
+  const tower = createRadioTower(scene, null, () => {}, { placed: false });
+  assert.equal(tower.placed, false);
+  assert.equal(tower.group.visible, false);
+  assert.equal(tower.placeAt(0, 0), false); // dentro da cabana não pode
+  assert.equal(tower.placeAt(12, -10), true);
+  assert.equal(tower.placed, true);
+  assert.equal(tower.group.visible, true);
+  assert.equal(tower.foundation.visible, true);
+  assert.equal(tower.wood, 0);
+  assert.ok(tower.segments.every((seg) => !seg.visible));
+  assert.ok(Math.abs(tower.platformColliders[0].minX - (12 - 1.45)) < 1e-6);
+});

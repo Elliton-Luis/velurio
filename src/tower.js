@@ -7,9 +7,11 @@ export const TOWER_STAGE_COST = 5;
 export const TOWER_HEIGHT = 12.2;
 export const TOWER_SIGNAL_TIME = 45;
 
-export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
+export function createRadioTower(scene, woodMap = null, onNoise = () => {}, { placed = true } = {}) {
+  const pos = { x: TOWER_POS.x, z: TOWER_POS.z };
   const group = new THREE.Group();
-  group.position.set(TOWER_POS.x, 0, TOWER_POS.z);
+  group.position.set(pos.x, 0, pos.z);
+  group.visible = placed;
 
   const guideMat = new THREE.MeshBasicMaterial({ color: 0x89a896, transparent: true, opacity: .4 });
   const woodMat = new THREE.MeshLambertMaterial({ color: 0x7b5f43, map: woodMap, flatShading: true });
@@ -168,6 +170,8 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
   const colliders = [];
 
   return {
+    pos,
+    placed,
     group,
     foundation,
     segments,
@@ -175,6 +179,25 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
     beacon,
     colliders,
     platformColliders,
+    placeAt(x, z) {
+      if (this.placed) return false;
+      if (Math.abs(x) < 6.4 && Math.abs(z) < 5.4) return false;
+      const dx = x - this.pos.x;
+      const dz = z - this.pos.z;
+      this.pos.x = x;
+      this.pos.z = z;
+      this.placed = true;
+      this.group.position.set(x, 0, z);
+      this.group.visible = true;
+      this.foundation.visible = true;
+      for (const list of [platformColliders, structureColliders, upperLadderColliders]) {
+        for (const box of list) {
+          box.minX += dx; box.maxX += dx;
+          box.minZ += dz; box.maxZ += dz;
+        }
+      }
+      return true;
+    },
     wood: 0,
     complete: false,
     radioInstalled: false,
@@ -197,7 +220,7 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
       return player.y >= req.minY && player.y <= req.maxY;
     },
     addWood(inventory, player = null) {
-      if (this.complete || totalWood(inventory) < 1 || !this.canBuildAtHeight(player)) return false;
+      if (!this.placed || this.complete || totalWood(inventory) < 1 || !this.canBuildAtHeight(player)) return false;
       if ((inventory.darkWood ?? 0) > 0) inventory.darkWood--;
       else inventory.wood--;
       this.wood++;
@@ -220,7 +243,7 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
         this.complete = true;
         foundation.visible = false;
       }
-      onNoise(TOWER_POS, 'tower');
+      onNoise(this.pos, 'tower');
       return true;
     },
     installRadio(radioGroup, radioState) {
@@ -233,7 +256,7 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
         radioGroup.position.set(0, 0, 0);
         radioGroup.rotation.set(0, 0, 0);
       }
-      onNoise(TOWER_POS, 'tower');
+      onNoise(this.pos, 'tower');
       return true;
     },
     step(dt, player, hiddenInFridge = false) {
@@ -250,10 +273,13 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
 }
 
 export function stepTowerClimb(tower, player, input, dt) {
+  if (!tower.placed) return false;
+  const tx = tower.pos?.x ?? TOWER_POS.x;
+  const tz = tower.pos?.z ?? TOWER_POS.z;
   const maxClimb = tower.builtHeight();
   if (maxClimb <= 0) return false;
-  const nearX = Math.abs(player.x - TOWER_POS.x) <= .72;
-  const ladderZ = player.y < 4.2 ? TOWER_POS.z + 3.10 : player.y < 8.4 ? TOWER_POS.z + 2.55 : TOWER_POS.z + 1.98;
+  const nearX = Math.abs(player.x - tx) <= .72;
+  const ladderZ = player.y < 4.2 ? tz + 3.10 : player.y < 8.4 ? tz + 2.55 : tz + 1.98;
   const pressedAgainst = player.z >= ladderZ - .15 && player.z <= ladderZ + .62;
   if (!nearX || !pressedAgainst || player.y > maxClimb + .25) return false;
 

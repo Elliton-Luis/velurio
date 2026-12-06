@@ -158,6 +158,27 @@ export const BOOK_PAGES = [
       'Controles: [1-4/Scroll] Troca itens · [Botão Esq.] Ataca · [Botão Dir.] Defende · [Shift] Corre · [C/Ctrl] Agacha.',
     ],
   },
+  {
+    title: 'Planta do Projeto — Torre de Rádio',
+    action: 'placeTower',
+    svg: `<svg viewBox="0 0 520 165" width="100%" height="165" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="4" width="512" height="157" rx="4" fill="#d9ceb1" stroke="#4d3d28" stroke-width="2" stroke-dasharray="6,4"/>
+      <polygon points="100,145 118,95 148,95 166,145" fill="none" stroke="#3b4d36" stroke-width="2.5"/>
+      <polygon points="118,95 126,52 140,52 148,95" fill="none" stroke="#3b4d36" stroke-width="2.2"/>
+      <polygon points="126,52 129,20 137,20 140,52" fill="none" stroke="#3b4d36" stroke-width="2"/>
+      <circle cx="133" cy="14" r="5" fill="#6be072" stroke="#000" stroke-width="1.4"/>
+      <rect x="210" y="22" width="286" height="122" rx="3" fill="#ebe2c8" stroke="#6d593c" stroke-width="1.6"/>
+      <text x="224" y="46" font-family="monospace" font-size="12.5" font-weight="bold" fill="#000">PAPEL DE MARCAÇÃO (TORRE)</text>
+      <text x="224" y="68" font-family="monospace" font-size="11" fill="#000">1. Saia para área aberta fora da cabana.</text>
+      <text x="224" y="88" font-family="monospace" font-size="11" fill="#000">2. Clique no papel abaixo para marcar a base.</text>
+      <text x="224" y="108" font-family="monospace" font-size="11" fill="#000">3. Construa em 3 partes (50 / 25 / 15 mad.).</text>
+      <text x="224" y="128" font-family="monospace" font-size="11" fill="#000">4. Leve o rádio ao topo e volte ao abrigo.</text>
+    </svg>`,
+    lines: [
+      'Clique no papel abaixo estando fora da cabana para posicionar a área base da Torre de Rádio no terreno à sua frente.',
+      'Depois segure [E] mirando na base para erguer os 3 níveis e instale o rádio no topo.',
+    ],
+  },
 ];
 
 export function createBookPickup(scene, woodMap = null) {
@@ -217,7 +238,7 @@ export class CraftBook {
   }
 }
 
-export function createBookOverlay(book) {
+export function createBookOverlay(book, { onPlaceTower = null, isTowerPlaced = () => false } = {}) {
   if (typeof document === 'undefined') return { sync() {} };
   const overlay = document.createElement('div');
   overlay.id = 'craft-book';
@@ -241,30 +262,58 @@ export function createBookOverlay(book) {
   const body = document.createElement('div');
   body.style.cssText = 'display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.45;min-height:130px;';
 
+  const actionBox = document.createElement('div');
+  actionBox.style.cssText = 'margin-top:8px;display:none;align-items:center;gap:10px;';
+  const actionBtn = document.createElement('button');
+  actionBtn.type = 'button';
+  actionBtn.style.cssText = 'background:#e8dec2;color:#000;border:2px dashed #4a3b26;padding:8px 14px;font:bold 13px monospace;cursor:pointer;box-shadow:2px 2px 0 #4a3b26;';
+  const actionNote = document.createElement('span');
+  actionNote.style.cssText = 'font-size:12px;color:#7a1f1a;font-weight:bold;';
+  actionBox.append(actionBtn, actionNote);
+
   const footer = document.createElement('div');
   footer.style.cssText = 'margin-top:14px;padding-top:10px;border-top:1px solid #9d8b6e;display:flex;justify-content:space-between;font-size:12px;color:#000;';
   footer.textContent = '[A / D] Mudar página  ·  [Tab / G / Esc] Fechar guia';
 
-  card.append(header, svgBox, body, footer);
+  card.append(header, svgBox, body, actionBox, footer);
   overlay.append(card);
   document.body.append(overlay);
 
-  return {
-    sync() {
-      overlay.hidden = !book.open;
-      overlay.style.display = book.open ? 'flex' : 'none';
-      if (!book.open) return;
-      const page = book.current();
-      title.textContent = page.title;
-      pageNum.textContent = `Página ${book.page + 1}/${BOOK_PAGES.length}`;
-      svgBox.innerHTML = page.svg ?? '';
-      body.replaceChildren(...page.lines.map((line) => {
-        const p = document.createElement('p');
-        p.style.margin = '0';
-        p.style.color = '#000';
-        p.textContent = line;
-        return p;
-      }));
-    },
+  const sync = () => {
+    overlay.hidden = !book.open;
+    overlay.style.display = book.open ? 'flex' : 'none';
+    if (!book.open) return;
+    const page = book.current();
+    title.textContent = page.title;
+    pageNum.textContent = `Página ${book.page + 1}/${BOOK_PAGES.length}`;
+    svgBox.innerHTML = page.svg ?? '';
+    body.replaceChildren(...page.lines.map((line) => {
+      const p = document.createElement('p');
+      p.style.margin = '0';
+      p.style.color = '#000';
+      p.textContent = line;
+      return p;
+    }));
+    const showTowerAction = page.action === 'placeTower' && typeof onPlaceTower === 'function';
+    actionBox.style.display = showTowerAction ? 'flex' : 'none';
+    if (showTowerAction) {
+      const placed = isTowerPlaced();
+      actionBtn.disabled = placed;
+      actionBtn.textContent = placed ? '✓ Área base da torre posicionada' : '📄 Usar papel: Posicionar base da torre';
+      actionBtn.style.opacity = placed ? '0.6' : '1';
+      actionNote.textContent = '';
+    }
   };
+
+  actionBtn.addEventListener('click', () => {
+    if (!onPlaceTower) return;
+    const ok = onPlaceTower();
+    if (!ok && !isTowerPlaced()) {
+      actionNote.textContent = 'Saia para fora da cabana para marcar a base!';
+    } else {
+      sync();
+    }
+  });
+
+  return { sync };
 }
