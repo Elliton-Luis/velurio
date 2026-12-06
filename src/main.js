@@ -38,6 +38,7 @@ import { createGenerator } from './generator.js';
 import { createRadioTower, stepTowerClimb, TOWER_COST } from './tower.js';
 import { createForestLoot, createWallPainting } from './forest_loot.js';
 import { createFlashlightSystem } from './flashlight.js';
+import { createDeathSequence } from './death_anim.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -309,6 +310,7 @@ boxes.push(...tower.colliders);
 const forestLoot = createForestLoot(exterior, exterior.userData.forest, materials.wood.map, materials.tv.map);
 const wallPainting = createWallPainting(scene, materials.wood.map, materials.tv.map);
 const flashlight = createFlashlightSystem(scene, camera, materials.tv.map);
+const deathSequence = createDeathSequence();
 const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
@@ -826,13 +828,20 @@ function frame(now) {
       accumulator -= 1 / 60;
     }
   } else accumulator = 0;
-  cameraTarget.set(player.x, occupiedSeat ? 1.2 : fridge.occupied ? 1.32 : player.y + (player.eyeHeight ?? PLAYER.eyeHeight), fridge.occupied ? player.z + .08 : player.z);
-  if (easingCamera || fridge.phase === 'entering_step' || fridge.phase === 'exiting_step') {
-    camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 10));
-    if (camera.position.distanceToSquared(cameraTarget) < .0001) easingCamera = false;
-  } else camera.position.copy(cameraTarget);
-  viewKick *= Math.exp(-dt * 8);
-  camera.rotation.set(Math.min(1.55, player.pitch + viewKick + statusFrame.tremorY), player.yaw + statusFrame.tremorX, 0);
+  if (deathSequence.active) {
+    shotgunView.visible = axeView.visible = hammerView.visible = knifeView.visible = false;
+    if (deathSequence.step(dt, camera, exterior.userData.wolf, exterior.userData.monster)) {
+      deathScreen.hidden = false;
+    }
+  } else {
+    cameraTarget.set(player.x, occupiedSeat ? 1.2 : fridge.occupied ? 1.32 : player.y + (player.eyeHeight ?? PLAYER.eyeHeight), fridge.occupied ? player.z + .08 : player.z);
+    if (easingCamera || fridge.phase === 'entering_step' || fridge.phase === 'exiting_step') {
+      camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 10));
+      if (camera.position.distanceToSquared(cameraTarget) < .0001) easingCamera = false;
+    } else camera.position.copy(cameraTarget);
+    viewKick *= Math.exp(-dt * 8);
+    camera.rotation.set(Math.min(1.55, player.pitch + viewKick + statusFrame.tremorY), player.yaw + statusFrame.tremorX, 0);
+  }
   if (activeWeapon === 'axe' && axe.owned) {
     updateAxeModel(axeView, axe.swingProgress, axe.swinging, blocking);
     const label = shotgun.owned ? 'MACHADO  ·  [1] ESCOPETA' : 'MACHADO';
@@ -1035,14 +1044,16 @@ function frame(now) {
       if (!cheats.godMode && !fridge.occupied && monsterCanReachPlayer(monster, player, disguised) &&
           canSeeTreeMonster(camera, monster, scene, false)) {
         playerDead = true;
-        deathScreen.hidden = false;
+        deathSequence.start('tree', player, wolf, monster);
+        shotgunEffects.sound('wood');
         document.exitPointerLock();
       }
     }
     updateWolf(wolf, player, dt, moonAngry, disguised);
     if (!cheats.godMode && !fridge.occupied && wolfCanReachPlayer(wolf, player, disguised)) {
       playerDead = true;
-      deathScreen.hidden = false;
+      deathSequence.start('wolf', player, wolf, monster);
+      shotgunEffects.sound('shot');
       document.exitPointerLock();
     }
   }
