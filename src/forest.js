@@ -147,13 +147,20 @@ export function createForest(parent) {
   return { trees, batches, fallenGroup, fallenTrees: [], last: null, colliders: [], texture: material.map, parent };
 }
 
-function buildCarvedTrunkGeometry(depth = .88) {
+const CHOP_DEPTHS = [0, .20, .35, .50, .65, .80, .94];
+const CHOP_HALF_HEIGHTS = [0, .10, .13, .16, .19, .22, .25];
+const carvedTrunkCache = new Map();
+
+function buildCarvedTrunkGeometry(frontStage = 6, backStage = 0) {
   const raw = new THREE.CylinderGeometry(.14, .28, 4.05, 8, 20).toNonIndexed();
   remapAtlasUv(raw, 'bark');
   const rawPos = raw.getAttribute('position');
   const rawUv = raw.getAttribute('uv');
   const cutLocalY = -.95;
-  const halfH = .2;
+  const frontDepth = CHOP_DEPTHS[frontStage] ?? 0;
+  const frontHalfH = CHOP_HALF_HEIGHTS[frontStage] ?? 0;
+  const backDepth = CHOP_DEPTHS[backStage] ?? 0;
+  const backHalfH = CHOP_HALF_HEIGHTS[backStage] ?? 0;
 
   const barkPos = [];
   const barkUv = [];
@@ -169,10 +176,16 @@ function buildCarvedTrunkGeometry(depth = .88) {
       const y = rawPos.getY(idx);
       let z = rawPos.getZ(idx);
       const dy = Math.abs(y - cutLocalY);
-      if (z > .02 && dy < halfH) {
-        const t = 1 - dy / halfH;
+      if (z > .02 && frontStage > 0 && dy < frontHalfH) {
+        const t = 1 - dy / frontHalfH;
         if (t > .02) {
-          z *= 1 - depth * t;
+          z *= 1 - frontDepth * t;
+          displaced = true;
+        }
+      } else if (z < -.02 && backStage > 0 && dy < backHalfH) {
+        const t = 1 - dy / backHalfH;
+        if (t > .02) {
+          z *= 1 - backDepth * t;
           displaced = true;
         }
       }
@@ -198,6 +211,18 @@ function buildCarvedTrunkGeometry(depth = .88) {
   return geo;
 }
 
+function getCarvedTrunkGeometry(frontStage = 6, backStage = 0) {
+  const f = THREE.MathUtils.clamp(frontStage, 0, 6);
+  const b = THREE.MathUtils.clamp(backStage, 0, 6);
+  const key = `${f}:${b}`;
+  let geo = carvedTrunkCache.get(key);
+  if (!geo) {
+    geo = buildCarvedTrunkGeometry(f, b);
+    carvedTrunkCache.set(key, geo);
+  }
+  return geo;
+}
+
 function buildFallenTreeMesh(tree, forestTexture = null, showHole = true) {
   const group = new THREE.Group();
   const pivot = new THREE.Group();
@@ -209,8 +234,10 @@ function buildFallenTreeMesh(tree, forestTexture = null, showHole = true) {
   const leafMat = new THREE.MeshLambertMaterial({ color: leafColor, map: forestTexture, flatShading: true });
   const innerWoodMat = new THREE.MeshLambertMaterial({ color: 0xd6b482, flatShading: true });
 
-  // Tronco principal com entalhe em V de madeira clara exposta esculpido na geometria.
-  const trunkGeo = showHole ? buildCarvedTrunkGeometry(.88) : buildCarvedTrunkGeometry(.82);
+  // Tronco principal com entalhe em V progressivo de madeira clara exposta esculpido na geometria.
+  const frontStage = tree.chop ? Math.min(6, Math.round(tree.chop.sideA / 11)) : (showHole ? 6 : 1);
+  const backStage = tree.chop ? Math.min(6, Math.round(tree.chop.sideB / 11)) : 0;
+  const trunkGeo = getCarvedTrunkGeometry(frontStage, backStage);
   const trunk = new THREE.Mesh(trunkGeo, [barkMat, innerWoodMat]);
   trunk.position.y = 1.95;
   trunk.userData.attachImpact = true;
@@ -251,6 +278,7 @@ function buildFallenTreeMesh(tree, forestTexture = null, showHole = true) {
 
   group.scale.setScalar(tree.scale);
   group.userData.fallArm = fallArm;
+  group.userData.trunk = trunk;
   group.userData.tree = tree;
   return group;
 }
@@ -344,15 +372,23 @@ export function chopTree(forest, tree, hit, direction, onHit = () => {}) {
 
   const holeY = THREE.MathUtils.clamp((hit?.point?.y ?? 1.2) / tree.scale, .35, 3.2);
   if (!tree.chop) {
-    tree.chop = { holeY, primaryDir: hitDir.clone(), sideA: 0, sideB: 0, variant: 1 };
+    tree.chop = { holeY, primaryDir: hitDir.clone(), sideA: 0, sideB: 0, hits: 0, variant: 1 };
     tree.chopped = true;
     tree.choppedMesh = buildStandingChoppedTree(forest, tree, holeY, tree.chop.primaryDir, onHit);
     if (forest.last) updateForest(forest, forest.last, true);
   }
 
   const dot = hitDir.dot(tree.chop.primaryDir);
-  if (dot >= 0) tree.chop.sideA = Math.min(100, tree.chop.sideA + 25);
-  else tree.chop.sideB = Math.min(100, tree.chop.sideB + 25);
+  if (dot >= 0) tree.chop.sideA = Math.min(100, tree.chop.sideA + 11);
+  else tree.chop.sideB = Math.min(100, tree.chop.sideB + 11);
+  tree.chop.hits = (tree.chop.hits ?? 0) + 1;
+  tree.chop.stage = Math.min(6, tree.chop.hits);
+  tree.chop.variant = tree.chop.stage;
+  if (tree.choppedMesh?.userData.trunk) {
+    const frontStage = Math.min(6, Math.round(tree.chop.sideA / 11));
+    const backStage = Math.min(6, Math.round(tree.chop.sideB / 11));
+    tree.choppedMesh.userData.trunk.geometry = getCarvedTrunkGeometry(frontStage, backStage);
+  }
 
   onHit('wood');
 

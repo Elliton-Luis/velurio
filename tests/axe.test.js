@@ -95,7 +95,7 @@ test('machado deixa listra de corte e interage com objetos destrutíveis', () =>
   assert.equal(sofa.hits, 1);
 });
 
-test('corte na árvore cria buraco visível e derruba para o lado oposto (>70%) ou para trás (dois lados)', () => {
+test('corte na árvore cria buraco visível em 6 estágios e derruba no 7º golpe', () => {
   const scene = new THREE.Scene();
   const exterior = createExterior(scene);
   const forest = exterior.userData.forest;
@@ -106,17 +106,23 @@ test('corte na árvore cria buraco visível e derruba para o lado oposto (>70%) 
   const treeA = forest.trees[batch.userData.treeIndices[0]];
   const treeB = forest.trees[batch.userData.treeIndices[1]];
 
-  // Árvore A: 1º e 2º cortes (<70%) mantêm entalhe em V (variante 1) sem derrubar; 3º corte (>70%) derruba em ângulo de 90°.
+  // Árvore A: golpes 1..6 progridem por estágios visuais distintos sem derrubar; 7º golpe derruba em ângulo de 90°.
   batch.userData.onAxeHit({ instanceId: 0, point: new THREE.Vector3(treeA.x, 1.2, treeA.z) }, new THREE.Vector3(0, 0, -1));
   assert.equal(treeA.chopped, true);
   assert.equal(treeA.chop.variant, 1);
   assert.ok(!treeA.fallen);
 
-  treeA.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
-    { point: new THREE.Vector3(treeA.x, 1.2, treeA.z) },
-    new THREE.Vector3(0, 0, -1),
-  );
-  assert.ok(!treeA.fallen);
+  const seenGeometries = new Set([treeA.choppedMesh.userData.trunk.geometry]);
+  for (let hit = 2; hit <= 6; hit++) {
+    treeA.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
+      { point: new THREE.Vector3(treeA.x, 1.2, treeA.z) },
+      new THREE.Vector3(0, 0, -1),
+    );
+    assert.equal(treeA.chop.variant, hit);
+    assert.ok(!treeA.fallen);
+    seenGeometries.add(treeA.choppedMesh.userData.trunk.geometry);
+  }
+  assert.equal(seenGeometries.size, 6);
 
   treeA.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
     { point: new THREE.Vector3(treeA.x, 1.2, treeA.z) },
@@ -127,16 +133,18 @@ test('corte na árvore cria buraco visível e derruba para o lado oposto (>70%) 
   // Corte foi na frente (+Z), então cai para o lado oposto (-Z -> fallAngle = Math.PI).
   assert.ok(Math.abs(Math.abs(treeA.fallAngle) - Math.PI) < 1e-5);
 
-  // Árvore B: 3 golpes distribuídos dos dois lados derrubam para trás.
+  // Árvore B: 7 golpes distribuídos dos dois lados derrubam para trás.
   treeB.chop = null;
   const idxB = batch.userData.treeIndices.indexOf(forest.trees.indexOf(treeB));
   batch.userData.onAxeHit({ instanceId: idxB, point: new THREE.Vector3(treeB.x, 1.2, treeB.z) }, new THREE.Vector3(0, 0, -1));
   assert.ok(!treeB.fallen);
-  treeB.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
-    { point: new THREE.Vector3(treeB.x, 1.2, treeB.z) },
-    new THREE.Vector3(0, 0, 1),
-  );
-  assert.ok(!treeB.fallen);
+  for (let hit = 2; hit <= 6; hit++) {
+    treeB.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
+      { point: new THREE.Vector3(treeB.x, 1.2, treeB.z) },
+      new THREE.Vector3(0, 0, 1),
+    );
+    assert.ok(!treeB.fallen);
+  }
   treeB.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
     { point: new THREE.Vector3(treeB.x, 1.2, treeB.z) },
     new THREE.Vector3(0, 0, 1),
