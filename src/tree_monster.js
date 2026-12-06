@@ -45,9 +45,9 @@ export function createTreeMonster(parent, texture = null) {
     }
   }
   // Fenda vertical na frente do torso, cercada por dentes pequenos e irregulares.
-  const maw = piece(new THREE.PlaneGeometry(.32, 1.08), mouth, 0, 3.13, .285);
+  const maw = piece(new THREE.PlaneGeometry(.34, 1.1), mouth, 0, 3.13, .29);
   maw.name = 'tree_monster_mouth';
-  maw.userData.onShot = () => {
+  const killMonster = () => {
     if (monster.userData.dead || monster.userData.graceRemaining > 0) return;
     monster.userData.dead = true;
     monster.userData.fallProgress = 0;
@@ -55,6 +55,7 @@ export function createTreeMonster(parent, texture = null) {
     monster.userData.woodAvailable = 0;
     monster.userData.target = null;
   };
+  maw.userData.onShot = killMonster;
   const onDeadAxeHit = () => {
     if (!monster.userData.dead || (monster.userData.fallProgress ?? 0) < 1) return;
     if ((monster.userData.woodHits ?? 0) >= 1) return;
@@ -70,7 +71,9 @@ export function createTreeMonster(parent, texture = null) {
     if (child !== maw) child.userData.onAxeHit = onDeadAxeHit;
   }
   for (let i = 0; i < 6; i++) for (const side of [-1, 1]) {
-    piece(new THREE.ConeGeometry(.052, .15, 4), teeth, side * .115, 2.69 + i * .18, .294, side * Math.PI / 2);
+    const tooth = piece(new THREE.ConeGeometry(.052, .15, 4), teeth, side * .115, 2.69 + i * .18, .294, side * Math.PI / 2);
+    tooth.userData.onShot = killMonster;
+    tooth.userData.onAxeHit = onDeadAxeHit;
   }
   monster.visible = false;
   parent.add(monster);

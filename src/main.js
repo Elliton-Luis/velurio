@@ -875,15 +875,19 @@ function frame(now) {
     document.exitPointerLock();
   }
   const monster = exterior.userData.monster;
-  if (!playerDead && !monster.userData.dead && document.pointerLockElement === renderer.domElement) {
-    updateMonsterLight(monster, generator.running && lightOn && !lampState.broken, dt);
-    const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
-    updateTreeMonster(monster, camera.position, dt, observed);
-    if (!cheats.godMode && !fridge.occupied && monsterCanReachPlayer(monster, player) &&
-        canSeeTreeMonster(camera, monster, scene, false)) {
-      playerDead = true;
-      deathScreen.hidden = false;
-      document.exitPointerLock();
+  if (!playerDead && document.pointerLockElement === renderer.domElement) {
+    if (monster.userData.dead) {
+      updateTreeMonster(monster, camera.position, dt, false);
+    } else {
+      updateMonsterLight(monster, generator.running && lightOn && !lampState.broken, dt);
+      const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
+      updateTreeMonster(monster, camera.position, dt, observed);
+      if (!cheats.godMode && !fridge.occupied && monsterCanReachPlayer(monster, player) &&
+          canSeeTreeMonster(camera, monster, scene, false)) {
+        playerDead = true;
+        deathScreen.hidden = false;
+        document.exitPointerLock();
+      }
     }
   }
   renderer.render(scene, camera);
