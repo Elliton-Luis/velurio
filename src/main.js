@@ -505,7 +505,7 @@ function frame(now) {
               : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`
             : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? (barricades.door.boards.length ? 'Porta barricada' : '[E] Abrir / fechar porta') : '';
   if (document.pointerLockElement === renderer.domElement && opening && !fridge.occupied && !occupiedSeat) {
-    prompt += `${prompt ? '\n' : ''}[B] Barricar ${opening.label} (${opening.boards.length}/3) · [N] Retirar tábua`;
+    prompt += `${prompt ? '\n' : ''}[B] Barricar ${opening.label} (${opening.boards.length}/${opening.maxBoards}) · [N] Retirar tábua`;
   }
   if (document.pointerLockElement === renderer.domElement && !radioState.broken && (nearRadio || radioCarried)) {
     prompt += `${prompt ? '\n' : ''}[V] ${radioCarried ? 'Soltar' : 'Pegar'} rádio · [T] Ligar / desligar`;

@@ -43,9 +43,9 @@ export function collectWood(inventory, tree) {
 export function createBarricades(scene, texture, onNoise = () => {}) {
   const material = new THREE.MeshLambertMaterial({ color: 0xa49478, map: texture, flatShading: true });
   const openings = [
-    { id: 'door', label: 'porta', x: 2.9, z: 3.82, width: 1.5, angle: 0 },
-    { id: 'rear', label: 'janela do fundo', x: 3, z: -3.8, width: 2.65, angle: 0 },
-    { id: 'side', label: 'janela lateral', x: -4.8, z: -.6, width: 2.45, angle: Math.PI / 2 },
+    { id: 'door', label: 'porta', x: 2.9, z: 3.82, width: 1.5, angle: 0, maxBoards: 3, baseY: .9, stepY: .48 },
+    { id: 'rear', label: 'janela do fundo', x: 3, z: -3.8, width: 2.65, angle: 0, maxBoards: 5, baseY: 1.24, stepY: .35 },
+    { id: 'side', label: 'janela lateral', x: -4.8, z: -.6, width: 2.45, angle: Math.PI / 2, maxBoards: 5, baseY: 1.24, stepY: .35 },
   ];
   for (const opening of openings) opening.boards = [];
   const nearest = (player, camera) => {
@@ -70,11 +70,12 @@ export function createBarricades(scene, texture, onNoise = () => {}) {
     return true;
   };
   const build = (opening, inventory, door) => {
-    if (!opening || inventory.wood < 1 || opening.boards.length >= 3 ||
+    if (!opening || inventory.wood < 1 || opening.boards.length >= opening.maxBoards ||
         (opening.id === 'door' && (door.angle > .05 || door.target > .05))) return false;
     const board = new THREE.Mesh(new THREE.BoxGeometry(opening.width, .22, .1), material);
-    const slot = [0, 1, 2].find((level) => !opening.boards.some((item) => item.userData.slot === level));
-    board.position.set(opening.x, .9 + slot * .48, opening.z);
+    let slot = 0;
+    while (slot < opening.maxBoards && opening.boards.some((item) => item.userData.slot === slot)) slot++;
+    board.position.set(opening.x, opening.baseY + slot * opening.stepY, opening.z);
     board.rotation.y = opening.angle;
     board.userData.durability = 2;
     board.userData.slot = slot;

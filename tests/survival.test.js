@@ -50,6 +50,13 @@ test('árvore caída precisa ser cortada e a madeira pode ser carregada e usada'
   assert.equal(barricades.side.boards.length, 1);
   assert.equal(barricades.build(barricades.side, inventory, door), true);
   assert.deepEqual(barricades.side.boards.map((board) => board.userData.slot).sort(), [0, 1]);
+  inventory.wood = 4;
+  assert.equal(barricades.build(barricades.side, inventory, door), true);
+  assert.equal(barricades.build(barricades.side, inventory, door), true);
+  assert.equal(barricades.build(barricades.side, inventory, door), true);
+  assert.equal(barricades.side.boards.length, 5);
+  inventory.wood = 1;
+  assert.equal(barricades.build(barricades.side, inventory, door), false);
 });
 
 test('criatura investiga barulho dentro da casa e ataca entrada barricada', () => {
