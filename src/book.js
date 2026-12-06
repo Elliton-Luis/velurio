@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const BOOK_POS = { x: 2.55, y: .83, z: -.55, reach: 1.8 };
+export const BOOK_POS = { x: 2.45, y: .83, z: .18, reach: 1.8 };
 
 export const BOOK_PAGES = [
   {
