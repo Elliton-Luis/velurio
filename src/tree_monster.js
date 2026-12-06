@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { nearestWrappedPosition, wrapCoordinate } from './forest.js';
 
-export const MONSTER_GRACE_SECONDS = 120;
+export const MONSTER_GRACE_SECONDS = 600;
 
 export function createTreeMonster(parent, texture = null) {
   const monster = new THREE.Group();
@@ -10,7 +10,7 @@ export function createTreeMonster(parent, texture = null) {
   const cover = parent.userData.forest?.trees.find(({ x, z }) => z < -10 && Math.hypot(x, z) > 17 && Math.hypot(x, z) < 23);
   monster.userData.worldPosition = cover ? { x: cover.x + .9, z: cover.z + .7 } : { x: 13, z: -16 };
   monster.userData.hear = (position, kind = 'noise') => {
-    if (monster.userData.dead) return;
+    if (monster.userData.dead || monster.userData.graceRemaining > 0) return;
     monster.userData.target = { x: wrapCoordinate(position.x), z: wrapCoordinate(position.z) };
     monster.userData.targetKind = kind;
   };
@@ -48,7 +48,7 @@ export function createTreeMonster(parent, texture = null) {
   const maw = piece(new THREE.PlaneGeometry(.32, 1.08), mouth, 0, 3.13, .285);
   maw.name = 'tree_monster_mouth';
   maw.userData.onShot = () => {
-    if (monster.userData.dead) return;
+    if (monster.userData.dead || monster.userData.graceRemaining > 0) return;
     monster.userData.dead = true;
     monster.userData.target = null;
     monster.rotation.z = Math.PI / 2;
@@ -59,6 +59,7 @@ export function createTreeMonster(parent, texture = null) {
   for (let i = 0; i < 6; i++) for (const side of [-1, 1]) {
     piece(new THREE.ConeGeometry(.052, .15, 4), teeth, side * .115, 2.69 + i * .18, .294, side * Math.PI / 2);
   }
+  monster.visible = false;
   parent.add(monster);
   return monster;
 }
@@ -116,7 +117,7 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
   }
   const position = nearestWrappedPosition(current, cameraPosition);
   monster.position.set(position.x, 0, position.z);
-  monster.visible = Math.hypot(position.x - cameraPosition.x, position.z - cameraPosition.z) < 52;
+  monster.visible = state.graceRemaining <= 0 && Math.hypot(position.x - cameraPosition.x, position.z - cameraPosition.z) < 52;
   if (!observed && dt > 0) monster.rotation.y = Math.atan2(cameraPosition.x - position.x, cameraPosition.z - position.z);
   state.walkTime = (state.walkTime ?? 0) + (moving ? dt : 0);
   monster.rotation.z = moving ? Math.sin(state.walkTime * 2.5) * .025 : 0;

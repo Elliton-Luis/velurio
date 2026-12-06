@@ -6,16 +6,22 @@ import { fellTree } from '../src/forest.js';
 import { ShotgunEffects } from '../src/shotgun_effects.js';
 import { canSeeTreeMonster, createTreeMonster, MONSTER_GRACE_SECONDS, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from '../src/tree_monster.js';
 
-test('criatura espera durante os primeiros minutos ativos antes de investigar ou matar', () => {
+test('criatura não aparece nem investiga nos primeiros 10 minutos ativos', () => {
+  assert.equal(MONSTER_GRACE_SECONDS, 600);
   const monster = createTreeMonster(new THREE.Scene());
+  assert.equal(monster.visible, false);
   monster.userData.worldPosition = { x: 12, z: 14 };
   monster.userData.hear({ x: 20, z: 14 });
   const player = new THREE.Vector3(20, 1.6, 14);
   updateTreeMonster(monster, player, MONSTER_GRACE_SECONDS - 1);
+  assert.equal(monster.visible, false);
   assert.equal(monster.userData.worldPosition.x, 12);
   monster.position.set(20, 0, 14);
   assert.equal(monsterCanReachPlayer(monster, player), false);
   updateTreeMonster(monster, player, 2);
+  assert.equal(monster.visible, true);
+  monster.userData.hear({ x: 20, z: 14 });
+  updateTreeMonster(monster, player, 1);
   assert.ok(monster.userData.worldPosition.x > 12);
   monster.position.set(20, 0, 14);
   assert.equal(monsterCanReachPlayer(monster, player), true);
