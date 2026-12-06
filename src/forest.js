@@ -269,6 +269,7 @@ function buildFallenTreeMesh(tree, forestTexture = null, showHole = true) {
   stumpTop.position.y = .122;
   stump.add(stumpTop);
   group.add(stump);
+  group.userData.stump = stump;
 
   // Orienta o pivô na direção da queda.
   pivot.rotation.y = tree.fallAngle ?? 0;
@@ -328,6 +329,23 @@ export function fellTree(forest, tree, holeY = 1.4, fallAngle = 0) {
   for (const part of fallArm.children) {
     part.userData.onAxeHit = cutFallenTree;
     part.userData.skipAxeMark = true;
+  }
+  const stump = mesh.userData.stump;
+  if (stump) {
+    const breakStump = () => {
+      if (stump.userData.destroyed) return;
+      stump.userData.destroyed = true;
+      stump.visible = false;
+      stump.traverse((c) => { c.userData.shotgunIgnore = true; });
+      forest.onHit?.('wood');
+      forest.onStump?.(tree);
+    };
+    stump.userData.onAxeHit = breakStump;
+    stump.userData.skipAxeMark = true;
+    for (const c of stump.children) {
+      c.userData.onAxeHit = breakStump;
+      c.userData.skipAxeMark = true;
+    }
   }
   forest.fallenGroup.add(mesh);
   forest.fallenTrees.push(tree);
@@ -421,9 +439,10 @@ export function scrapeTreeWax(forest, tree, _hit, _direction, onHit = () => {}, 
   return true;
 }
 
-export function makeBreakableForest(forest, onHit = () => {}, onWax = () => {}) {
+export function makeBreakableForest(forest, onHit = () => {}, onWax = () => {}, onStump = () => {}) {
   forest.onHit = onHit;
   forest.onWax = onWax;
+  forest.onStump = onStump;
   for (const batch of forest.batches.flat()) {
     batch.userData.skipDefaultImpact = true;
     batch.userData.onShot = (hit, pellet) => {

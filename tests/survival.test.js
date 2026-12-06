@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createExterior } from '../src/exterior.js';
-import { fellTree, stepFallenTrees, updateForest } from '../src/forest.js';
+import { fellTree, makeBreakableForest, stepFallenTrees, updateForest } from '../src/forest.js';
 import { collectDroppedWood, collectWood, createBarricades, dropWood, nearestDroppedWood, nearestWood, WOOD_CAPACITY } from '../src/survival.js';
 import { createGenerator } from '../src/generator.js';
 import { createTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from '../src/tree_monster.js';
@@ -24,6 +24,17 @@ test('árvore caída precisa ser cortada e a madeira pode ser carregada e usada'
   assert.equal(trunk.visible, false);
   assert.equal(tree.fallenMesh.userData.fallArm.children.filter((part) => part.visible).length, 3);
   assert.equal(nearestWood(forest, { x: tree.x, z: tree.z + 3 * tree.scale }), tree);
+
+  // Machado destrói o cotoco da árvore e rende madeira extra.
+  let stumpWood = 0;
+  makeBreakableForest(forest, () => {}, () => {}, () => { stumpWood++; });
+  const stumpTree = forest.trees[1];
+  fellTree(forest, stumpTree, 1.4, 0);
+  const stump = stumpTree.fallenMesh.userData.stump;
+  assert.equal(stump.visible, true);
+  stump.userData.onAxeHit();
+  assert.equal(stump.visible, false);
+  assert.equal(stumpWood, 1);
   const inventory = { wood: 0 };
   for (let i = 0; i < WOOD_CAPACITY; i++) assert.equal(collectWood(inventory, tree), true);
   assert.equal(collectWood(inventory, tree), false);

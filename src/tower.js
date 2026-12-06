@@ -152,22 +152,39 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
     signalRemaining: 0,
     rescued: false,
     builtHeight() {
-      if (this.wood >= 75) return TOWER_HEIGHT;
-      if (this.wood >= 50) return 8.4;
-      if (this.wood >= 25) return 4.2;
+      if (this.wood >= 90) return TOWER_HEIGHT;
+      if (this.wood >= 75) return 8.4;
+      if (this.wood >= 50) return 4.2;
       return 0;
     },
-    addWood(inventory) {
-      if (this.complete || totalWood(inventory) < 1) return false;
+    requiredLevel() {
+      if (this.wood < 50) return { part: 1, minY: 0, maxY: 3.5, targetWood: 50, label: 'Base (chão)' };
+      if (this.wood < 75) return { part: 2, minY: 3.8, maxY: 8.0, targetWood: 75, label: 'Nível 1 (escada)' };
+      return { part: 3, minY: 8.0, maxY: 13.0, targetWood: 90, label: 'Nível 2 (topo)' };
+    },
+    canBuildAtHeight(player) {
+      if (!player || player.y === undefined) return true;
+      const req = this.requiredLevel();
+      return player.y >= req.minY && player.y <= req.maxY;
+    },
+    addWood(inventory, player = null) {
+      if (this.complete || totalWood(inventory) < 1 || !this.canBuildAtHeight(player)) return false;
       if ((inventory.darkWood ?? 0) > 0) inventory.darkWood--;
       else inventory.wood--;
       this.wood++;
-      const stage = Math.min(segments.length - 1, Math.floor((this.wood - 1) / TOWER_STAGE_COST));
-      if (segments[stage]) segments[stage].visible = true;
 
-      if (this.wood === 25 && !colliders.includes(platformColliders[0])) colliders.push(platformColliders[0]);
-      if (this.wood === 50 && !colliders.includes(platformColliders[1])) colliders.push(platformColliders[1]);
-      if (this.wood === 75 && !colliders.includes(platformColliders[2])) colliders.push(platformColliders[2]);
+      // Parte 1 (1..50): estágios 0..4 | Parte 2 (51..75): estágios 5..9 | Parte 3 (76..90): estágios 10..17.
+      let stage = 0;
+      if (this.wood <= 50) stage = Math.min(4, Math.floor((this.wood - 1) / 10));
+      else if (this.wood <= 75) stage = 5 + Math.min(4, Math.floor((this.wood - 51) / 5));
+      else stage = 10 + Math.min(7, Math.floor(((this.wood - 76) * 8) / 15));
+      for (let i = 0; i <= stage; i++) {
+        if (segments[i]) segments[i].visible = true;
+      }
+
+      if (this.wood >= 50 && !colliders.includes(platformColliders[0])) colliders.push(platformColliders[0]);
+      if (this.wood >= 75 && !colliders.includes(platformColliders[1])) colliders.push(platformColliders[1]);
+      if (this.wood >= 90 && !colliders.includes(platformColliders[2])) colliders.push(platformColliders[2]);
 
       if (this.wood >= TOWER_COST) {
         this.complete = true;

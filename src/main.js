@@ -198,6 +198,9 @@ makeBreakableForest(
   exterior.userData.forest,
   (sound) => shotgunEffects.sound(sound),
   () => { inventory.wax++; },
+  () => {
+    if (totalWood(inventory) < WOOD_CAPACITY) inventory.wood++;
+  },
 );
 const lightSources = createLightSourceSystem(scene, materials.wood.map);
 for (const post of exterior.userData.streetlights) makeBreakablePost(post, boxes, (sound) => shotgunEffects.sound(sound));
@@ -451,7 +454,7 @@ document.addEventListener('keydown', (event) => {
       } else if (aimed.kind === 'generator' && generator.addWood(inventory)) {
         shotgunEffects.sound('wood');
       } else if (aimed.kind === 'tower') {
-        if (!tower.complete && tower.addWood(inventory)) shotgunEffects.sound('wood');
+        if (!tower.complete && tower.addWood(inventory, player)) shotgunEffects.sound('wood');
         else if (tower.complete && !tower.radioInstalled && radioCarried && player.y >= 11.5 && tower.installRadio(radioGroup, radioState)) {
           radioCarried = false;
           shotgunEffects.sound('metal');
@@ -791,7 +794,14 @@ function frame(now) {
       else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : (inventory.steel >= 1 && inventory.wood >= 1 ? '[E] Derreter aço (1 Aço + 1 Madeira)' : `Forja: precisa 1 Aço e 1 Madeira (tem ${inventory.steel} Aço, ${inventory.wood} Madeira)`);
       else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${totalWood(inventory) > 0 && generator.fuel <= 97 ? ' · [E] Abastecer com madeira' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
       else if (aimed.kind === 'tower') {
-        if (!tower.complete) prompt = `Torre do Rádio (${tower.wood}/${TOWER_COST})${totalWood(inventory) > 0 ? ' · [E] Adicionar madeira' : ' · Precisa de madeira'}`;
+        if (!tower.complete) {
+          const req = tower.requiredLevel();
+          if (!tower.canBuildAtHeight(player)) {
+            prompt = `Torre (${tower.wood}/${TOWER_COST}) · Suba para ${req.label} para continuar`;
+          } else {
+            prompt = `Torre Parte ${req.part}/3 (${tower.wood}/${req.targetWood})${totalWood(inventory) > 0 ? ' · [E] Adicionar madeira' : ' · Precisa de madeira'}`;
+          }
+        }
         else if (!tower.radioInstalled) prompt = !radioCarried ? 'Torre pronta! Traga o rádio ([V] no rádio)' : player.y >= 11.5 ? '[E] Instalar rádio no topo da torre' : 'Suba a escada até o topo para instalar o rádio';
         else prompt = tower.signalRemaining > 0 ? `Sinal enviado! Volte para o abrigo (${Math.ceil(tower.signalRemaining)}s)` : 'Entre no abrigo para concluir o resgate!';
       }
