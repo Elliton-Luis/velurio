@@ -34,7 +34,7 @@ export function setupCheats(ctx = {}) {
     if (shotgun) {
       shotgun.owned = true;
       shotgun.chambers = [true, true];
-      shotgun.reserve = 20;
+      shotgun.reserve = 999;
       if (shotgunPickup) shotgunPickup.visible = false;
     }
     if (axe) {
@@ -51,13 +51,14 @@ export function setupCheats(ctx = {}) {
     }
     if (inventory) {
       inventory.knife = true;
-      inventory.wood = WOOD_CAPACITY;
-      inventory.wax = Math.max(inventory.wax ?? 0, 10);
-      inventory.torches = Math.max(inventory.torches ?? 0, 5);
-      inventory.candles = Math.max(inventory.candles ?? 0, 5);
-      inventory.steel = Math.max(inventory.steel ?? 0, 10);
-      inventory.iron = Math.max(inventory.iron ?? 0, 10);
-      inventory.nails = Math.max(inventory.nails ?? 0, 20);
+      inventory.wood = 999;
+      inventory.darkWood = 999;
+      inventory.wax = 999;
+      inventory.torches = 999;
+      inventory.candles = 999;
+      inventory.steel = 999;
+      inventory.iron = 999;
+      inventory.nails = 999;
     }
     if (weaponHud) weaponHud.hidden = false;
     state.infiniteAmmo = true;
@@ -69,16 +70,17 @@ export function setupCheats(ctx = {}) {
     const { shotgun, inventory } = ctx;
     if (shotgun?.owned) {
       shotgun.chambers = [true, true];
-      shotgun.reserve = 20;
+      shotgun.reserve = 999;
     }
     if (inventory) {
-      inventory.wood = WOOD_CAPACITY;
-      inventory.wax = (inventory.wax ?? 0) + 5;
-      inventory.torches = (inventory.torches ?? 0) + 3;
-      inventory.candles = (inventory.candles ?? 0) + 3;
-      inventory.steel = (inventory.steel ?? 0) + 5;
-      inventory.iron = (inventory.iron ?? 0) + 5;
-      inventory.nails = (inventory.nails ?? 0) + 10;
+      inventory.wood = 999;
+      inventory.darkWood = 999;
+      inventory.wax = 999;
+      inventory.torches = 999;
+      inventory.candles = 999;
+      inventory.steel = 999;
+      inventory.iron = 999;
+      inventory.nails = 999;
     }
   };
 

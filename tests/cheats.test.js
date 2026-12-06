@@ -14,7 +14,7 @@ test('menu de cheats entrega todos os itens, permite voar e ativa modo invencív
   const hammerPickup = { visible: true };
   const book = { owned: false };
   const bookPickup = { visible: true };
-  const inventory = { wood: 0, steel: 0, iron: 0, nails: 0, knife: false };
+  const inventory = { wood: 0, darkWood: 0, wax: 0, torches: 0, candles: 0, steel: 0, iron: 0, nails: 0, knife: false };
   const weaponHud = { hidden: true };
   let active = null;
   let heard = false;
@@ -30,7 +30,7 @@ test('menu de cheats entrega todos os itens, permite voar e ativa modo invencív
   cheats.giveAllItems();
   assert.equal(shotgun.owned, true);
   assert.deepEqual(shotgun.chambers, [true, true]);
-  assert.equal(shotgun.reserve, 20);
+  assert.equal(shotgun.reserve, 999);
   assert.equal(shotgunPickup.visible, false);
   assert.equal(axe.owned, true);
   assert.equal(axeMount.userData.axeMesh.visible, false);
@@ -39,8 +39,14 @@ test('menu de cheats entrega todos os itens, permite voar e ativa modo invencív
   assert.equal(book.owned, true);
   assert.equal(bookPickup.visible, false);
   assert.equal(inventory.knife, true);
-  assert.equal(inventory.wood, WOOD_CAPACITY);
-  assert.ok(inventory.steel >= 10 && inventory.iron >= 10 && inventory.nails >= 20);
+  assert.equal(inventory.wood, 999);
+  assert.equal(inventory.darkWood, 999);
+  assert.equal(inventory.wax, 999);
+  assert.equal(inventory.torches, 999);
+  assert.equal(inventory.candles, 999);
+  assert.equal(inventory.steel, 999);
+  assert.equal(inventory.iron, 999);
+  assert.equal(inventory.nails, 999);
   assert.equal(weaponHud.hidden, false);
   assert.equal(active, 'shotgun');
 
