@@ -24,13 +24,13 @@ export function createFlashlightSystem(scene, camera, metalMap = null) {
 
   const pickup = makeFlashlightMesh();
   pickup.name = 'flashlight_pickup';
-  pickup.position.set(-2.15, .79, -3.35);
+  pickup.position.set(2.65, .842, .18);
   pickup.rotation.y = .45;
   scene.add(pickup);
 
   const batterySpots = [
-    { x: -.32, y: .79, z: -3.28, ry: .2 },
-    { x: 4.18, y: .52, z: -2.85, ry: -.5 },
+    { x: 2.95, y: .832, z: -.12, ry: .2 },
+    { x: 4.18, y: .024, z: -2.85, ry: -.5 },
   ];
   const batteryPickups = batterySpots.map((spot, idx) => {
     const g = new THREE.Group();
