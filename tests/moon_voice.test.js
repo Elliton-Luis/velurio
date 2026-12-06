@@ -11,8 +11,8 @@ test('a legenda acompanha a reprodução da fala e não sobrepõe disparos', asy
   voice.speak();
   assert.equal(plays, 1);
   assert.equal(audio.currentTime, 0);
-  assert.match(voice.caption, /Agora estarei observando você/);
-  assert.match(voice.caption, /I'll be watching you now/);
+  assert.match(voice.caption, /Seu pequeno filho da puta/);
+  assert.match(voice.caption, /You little son of a bitch/);
   await Promise.resolve();
   audio.paused = true;
   assert.equal(voice.caption, '');

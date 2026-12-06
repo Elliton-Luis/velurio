@@ -2,7 +2,7 @@ export function createMoonVoice(audio) {
   let pending = false;
   return {
     get caption() {
-      return !audio.paused && !audio.ended ? "I'll be watching you now.\nAgora estarei observando você." : '';
+      return !audio.paused && !audio.ended ? "You little son of a bitch!\nSeu pequeno filho da puta!" : '';
     },
     speak() {
       if (pending || !audio.paused) return;
