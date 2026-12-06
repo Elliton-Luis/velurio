@@ -22,6 +22,7 @@ import { AxeEffects } from './axe_effects.js';
 import { canUseFridge, closeFridge, createFridge, enterFridge, exitFridge, openFridge, stepFridge } from './fridge.js';
 import { createMoonVoice } from './moon_voice.js';
 import { canSeeTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from './tree_monster.js';
+import { updateWolf, wolfCanReachPlayer } from './wolf.js';
 import { collectDroppedWood, collectWood, createBarricades, dropWood, nearestDroppedWood, nearestUncutLog, nearestWood, totalWood, WOOD_CAPACITY } from './survival.js';
 import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.js';
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
@@ -243,6 +244,21 @@ exterior.userData.monster.userData.house = {
       blocked: () => barricades.side.boards.length > 0 || !sideWindow.broken,
       attack: () => { if (!barricades.damage(barricades.side) && !sideWindow.broken) sideGlass.userData.onShot(); else shotgunEffects.sound('wood'); } },
   ],
+};
+let wolfHowlCaptionTimer = 0;
+exterior.userData.wolf.userData.house = {
+  windowEntries: [
+    { outer: { x: 3, z: -4.8 }, inner: { x: 3, z: -2.9 },
+      breakGlass: () => { if (!rearWindow.broken) rearGlass.userData.onShot(); },
+      breakBarricade: () => { barricades.damage(barricades.rear); } },
+    { outer: { x: -5.8, z: -.6 }, inner: { x: -3.9, z: -.6 },
+      breakGlass: () => { if (!sideWindow.broken) sideGlass.userData.onShot(); },
+      breakBarricade: () => { barricades.damage(barricades.side); } },
+  ],
+};
+exterior.userData.wolf.userData.onHowl = () => {
+  wolfHowlCaptionTimer = 3.5;
+  shotgunEffects.sound('howl');
 };
 const fridge = createFridge(scene, materials.tv.map);
 boxes.push(fridge.collider);
@@ -888,7 +904,9 @@ function frame(now) {
   const tvCaption = stepTvBroadcast(tvBroadcast, dt, tvState.broken, camera.position, tvScreen.position, (sound) => shotgunEffects.sound(sound));
   const radioLoreCaption = stepRadioBroadcast(radioBroadcast, dt, radioState.broken, camera.position, radioCarried ? camera.position : radioPosition, voiceSample, (sound) => shotgunEffects.sound(sound));
   const radioCaption = (!voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '') || radioLoreCaption;
-  const caption = [moonVoice.caption, radioCaption, tvCaption].filter(Boolean).join('\n');
+  wolfHowlCaptionTimer = Math.max(0, wolfHowlCaptionTimer - dt);
+  const howlCaption = wolfHowlCaptionTimer > 0 ? '[Uivo do lobo à distância]' : '';
+  const caption = [moonVoice.caption, radioCaption, tvCaption, howlCaption].filter(Boolean).join('\n');
   if (subtitle.textContent !== caption) subtitle.textContent = caption;
   updateExteriorLOD(exterior, camera.position);
   if (!playerDead && !tower.rescued && tower.step(dt, player, fridge.occupied)) {
@@ -899,11 +917,12 @@ function frame(now) {
     document.exitPointerLock();
   }
   const monster = exterior.userData.monster;
+  const wolf = exterior.userData.wolf;
   if (!playerDead && document.pointerLockElement === renderer.domElement) {
+    const moonAngry = Boolean(moonMesh?.userData.anger);
     if (monster.userData.dead) {
       updateTreeMonster(monster, camera.position, dt, false);
     } else {
-      const moonAngry = Boolean(moonMesh?.userData.anger);
       updateMonsterLight(monster, generator.running && lightOn && !lampState.broken, dt, moonAngry ? 5.8 : 8.5);
       const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
       updateTreeMonster(monster, camera.position, dt, observed, moonAngry);
@@ -913,6 +932,12 @@ function frame(now) {
         deathScreen.hidden = false;
         document.exitPointerLock();
       }
+    }
+    updateWolf(wolf, player, dt, moonAngry);
+    if (!cheats.godMode && !fridge.occupied && wolfCanReachPlayer(wolf, player)) {
+      playerDead = true;
+      deathScreen.hidden = false;
+      document.exitPointerLock();
     }
   }
   renderer.render(scene, camera);

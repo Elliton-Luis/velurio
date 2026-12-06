@@ -89,6 +89,10 @@ export class ShotgunEffects {
       this.playMoonGrowl();
       return;
     }
+    if (kind === 'howl') {
+      this.playWolfHowl();
+      return;
+    }
     const duration = kind === 'shot' ? .24 : kind === 'static' ? .14 : kind === 'wood' ? .16 : kind === 'metal' ? .15 : .07;
     const buffer = this.audio.createBuffer(1, Math.floor(this.audio.sampleRate * duration), this.audio.sampleRate);
     const samples = buffer.getChannelData(0);
@@ -102,6 +106,30 @@ export class ShotgunEffects {
     gain.gain.value = kind === 'shot' ? .6 : kind === 'static' ? .07 : kind === 'wood' ? .28 : kind === 'metal' ? .24 : .16;
     source.connect(filter).connect(gain).connect(this.audio.destination);
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+    source.start();
+  }
+
+  playWolfHowl() {
+    const ctx = this.audio;
+    const duration = 2.6;
+    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duration), ctx.sampleRate);
+    const samples = buffer.getChannelData(0);
+    let phase = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / ctx.sampleRate;
+      const env = Math.min(1, t * 2.5) * Math.min(1, (duration - t) * 1.4);
+      const pitch = (t < .7 ? 240 + (t / .7) * 260 : 500 - ((t - .7) / (duration - .7)) * 270) + Math.sin(t * 26) * 12;
+      phase += (Math.PI * 2 * pitch) / ctx.sampleRate;
+      samples[i] = (Math.sin(phase) * .7 + Math.sin(phase * 2) * .22 + (Math.random() * 2 - 1) * .08) * env * .35;
+    }
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    source.buffer = buffer;
+    filter.type = 'bandpass';
+    filter.frequency.value = 650;
+    filter.Q.value = 1.4;
+    source.connect(filter).connect(ctx.destination);
+    source.onended = () => { source.disconnect(); filter.disconnect(); };
     source.start();
   }
 

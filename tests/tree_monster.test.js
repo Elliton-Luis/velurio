@@ -135,3 +135,24 @@ test('lua furiosa encerra espera inicial e deixa a criatura mais rápida e perse
   assert.equal(monster.visible, true);
   assert.ok(monster.userData.worldPosition.z > -15 + 1.0);
 });
+
+test('criatura entra pela janela quebrada e se aproxima até alcançar o jogador na casa', () => {
+  const scene = new THREE.Scene();
+  const monster = createTreeMonster(scene);
+  monster.userData.graceRemaining = 0;
+  monster.userData.worldPosition = { x: 3, z: -4.8 };
+  let glassBroken = false;
+  monster.userData.house = {
+    entries: [{
+      outer: { x: 3, z: -4.8 },
+      inner: { x: 3, z: -3.2 },
+      blocked: () => !glassBroken,
+      attack: () => { glassBroken = true; },
+    }],
+  };
+  const player = { x: 1.5, y: 0, z: 1.5 };
+  const camPos = new THREE.Vector3(player.x, 1.6, player.z);
+  for (let i = 0; i < 60; i++) updateTreeMonster(monster, camPos, .25, false);
+  assert.equal(glassBroken, true);
+  assert.equal(monsterCanReachPlayer(monster, player), true);
+});

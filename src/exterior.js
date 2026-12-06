@@ -3,6 +3,7 @@ import { createForest, updateForest, wrapCoordinate } from './forest.js';
 import { makeTexture } from './textures.js';
 import { createMoonEye } from './moon_eye.js';
 import { createTreeMonster, updateTreeMonster } from './tree_monster.js';
+import { createWolf } from './wolf.js';
 
 const angryMoonColor = new THREE.Color(0xe51414);
 const angryGlowColor = new THREE.Color(0xff1616);
@@ -84,6 +85,7 @@ export function createExterior(scene) {
 
   exterior.userData.forest = createForest(exterior);
   exterior.userData.monster = createTreeMonster(exterior, exterior.userData.forest.texture);
+  exterior.userData.wolf = createWolf(exterior, exterior.userData.forest.texture);
 
   const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe6ede4, map: makeTexture('moon'), fog: false }));
   moon.name = 'moon';

@@ -118,7 +118,8 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
   const dt = Math.max(0, delta - waiting);
   const current = state.worldPosition;
   let moving = false;
-  if (angry && !state.target && dt > 0 && !observed) {
+  const playerInside = Math.abs(cameraPosition.x) < 5 && Math.abs(cameraPosition.z) < 4;
+  if ((angry || (state.graceRemaining <= 0 && playerInside)) && !state.target && dt > 0 && !observed) {
     state.target = { x: wrapCoordinate(cameraPosition.x), z: wrapCoordinate(cameraPosition.z) };
   }
   if (state.target && dt > 0 && !observed) {
@@ -146,7 +147,7 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
     const dx = wrapCoordinate(target.x - current.x);
     const dz = wrapCoordinate(target.z - current.z);
     const distance = Math.hypot(dx, dz);
-    const stop = entry ? 0 : 4;
+    const stop = entry ? 0 : (insideTarget && !outside ? .5 : 4);
     if (!entry && distance <= stop) state.target = null;
     if (distance > stop + .01) {
       const step = Math.min(distance - stop, dt * (angry ? 1.25 : .7));
