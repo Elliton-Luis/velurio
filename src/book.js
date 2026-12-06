@@ -4,34 +4,40 @@ export const BOOK_POS = { x: 2.45, y: .83, z: .18, reach: 1.8 };
 
 export const BOOK_PAGES = [
   {
-    title: 'Guia de Campo — Madeira e Caixa',
-    svg: `<svg viewBox="0 0 460 120" width="100%" height="120" xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="2" width="456" height="116" fill="#dfd4b8" stroke="#6d5d43" stroke-width="2" rx="4"/>
-      <g stroke="#2a2219" stroke-width="2" fill="none">
-        <rect x="26" y="26" width="22" height="72" fill="#7a593c"/>
-        <polygon points="48,54 36,62 48,70" fill="#d9b988"/>
-        <polygon points="18,18 42,10 46,20 22,26" fill="#7c8480"/>
-        <line x1="34" y1="22" x2="18" y2="54" stroke="#5b3f28" stroke-width="3"/>
-      </g>
-      <text x="64" y="56" font-family="monospace" font-size="11" fill="#000">7 golpes</text>
-      <text x="64" y="72" font-family="monospace" font-size="11" fill="#000">derrubam</text>
-      <path d="M126 60 L150 60 M144 55 L150 60 L144 65" stroke="#3e4d37" stroke-width="2.5" fill="none"/>
-      <g stroke="#2a2219" stroke-width="2">
-        <rect x="164" y="48" width="58" height="14" fill="#9c7b54"/>
-        <rect x="164" y="66" width="58" height="14" fill="#b39268"/>
-      </g>
-      <text x="166" y="38" font-family="monospace" font-size="11" fill="#000">[E] Coletar</text>
-      <text x="166" y="98" font-family="monospace" font-size="11" fill="#000">[Q] Largar</text>
-      <path d="M236 60 L260 60 M254 55 L260 60 L254 65" stroke="#3e4d37" stroke-width="2.5" fill="none"/>
-      <g stroke="#2a2219" stroke-width="2">
-        <rect x="276" y="34" width="66" height="58" fill="#8e724d"/>
-        <line x1="276" y1="34" x2="342" y2="92"/>
-        <line x1="342" y1="34" x2="276" y2="92"/>
-        <rect x="274" y="30" width="70" height="8" fill="#6b5438"/>
-      </g>
-      <text x="354" y="48" font-family="monospace" font-size="11" fill="#000">[X] Caixa (2)</text>
-      <text x="354" y="65" font-family="monospace" font-size="11" fill="#000">[E] Guardar</text>
-      <text x="354" y="82" font-family="monospace" font-size="11" fill="#000">[N] Retirar</text>
+    title: 'Guia de Campo — Madeira, Cera e Luz',
+    svg: `<svg viewBox="0 0 520 165" width="100%" height="165" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <polygon points="54,18 28,64 80,64" fill="#3a523c" stroke="#000" stroke-width="1.8"/>
+      <polygon points="54,42 22,90 86,90" fill="#2f4531" stroke="#000" stroke-width="1.8"/>
+      <rect x="46" y="90" width="16" height="36" fill="#6f4f33" stroke="#000" stroke-width="1.8"/>
+      <polygon points="62,102 52,108 62,114" fill="#e6c896" stroke="#000" stroke-width="1.2"/>
+      <line x1="88" y1="88" x2="66" y2="106" stroke="#4d3420" stroke-width="3.5"/>
+      <polygon points="60,100 72,96 74,108 62,110" fill="#8b9396" stroke="#000" stroke-width="1.5"/>
+      <text x="14" y="142" font-family="monospace" font-size="11" font-weight="bold" fill="#000">7 golpes: derruba</text>
+      <text x="14" y="155" font-family="monospace" font-size="10.5" fill="#000">[E] Coleta 4 tábuas</text>
+
+      <rect x="180" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <rect x="200" y="24" width="22" height="92" fill="#6f4f33" stroke="#000" stroke-width="1.8"/>
+      <path d="M222,64 Q234,68 228,80 Q222,82 222,72 Z" fill="#e3c356" stroke="#000" stroke-width="1.4"/>
+      <line x1="252" y1="54" x2="230" y2="68" stroke="#4d3420" stroke-width="3"/>
+      <polygon points="222,70 236,62 239,69 224,74" fill="#b4bcc0" stroke="#000" stroke-width="1.4"/>
+      <rect x="274" y="64" width="16" height="38" fill="#efe6ca" stroke="#000" stroke-width="1.6"/>
+      <polygon points="282,46 287,62 277,62" fill="#f5b841" stroke="#000" stroke-width="1.2"/>
+      <rect x="308" y="48" width="8" height="54" fill="#6b4b30" stroke="#000" stroke-width="1.6"/>
+      <polygon points="312,26 320,46 304,46" fill="#eb822d" stroke="#000" stroke-width="1.3"/>
+      <text x="190" y="132" font-family="monospace" font-size="11" font-weight="bold" fill="#000">Faca: raspa Cera</text>
+      <text x="190" y="146" font-family="monospace" font-size="10.5" fill="#000">[H] Vela (1 cera)</text>
+      <text x="190" y="158" font-family="monospace" font-size="10.5" fill="#000">[Z] Tocha (1 mad.)</text>
+
+      <rect x="356" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <rect x="394" y="26" width="84" height="72" fill="#9b7a52" stroke="#000" stroke-width="2"/>
+      <rect x="390" y="22" width="92" height="10" fill="#735737" stroke="#000" stroke-width="1.8"/>
+      <rect x="390" y="92" width="92" height="10" fill="#735737" stroke="#000" stroke-width="1.8"/>
+      <line x1="398" y1="32" x2="474" y2="92" stroke="#5a4329" stroke-width="4"/>
+      <line x1="474" y1="32" x2="398" y2="92" stroke="#5a4329" stroke-width="4"/>
+      <text x="366" y="124" font-family="monospace" font-size="11" font-weight="bold" fill="#000">[X] Criar Caixa (2)</text>
+      <text x="366" y="140" font-family="monospace" font-size="10.5" fill="#000">[E] Guardar (até 12)</text>
+      <text x="366" y="155" font-family="monospace" font-size="10.5" fill="#000">[N] Retirar · [Q] Largar</text>
     </svg>`,
     lines: [
       'Machado: 7 golpes derrubam uma árvore. Depois corte o tronco caído e pegue até 4 tábuas com [E].',
@@ -41,28 +47,38 @@ export const BOOK_PAGES = [
   },
   {
     title: 'Kit de Acampamento — Abrigo',
-    svg: `<svg viewBox="0 0 460 120" width="100%" height="120" xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="2" width="456" height="116" fill="#dfd4b8" stroke="#6d5d43" stroke-width="2" rx="4"/>
-      <g stroke="#2a2219" stroke-width="2">
-        <rect x="28" y="20" width="76" height="80" fill="#9fb2bf"/>
-        <rect x="22" y="32" width="88" height="14" fill="#9c7b54"/>
-        <rect x="22" y="54" width="88" height="14" fill="#8a6a46"/>
-        <rect x="22" y="76" width="88" height="14" fill="#9c7b54"/>
-        <circle cx="32" cy="39" r="2" fill="#222"/>
-        <circle cx="100" cy="39" r="2" fill="#222"/>
-      </g>
-      <text x="122" y="48" font-family="monospace" font-size="11" fill="#000">[B] Barricar</text>
-      <text x="122" y="65" font-family="monospace" font-size="11" fill="#000">[N] Retirar</text>
-      <text x="122" y="82" font-family="monospace" font-size="11" fill="#000">Pregos = 2x HP</text>
-      <g stroke="#2a2219" stroke-width="2">
-        <rect x="262" y="18" width="52" height="84" fill="#cdd4d6"/>
-        <line x1="262" y1="48" x2="314" y2="48"/>
-        <line x1="304" y1="28" x2="304" y2="42" stroke-width="3"/>
-        <line x1="304" y1="56" x2="304" y2="76" stroke-width="3"/>
-      </g>
-      <text x="328" y="48" font-family="monospace" font-size="11" fill="#000">Geladeira:</text>
-      <text x="328" y="65" font-family="monospace" font-size="11" fill="#000">[E] Abrir / Entrar</text>
-      <text x="328" y="82" font-family="monospace" font-size="11" fill="#000">[F] Fechar</text>
+    svg: `<svg viewBox="0 0 520 165" width="100%" height="165" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <rect x="38" y="18" width="92" height="92" fill="#9fb5c4" stroke="#000" stroke-width="2"/>
+      <line x1="84" y1="18" x2="84" y2="110" stroke="#4d3926" stroke-width="3"/>
+      <rect x="30" y="30" width="108" height="16" fill="#9c7b54" stroke="#000" stroke-width="1.6"/>
+      <rect x="30" y="56" width="108" height="16" fill="#856542" stroke="#000" stroke-width="1.6"/>
+      <rect x="30" y="82" width="108" height="16" fill="#9c7b54" stroke="#000" stroke-width="1.6"/>
+      <circle cx="38" cy="38" r="2.2" fill="#000"/><circle cx="130" cy="38" r="2.2" fill="#000"/>
+      <circle cx="38" cy="64" r="2.2" fill="#000"/><circle cx="130" cy="64" r="2.2" fill="#000"/>
+      <text x="14" y="130" font-family="monospace" font-size="11" font-weight="bold" fill="#000">[B] Barricar janela</text>
+      <text x="14" y="145" font-family="monospace" font-size="10.5" fill="#000">[N] Retirar tábua</text>
+      <text x="14" y="158" font-family="monospace" font-size="10.5" fill="#000">Pregos = 2x resist.</text>
+
+      <rect x="180" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <rect x="226" y="18" width="68" height="96" rx="3" fill="#cdd6d8" stroke="#000" stroke-width="2"/>
+      <line x1="226" y1="52" x2="294" y2="52" stroke="#000" stroke-width="2"/>
+      <rect x="282" y="28" width="5" height="16" fill="#555" stroke="#000" stroke-width="1"/>
+      <rect x="282" y="62" width="5" height="24" fill="#555" stroke="#000" stroke-width="1"/>
+      <text x="190" y="130" font-family="monospace" font-size="11" font-weight="bold" fill="#000">Geladeira (Esconder)</text>
+      <text x="190" y="145" font-family="monospace" font-size="10.5" fill="#000">[E] Abrir / Entrar</text>
+      <text x="190" y="158" font-family="monospace" font-size="10.5" fill="#000">[F] Fechar porta</text>
+
+      <rect x="356" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <line x1="402" y1="16" x2="402" y2="34" stroke="#000" stroke-width="2.5"/>
+      <circle cx="402" cy="44" r="12" fill="#f7d26a" stroke="#000" stroke-width="1.8"/>
+      <rect x="434" y="34" width="52" height="38" rx="3" fill="#6f7572" stroke="#000" stroke-width="1.8"/>
+      <rect x="440" y="40" width="24" height="16" fill="#9fb09c" stroke="#000" stroke-width="1.2"/>
+      <line x1="442" y1="34" x2="442" y2="18" stroke="#000" stroke-width="2"/>
+      <text x="366" y="108" font-family="monospace" font-size="11" font-weight="bold" fill="#000">[L] Luz da cabana</text>
+      <text x="366" y="126" font-family="monospace" font-size="10.5" fill="#000">[V] Carregar rádio</text>
+      <text x="366" y="142" font-family="monospace" font-size="10.5" fill="#000">[T] / [E] Ligar rádio</text>
+      <text x="366" y="157" font-family="monospace" font-size="10.5" fill="#000">[I] Abrir bolsa</text>
     </svg>`,
     lines: [
       'Barricadas: olhe para a porta (até 3 tábuas) ou janelas (até 5 tábuas) e aperte [B] para pregar ou [N] para retirar.',
@@ -72,27 +88,33 @@ export const BOOK_PAGES = [
   },
   {
     title: 'Manual Técnico — Forja e Bigorna',
-    svg: `<svg viewBox="0 0 460 120" width="100%" height="120" xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="2" width="456" height="116" fill="#dfd4b8" stroke="#6d5d43" stroke-width="2" rx="4"/>
-      <g stroke="#2a2219" stroke-width="2">
-        <rect x="24" y="34" width="60" height="58" fill="#595755"/>
-        <polygon points="38,84 54,50 70,84" fill="#e67e22" stroke="none"/>
-        <polygon points="45,84 54,62 63,84" fill="#f7c948" stroke="none"/>
-      </g>
-      <text x="96" y="48" font-family="monospace" font-size="11" fill="#000">Forja [E]:</text>
-      <text x="96" y="65" font-family="monospace" font-size="11" fill="#000">1 Aço + 1 Mad.</text>
-      <text x="96" y="82" font-family="monospace" font-size="11" fill="#000">= 1 Ferro</text>
-      <path d="M204 60 L228 60 M222 55 L228 60 L222 65" stroke="#3e4d37" stroke-width="2.5" fill="none"/>
-      <g stroke="#2a2219" stroke-width="2">
-        <polygon points="246,54 312,54 300,72 256,72" fill="#464b4e"/>
-        <rect x="266" y="72" width="26" height="20" fill="#464b4e"/>
-        <rect x="260" y="22" width="28" height="14" fill="#6f7578"/>
-        <line x1="274" y1="36" x2="294" y2="52" stroke="#5b3f28" stroke-width="3"/>
-      </g>
-      <text x="326" y="44" font-family="monospace" font-size="11" fill="#000">Bigorna (Marreta):</text>
-      <text x="326" y="61" font-family="monospace" font-size="11" fill="#000">[F] Trocar receita</text>
-      <text x="326" y="78" font-family="monospace" font-size="11" fill="#000">1 Ferro -&gt; 4 Pregos</text>
-      <text x="326" y="95" font-family="monospace" font-size="11" fill="#000">2 Ferros -&gt; Faca</text>
+    svg: `<svg viewBox="0 0 520 165" width="100%" height="165" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <rect x="34" y="36" width="38" height="44" rx="4" fill="#9aa3a6" stroke="#000" stroke-width="1.8"/>
+      <ellipse cx="53" cy="36" rx="19" ry="6" fill="#bcc4c7" stroke="#000" stroke-width="1.5"/>
+      <rect x="96" y="20" width="12" height="78" fill="#5b6164" stroke="#000" stroke-width="1.8"/>
+      <rect x="92" y="92" width="20" height="10" fill="#464b4e" stroke="#000" stroke-width="1.6"/>
+      <text x="14" y="126" font-family="monospace" font-size="11" font-weight="bold" fill="#000">Coletar Aço [E]</text>
+      <text x="14" y="142" font-family="monospace" font-size="10.5" fill="#000">Prateleira: +1 aço</text>
+      <text x="14" y="156" font-family="monospace" font-size="10.5" fill="#000">Poste caído: +2 aço</text>
+
+      <rect x="180" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <rect x="218" y="24" width="84" height="76" rx="4" fill="#63615e" stroke="#000" stroke-width="2"/>
+      <path d="M236,100 L236,64 Q260,44 284,64 L284,100 Z" fill="#1e1712" stroke="#000" stroke-width="1.8"/>
+      <polygon points="246,98 260,64 274,98" fill="#eb7d23"/>
+      <polygon points="252,98 260,76 268,98" fill="#f9d048"/>
+      <text x="190" y="124" font-family="monospace" font-size="11" font-weight="bold" fill="#000">Forja [E]</text>
+      <text x="190" y="140" font-family="monospace" font-size="10.5" fill="#000">1 Aço + 1 Madeira</text>
+      <text x="190" y="155" font-family="monospace" font-size="10.5" fill="#000">= 1 Barra de Ferro</text>
+
+      <rect x="356" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <polygon points="384,66 488,66 472,84 402,84" fill="#464b4e" stroke="#000" stroke-width="1.8"/>
+      <rect x="422" y="84" width="32" height="22" fill="#464b4e" stroke="#000" stroke-width="1.8"/>
+      <rect x="412" y="24" width="34" height="18" fill="#7c8285" stroke="#000" stroke-width="1.8"/>
+      <line x1="429" y1="42" x2="454" y2="62" stroke="#5b3f28" stroke-width="4"/>
+      <text x="366" y="124" font-family="monospace" font-size="11" font-weight="bold" fill="#000">Bigorna (Marreta)</text>
+      <text x="366" y="140" font-family="monospace" font-size="10.5" fill="#000">[F] Trocar receita</text>
+      <text x="366" y="155" font-family="monospace" font-size="10.5" fill="#000">Pregos (1) · Faca (2)</text>
     </svg>`,
     lines: [
       'Aço: colete copos, pratos e talheres na prateleira ou extraia aço de postes derrubados com [E].',
@@ -102,19 +124,33 @@ export const BOOK_PAGES = [
   },
   {
     title: 'Alerta de Campo — A Criatura',
-    svg: `<svg viewBox="0 0 460 120" width="100%" height="120" xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="2" width="456" height="116" fill="#dfd4b8" stroke="#6d5d43" stroke-width="2" rx="4"/>
-      <g stroke="#2a2219" stroke-width="2">
-        <rect x="44" y="20" width="26" height="82" fill="#3a332b"/>
-        <line x1="44" y1="38" x2="22" y2="74" stroke="#3a332b" stroke-width="5"/>
-        <line x1="70" y1="38" x2="92" y2="74" stroke="#3a332b" stroke-width="5"/>
-        <ellipse cx="57" cy="56" rx="7" ry="12" fill="#180d0d"/>
-        <circle cx="57" cy="56" r="2.5" fill="#c94438"/>
-      </g>
-      <text x="114" y="42" font-family="monospace" font-size="11" fill="#000">Imita troncos sem cabeça.</text>
-      <text x="114" y="59" font-family="monospace" font-size="11" fill="#000">Só se move fora da visão.</text>
-      <text x="114" y="76" font-family="monospace" font-size="11" fill="#000">Ponto fraco: BOCA no tronco.</text>
-      <text x="114" y="96" font-family="monospace" font-size="11" fill="#000">[Shift] Correr · [C/Ctrl] Agachar</text>
+    svg: `<svg viewBox="0 0 520 165" width="100%" height="165" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <rect x="68" y="18" width="32" height="92" fill="#3b3228" stroke="#000" stroke-width="2"/>
+      <line x1="68" y1="38" x2="40" y2="82" stroke="#3b3228" stroke-width="6"/>
+      <line x1="100" y1="38" x2="128" y2="82" stroke="#3b3228" stroke-width="6"/>
+      <ellipse cx="84" cy="60" rx="9" ry="15" fill="#170b0b" stroke="#000" stroke-width="1.5"/>
+      <circle cx="84" cy="60" r="14" fill="none" stroke="#b5332a" stroke-width="1.5" stroke-dasharray="3,2"/>
+      <text x="14" y="132" font-family="monospace" font-size="11" font-weight="bold" fill="#000">Imita tronco s/ cabeça</text>
+      <text x="14" y="148" font-family="monospace" font-size="10.5" fill="#000">Alvo: BOCA no tronco</text>
+
+      <rect x="180" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <path d="M214,62 Q260,28 306,62 Q260,96 214,62 Z" fill="#fff" stroke="#000" stroke-width="2"/>
+      <circle cx="260" cy="62" r="14" fill="#3a453b" stroke="#000" stroke-width="1.8"/>
+      <circle cx="260" cy="62" r="6" fill="#000"/>
+      <line x1="216" y1="94" x2="304" y2="30" stroke="#b5332a" stroke-width="3.5"/>
+      <text x="190" y="126" font-family="monospace" font-size="11" font-weight="bold" fill="#000">Regra de Visão</text>
+      <text x="190" y="142" font-family="monospace" font-size="10.5" fill="#000">Só anda quando você</text>
+      <text x="190" y="156" font-family="monospace" font-size="10.5" fill="#000">NÃO olha para ela</text>
+
+      <rect x="356" y="4" width="160" height="157" rx="4" fill="#e6dcc2" stroke="#5b4a33" stroke-width="2"/>
+      <rect x="372" y="24" width="128" height="28" rx="4" fill="#cfc3a6" stroke="#000" stroke-width="1.6"/>
+      <text x="382" y="42" font-family="monospace" font-size="11" font-weight="bold" fill="#000">[Shift] Correr</text>
+      <rect x="372" y="60" width="128" height="28" rx="4" fill="#cfc3a6" stroke="#000" stroke-width="1.6"/>
+      <text x="382" y="78" font-family="monospace" font-size="11" font-weight="bold" fill="#000">[C / Ctrl] Agachar</text>
+      <rect x="372" y="96" width="128" height="28" rx="4" fill="#cfc3a6" stroke="#000" stroke-width="1.6"/>
+      <text x="382" y="114" font-family="monospace" font-size="11" font-weight="bold" fill="#000">[Botão Dir] Defender</text>
+      <text x="366" y="146" font-family="monospace" font-size="10.5" fill="#000">Tiros/luzes atraem!</text>
     </svg>`,
     lines: [
       'A criatura da mata imita árvores altas e só avança quando você não está olhando para ela.',
@@ -194,7 +230,7 @@ export function createBookOverlay(book) {
   const header = document.createElement('div');
   header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #8a7759;padding-bottom:8px;margin-bottom:12px;';
   const title = document.createElement('h2');
-  title.style.cssText = 'margin:0;font-size:18px;';
+  title.style.cssText = 'margin:0;font-size:18px;color:#000;';
   const pageNum = document.createElement('span');
   pageNum.style.cssText = 'font-size:13px;color:#000;';
   header.append(title, pageNum);
@@ -225,6 +261,7 @@ export function createBookOverlay(book) {
       body.replaceChildren(...page.lines.map((line) => {
         const p = document.createElement('p');
         p.style.margin = '0';
+        p.style.color = '#000';
         p.textContent = line;
         return p;
       }));
