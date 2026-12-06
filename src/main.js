@@ -739,7 +739,7 @@ document.querySelector('#start').addEventListener('click', () => {
 });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
-  intro.classList.toggle('hidden', locked);
+  intro.classList.toggle('hidden', locked || playerDead);
   if (!locked) {
     keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; blocking = false;
     if (book.open) { book.open = false; bookOverlay.sync(); }
@@ -845,8 +845,13 @@ function frame(now) {
   } else accumulator = 0;
   if (deathSequence.active) {
     shotgunView.visible = axeView.visible = hammerView.visible = knifeView.visible = false;
+    weaponHud.hidden = true;
+    inventoryHud.hidden = true;
+    interaction.textContent = '';
+    intro.classList.add('hidden');
     if (deathSequence.step(dt, camera, activeKillerWolf, activeKillerMonster)) {
       deathScreen.hidden = false;
+      document.exitPointerLock();
     }
   } else {
     cameraTarget.set(player.x, occupiedSeat ? 1.2 : fridge.occupied ? 1.32 : player.y + (player.eyeHeight ?? PLAYER.eyeHeight), fridge.occupied ? player.z + .08 : player.z);
@@ -1071,7 +1076,6 @@ function frame(now) {
           activeKillerMonster = m;
           deathSequence.start('tree', player, activeKillerWolf, m);
           shotgunEffects.sound('wood');
-          document.exitPointerLock();
           break;
         }
       }
@@ -1084,7 +1088,6 @@ function frame(now) {
           activeKillerWolf = w;
           deathSequence.start('wolf', player, w, activeKillerMonster);
           shotgunEffects.sound('shot');
-          document.exitPointerLock();
           break;
         }
       }
