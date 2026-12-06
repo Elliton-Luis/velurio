@@ -13,15 +13,15 @@ export const BOOK_PAGES = [
         <polygon points="18,18 42,10 46,20 22,26" fill="#7c8480"/>
         <line x1="34" y1="22" x2="18" y2="54" stroke="#5b3f28" stroke-width="3"/>
       </g>
-      <text x="64" y="56" font-family="monospace" font-size="11" fill="#231c15">7 golpes</text>
-      <text x="64" y="72" font-family="monospace" font-size="11" fill="#231c15">derrubam</text>
+      <text x="64" y="56" font-family="monospace" font-size="11" fill="#000">7 golpes</text>
+      <text x="64" y="72" font-family="monospace" font-size="11" fill="#000">derrubam</text>
       <path d="M126 60 L150 60 M144 55 L150 60 L144 65" stroke="#3e4d37" stroke-width="2.5" fill="none"/>
       <g stroke="#2a2219" stroke-width="2">
         <rect x="164" y="48" width="58" height="14" fill="#9c7b54"/>
         <rect x="164" y="66" width="58" height="14" fill="#b39268"/>
       </g>
-      <text x="166" y="38" font-family="monospace" font-size="11" fill="#231c15">[E] Coletar</text>
-      <text x="166" y="98" font-family="monospace" font-size="11" fill="#231c15">[Q] Largar</text>
+      <text x="166" y="38" font-family="monospace" font-size="11" fill="#000">[E] Coletar</text>
+      <text x="166" y="98" font-family="monospace" font-size="11" fill="#000">[Q] Largar</text>
       <path d="M236 60 L260 60 M254 55 L260 60 L254 65" stroke="#3e4d37" stroke-width="2.5" fill="none"/>
       <g stroke="#2a2219" stroke-width="2">
         <rect x="276" y="34" width="66" height="58" fill="#8e724d"/>
@@ -29,9 +29,9 @@ export const BOOK_PAGES = [
         <line x1="342" y1="34" x2="276" y2="92"/>
         <rect x="274" y="30" width="70" height="8" fill="#6b5438"/>
       </g>
-      <text x="354" y="48" font-family="monospace" font-size="11" fill="#231c15">[X] Caixa (2)</text>
-      <text x="354" y="65" font-family="monospace" font-size="11" fill="#231c15">[E] Guardar</text>
-      <text x="354" y="82" font-family="monospace" font-size="11" fill="#231c15">[N] Retirar</text>
+      <text x="354" y="48" font-family="monospace" font-size="11" fill="#000">[X] Caixa (2)</text>
+      <text x="354" y="65" font-family="monospace" font-size="11" fill="#000">[E] Guardar</text>
+      <text x="354" y="82" font-family="monospace" font-size="11" fill="#000">[N] Retirar</text>
     </svg>`,
     lines: [
       'Machado: 7 golpes derrubam uma árvore (corte dos dois lados cai para trás). Depois corte o tronco caído e pegue até 4 tábuas com [E].',
@@ -51,18 +51,18 @@ export const BOOK_PAGES = [
         <circle cx="32" cy="39" r="2" fill="#222"/>
         <circle cx="100" cy="39" r="2" fill="#222"/>
       </g>
-      <text x="122" y="48" font-family="monospace" font-size="11" fill="#231c15">[B] Barricar</text>
-      <text x="122" y="65" font-family="monospace" font-size="11" fill="#231c15">[N] Retirar</text>
-      <text x="122" y="82" font-family="monospace" font-size="11" fill="#231c15">Pregos = 2x HP</text>
+      <text x="122" y="48" font-family="monospace" font-size="11" fill="#000">[B] Barricar</text>
+      <text x="122" y="65" font-family="monospace" font-size="11" fill="#000">[N] Retirar</text>
+      <text x="122" y="82" font-family="monospace" font-size="11" fill="#000">Pregos = 2x HP</text>
       <g stroke="#2a2219" stroke-width="2">
         <rect x="262" y="18" width="52" height="84" fill="#cdd4d6"/>
         <line x1="262" y1="48" x2="314" y2="48"/>
         <line x1="304" y1="28" x2="304" y2="42" stroke-width="3"/>
         <line x1="304" y1="56" x2="304" y2="76" stroke-width="3"/>
       </g>
-      <text x="328" y="48" font-family="monospace" font-size="11" fill="#231c15">Geladeira:</text>
-      <text x="328" y="65" font-family="monospace" font-size="11" fill="#231c15">[E] Abrir / Entrar</text>
-      <text x="328" y="82" font-family="monospace" font-size="11" fill="#231c15">[F] Fechar</text>
+      <text x="328" y="48" font-family="monospace" font-size="11" fill="#000">Geladeira:</text>
+      <text x="328" y="65" font-family="monospace" font-size="11" fill="#000">[E] Abrir / Entrar</text>
+      <text x="328" y="82" font-family="monospace" font-size="11" fill="#000">[F] Fechar</text>
     </svg>`,
     lines: [
       'Barricadas: olhe para a porta (até 3 tábuas) ou janelas (até 5 tábuas) e aperte [B] para pregar ou [N] para retirar.',
@@ -79,9 +79,9 @@ export const BOOK_PAGES = [
         <polygon points="38,84 54,50 70,84" fill="#e67e22" stroke="none"/>
         <polygon points="45,84 54,62 63,84" fill="#f7c948" stroke="none"/>
       </g>
-      <text x="96" y="48" font-family="monospace" font-size="11" fill="#231c15">Forja [E]:</text>
-      <text x="96" y="65" font-family="monospace" font-size="11" fill="#231c15">1 Aço + 1 Mad.</text>
-      <text x="96" y="82" font-family="monospace" font-size="11" fill="#231c15">= 1 Ferro</text>
+      <text x="96" y="48" font-family="monospace" font-size="11" fill="#000">Forja [E]:</text>
+      <text x="96" y="65" font-family="monospace" font-size="11" fill="#000">1 Aço + 1 Mad.</text>
+      <text x="96" y="82" font-family="monospace" font-size="11" fill="#000">= 1 Ferro</text>
       <path d="M204 60 L228 60 M222 55 L228 60 L222 65" stroke="#3e4d37" stroke-width="2.5" fill="none"/>
       <g stroke="#2a2219" stroke-width="2">
         <polygon points="246,54 312,54 300,72 256,72" fill="#464b4e"/>
@@ -89,10 +89,10 @@ export const BOOK_PAGES = [
         <rect x="260" y="22" width="28" height="14" fill="#6f7578"/>
         <line x1="274" y1="36" x2="294" y2="52" stroke="#5b3f28" stroke-width="3"/>
       </g>
-      <text x="326" y="44" font-family="monospace" font-size="11" fill="#231c15">Bigorna (Marreta):</text>
-      <text x="326" y="61" font-family="monospace" font-size="11" fill="#231c15">[F] Trocar receita</text>
-      <text x="326" y="78" font-family="monospace" font-size="11" fill="#231c15">1 Ferro -&gt; 4 Pregos</text>
-      <text x="326" y="95" font-family="monospace" font-size="11" fill="#231c15">2 Ferros -&gt; Faca</text>
+      <text x="326" y="44" font-family="monospace" font-size="11" fill="#000">Bigorna (Marreta):</text>
+      <text x="326" y="61" font-family="monospace" font-size="11" fill="#000">[F] Trocar receita</text>
+      <text x="326" y="78" font-family="monospace" font-size="11" fill="#000">1 Ferro -&gt; 4 Pregos</text>
+      <text x="326" y="95" font-family="monospace" font-size="11" fill="#000">2 Ferros -&gt; Faca</text>
     </svg>`,
     lines: [
       'Aço: colete copos, pratos e talheres na prateleira ou extraia aço de postes derrubados com [E].',
@@ -111,10 +111,10 @@ export const BOOK_PAGES = [
         <ellipse cx="57" cy="56" rx="7" ry="12" fill="#180d0d"/>
         <circle cx="57" cy="56" r="2.5" fill="#c94438"/>
       </g>
-      <text x="114" y="42" font-family="monospace" font-size="11" fill="#231c15">Imita troncos sem cabeça.</text>
-      <text x="114" y="59" font-family="monospace" font-size="11" fill="#231c15">Só se move fora da visão.</text>
-      <text x="114" y="76" font-family="monospace" font-size="11" fill="#231c15">Ponto fraco: BOCA no tronco.</text>
-      <text x="114" y="96" font-family="monospace" font-size="11" fill="#3e4d37">[Shift] Correr · [C/Ctrl] Agachar</text>
+      <text x="114" y="42" font-family="monospace" font-size="11" fill="#000">Imita troncos sem cabeça.</text>
+      <text x="114" y="59" font-family="monospace" font-size="11" fill="#000">Só se move fora da visão.</text>
+      <text x="114" y="76" font-family="monospace" font-size="11" fill="#000">Ponto fraco: BOCA no tronco.</text>
+      <text x="114" y="96" font-family="monospace" font-size="11" fill="#000">[Shift] Correr · [C/Ctrl] Agachar</text>
     </svg>`,
     lines: [
       'A criatura da mata imita árvores altas e só avança quando você não está olhando para ela.',
@@ -189,14 +189,14 @@ export function createBookOverlay(book) {
   overlay.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,10,12,.72);z-index:20;font-family:monospace;';
 
   const card = document.createElement('div');
-  card.style.cssText = 'width:min(560px,92vw);background:#cfc3a6;color:#231c15;border:4px solid #3e4d37;padding:20px 24px;box-shadow:0 14px 40px rgba(0,0,0,.6);';
+  card.style.cssText = 'width:min(560px,92vw);background:#cfc3a6;color:#000;border:4px solid #3e4d37;padding:20px 24px;box-shadow:0 14px 40px rgba(0,0,0,.6);';
 
   const header = document.createElement('div');
   header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #8a7759;padding-bottom:8px;margin-bottom:12px;';
   const title = document.createElement('h2');
   title.style.cssText = 'margin:0;font-size:18px;';
   const pageNum = document.createElement('span');
-  pageNum.style.cssText = 'font-size:13px;color:#5a4936;';
+  pageNum.style.cssText = 'font-size:13px;color:#000;';
   header.append(title, pageNum);
 
   const svgBox = document.createElement('div');
@@ -206,7 +206,7 @@ export function createBookOverlay(book) {
   body.style.cssText = 'display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.45;min-height:130px;';
 
   const footer = document.createElement('div');
-  footer.style.cssText = 'margin-top:14px;padding-top:10px;border-top:1px solid #9d8b6e;display:flex;justify-content:space-between;font-size:12px;color:#4f4030;';
+  footer.style.cssText = 'margin-top:14px;padding-top:10px;border-top:1px solid #9d8b6e;display:flex;justify-content:space-between;font-size:12px;color:#000;';
   footer.textContent = '[A / D] Mudar página  ·  [Tab / G / Esc] Fechar guia';
 
   card.append(header, svgBox, body, footer);
