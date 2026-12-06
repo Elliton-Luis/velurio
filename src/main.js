@@ -265,7 +265,11 @@ const monsterHouse = {
       attack: () => { if (!barricades.damage(barricades.side) && !sideWindow.broken) sideGlass.userData.onShot(); else shotgunEffects.sound('wood'); } },
   ],
 };
-for (const m of exterior.userData.monsters) m.userData.house = monsterHouse;
+const monsterSound = (kind, dist) => shotgunEffects.sound(kind, Math.max(0, 1 - dist / 24));
+for (const m of exterior.userData.monsters) {
+  m.userData.house = monsterHouse;
+  m.userData.onSound = monsterSound;
+}
 let wolfHowlCaptionTimer = 0;
 const wolfHouse = {
   windowEntries: [
@@ -287,6 +291,7 @@ const onWolfHowl = () => {
 for (const w of exterior.userData.wolves) {
   w.userData.house = wolfHouse;
   w.userData.onHowl = onWolfHowl;
+  w.userData.onSound = monsterSound;
 }
 const fridge = createFridge(scene, materials.tv.map);
 boxes.push(fridge.collider);
@@ -1075,7 +1080,7 @@ function frame(now) {
           playerDead = true;
           activeKillerMonster = m;
           deathSequence.start('tree', player, activeKillerWolf, m);
-          shotgunEffects.sound('wood');
+          shotgunEffects.sound('treeGrowl', 1);
           break;
         }
       }
@@ -1087,7 +1092,7 @@ function frame(now) {
           playerDead = true;
           activeKillerWolf = w;
           deathSequence.start('wolf', player, w, activeKillerMonster);
-          shotgunEffects.sound('shot');
+          shotgunEffects.sound('wolfBite', 1);
           break;
         }
       }

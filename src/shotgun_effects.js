@@ -76,7 +76,7 @@ export class ShotgunEffects {
     this.sound('shot');
   }
 
-  sound(kind) {
+  sound(kind, volume = 1) {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return;
     this.audio ||= new AudioContext();
@@ -93,6 +93,10 @@ export class ShotgunEffects {
       this.playWolfHowl();
       return;
     }
+    if (kind === 'treeStep' || kind === 'treeGrowl' || kind === 'wolfGrowl' || kind === 'wolfBite') {
+      this.playMonsterSound(kind, volume);
+      return;
+    }
     const duration = kind === 'shot' ? .24 : kind === 'static' ? .14 : kind === 'wood' ? .16 : kind === 'metal' ? .15 : .07;
     const buffer = this.audio.createBuffer(1, Math.floor(this.audio.sampleRate * duration), this.audio.sampleRate);
     const samples = buffer.getChannelData(0);
@@ -106,6 +110,43 @@ export class ShotgunEffects {
     gain.gain.value = kind === 'shot' ? .6 : kind === 'static' ? .07 : kind === 'wood' ? .28 : kind === 'metal' ? .24 : .16;
     source.connect(filter).connect(gain).connect(this.audio.destination);
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+    source.start();
+  }
+
+  playMonsterSound(kind, volume = 1) {
+    const ctx = this.audio;
+    const vol = Math.max(0, Math.min(1, volume));
+    if (vol <= .02) return;
+    const duration = kind === 'treeStep' ? .28 : kind === 'wolfBite' ? .32 : .75;
+    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duration), ctx.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / ctx.sampleRate;
+      const env = Math.min(1, t * 14) * Math.exp(-t * (kind === 'treeStep' ? 9 : kind === 'wolfBite' ? 8 : 3.2));
+      if (kind === 'treeStep') {
+        const thud = Math.sin(Math.PI * 2 * (58 - t * 28) * t);
+        const creak = Math.sin(Math.PI * 2 * (145 + Math.sin(t * 28) * 35) * t) * .35;
+        samples[i] = (thud * .75 + creak + (Math.random() * 2 - 1) * .18) * env * .42 * vol;
+      } else if (kind === 'treeGrowl') {
+        const bass = Math.sin(Math.PI * 2 * (52 + Math.sin(t * 9) * 8) * t);
+        const rasp = Math.sin(Math.PI * 2 * 104 * t) * .45 + (Math.random() * 2 - 1) * .35;
+        samples[i] = (bass * .7 + rasp * .5) * env * .36 * vol;
+      } else if (kind === 'wolfGrowl') {
+        const snarl = Math.sin(Math.PI * 2 * (86 + Math.sin(t * 32) * 14) * t);
+        const grit = (Math.random() * 2 - 1) * .55 * Math.abs(Math.sin(t * 24));
+        samples[i] = (snarl * .55 + grit) * env * .35 * vol;
+      } else {
+        const snap = Math.sin(Math.PI * 2 * (170 - t * 220) * t);
+        samples[i] = (snap * .55 + (Math.random() * 2 - 1) * .65) * env * .48 * vol;
+      }
+    }
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    source.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = kind === 'treeStep' ? 420 : kind === 'treeGrowl' ? 520 : kind === 'wolfGrowl' ? 950 : 1800;
+    source.connect(filter).connect(ctx.destination);
+    source.onended = () => { source.disconnect(); filter.disconnect(); };
     source.start();
   }
 

@@ -84,6 +84,7 @@ export function createWolf(parent, texture = null) {
     legs,
     targetEntry: null,
     onHowl: null,
+    onSound: null,
     house: null,
     skin(inventory) {
       if (!this.dead || this.skinned) return false;
@@ -101,6 +102,7 @@ export function createWolf(parent, texture = null) {
     wolf.userData.phase = 'dead';
     wolf.userData.deathProgress = 0;
     wolf.userData.deathStartY = wolf.position.y;
+    wolf.userData.onSound?.('wolfBite', 0);
     wolf.traverse((child) => { if (child.isMesh) child.userData.shotgunIgnore = true; });
   };
   wolf.traverse((child) => {
@@ -186,6 +188,7 @@ export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
         wolf.visible = true;
         wolf.position.set(entry.outer.x, 0, entry.outer.z);
         wolf.rotation.set(0, Math.atan2(entry.inner.x - entry.outer.x, entry.inner.z - entry.outer.z), 0);
+        state.onSound?.('wolfBite', Math.hypot(wolf.position.x - player.x, wolf.position.z - player.z));
       }
     }
     return;
@@ -197,12 +200,14 @@ export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
       if (entry?.breakGlass) entry.breakGlass();
       state.phase = 'leaping';
       state.leapProgress = 0;
+      state.onSound?.('wolfBite', Math.hypot(wolf.position.x - player.x, wolf.position.z - player.z));
       return;
     }
     state.breachTimer -= dt;
     if (state.breachTimer <= 0) {
       state.breachTimer = 1.3;
       entry.breakBarricade?.();
+      state.onSound?.('wolfGrowl', Math.hypot(wolf.position.x - player.x, wolf.position.z - player.z));
     }
     return;
   }
@@ -243,6 +248,11 @@ export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
     const dx = player.x - wolf.position.x;
     const dz = player.z - wolf.position.z;
     const dist = Math.hypot(dx, dz);
+    state.growlTimer = (state.growlTimer ?? 0) + dt;
+    if (state.growlTimer >= 1.35) {
+      state.growlTimer = 0;
+      state.onSound?.('wolfGrowl', dist);
+    }
     const minKeep = disguised ? 2.6 : .05;
     if (dist > minKeep) {
       const step = Math.min(dist - minKeep, dt * (angry ? 3.4 : 2.8));

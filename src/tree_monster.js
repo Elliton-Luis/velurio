@@ -54,6 +54,7 @@ export function createTreeMonster(parent, texture = null) {
     monster.userData.woodHits = 0;
     monster.userData.woodAvailable = 0;
     monster.userData.target = null;
+    monster.userData.onSound?.('treeGrowl', 0);
   };
   maw.userData.onShot = killMonster;
   const onDeadAxeHit = () => {
@@ -197,7 +198,24 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
   }
   const position = nearestWrappedPosition(current, cameraPosition);
   monster.position.set(position.x, 0, position.z);
-  monster.visible = state.graceRemaining <= 0 && Math.hypot(position.x - cameraPosition.x, position.z - cameraPosition.z) < 52;
+  const camDist = Math.hypot(position.x - cameraPosition.x, position.z - cameraPosition.z);
+  monster.visible = state.graceRemaining <= 0 && camDist < 52;
+  if (state.graceRemaining <= 0 && dt > 0 && camDist < 24) {
+    if (moving) {
+      state.stepSoundTimer = (state.stepSoundTimer ?? 0) + dt;
+      if (state.stepSoundTimer >= .95) {
+        state.stepSoundTimer = 0;
+        state.onSound?.('treeStep', camDist);
+      }
+    }
+    if (state.target && camDist < 18) {
+      state.growlTimer = (state.growlTimer ?? 0) + dt;
+      if (state.growlTimer >= 4.5) {
+        state.growlTimer = 0;
+        state.onSound?.('treeGrowl', camDist);
+      }
+    }
+  }
   if (!observed && dt > 0) monster.rotation.y = Math.atan2(cameraPosition.x - position.x, cameraPosition.z - position.z);
   state.walkTime = (state.walkTime ?? 0) + (moving ? dt : 0);
   monster.rotation.z = moving ? Math.sin(state.walkTime * 2.5) * .025 : 0;
