@@ -76,7 +76,14 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
   ]);
   addSeg([
     beam(2.85, .16, 2.85, 0, 4.12, 0),
-    ...ladderSection(0, 4.2, 1.72),
+    // Base externa do andar 1 (+Z) com mãos francesas e guarda-corpo.
+    beam(2.9, .16, 1.65, 0, 4.12, 2.275),
+    angledLeg(-1.3, 2.5, 1.45, -1.3, 4.08, 2.98, .12),
+    angledLeg(1.3, 2.5, 1.45, 1.3, 4.08, 2.98, .12),
+    beam(.08, .85, .08, -1.4, 4.6, 3.05), beam(.08, .85, .08, 1.4, 4.6, 3.05),
+    beam(.08, .08, 1.65, -1.4, 5.02, 2.22), beam(.08, .08, 1.65, 1.4, 5.02, 2.22),
+    beam(1.02, .08, .08, -.92, 5.02, 3.05), beam(1.02, .08, .08, .92, 5.02, 3.05),
+    ...ladderSection(0, 4.2, 3.10),
   ]);
 
   // Nível 2 (4,2m -> 8,4m): afina de 2,6m para 1,9m.
@@ -92,7 +99,14 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
   ]);
   addSeg([
     beam(2.2, .16, 2.2, 0, 8.32, 0),
-    ...ladderSection(4.2, 8.4, 1.24),
+    // Base externa do andar 2 (+Z) com mãos francesas e guarda-corpo.
+    beam(2.5, .16, 1.45, 0, 8.32, 1.825),
+    angledLeg(-1.1, 6.6, 1.15, -1.1, 8.28, 2.45, .1),
+    angledLeg(1.1, 6.6, 1.15, 1.1, 8.28, 2.45, .1),
+    beam(.08, .85, .08, -1.2, 8.8, 2.50), beam(.08, .85, .08, 1.2, 8.8, 2.50),
+    beam(.08, .08, 1.45, -1.2, 9.22, 1.80), beam(.08, .08, 1.45, 1.2, 9.22, 1.80),
+    beam(.82, .08, .08, -.82, 9.22, 2.50), beam(.82, .08, .08, .82, 9.22, 2.50),
+    ...ladderSection(4.2, 8.4, 2.55),
   ]);
 
   // Nível 3 (8,4m -> 12,2m): topo de observação e mastro do rádio.
@@ -107,7 +121,11 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
   ]);
   addSeg([
     beam(2.4, .18, 2.4, 0, 12.11, 0),
-    ...ladderSection(8.4, 12.2, 1.05),
+    // Base externa do andar 3 / topo (+Z) para saída da escada.
+    beam(2.44, .18, .82, 0, 12.11, 1.59),
+    angledLeg(-1.05, 10.6, .95, -1.05, 12.06, 1.92, .09),
+    angledLeg(1.05, 10.6, .95, 1.05, 12.06, 1.92, .09),
+    ...ladderSection(8.4, 12.2, 1.98),
   ]);
   // Guarda-corpo do topo.
   addSeg([
@@ -130,22 +148,22 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
 
   scene.add(group);
 
-  // Colisores das plataformas (ativados dinamicamente conforme cada nível é construído).
+  // Colisores das plataformas + bases externas (ativados dinamicamente conforme cada nível é construído).
   const platformColliders = [
-    { minX: TOWER_POS.x - 1.45, maxX: TOWER_POS.x + 1.45, minY: 4.02, maxY: 4.2, minZ: TOWER_POS.z - 1.45, maxZ: TOWER_POS.z + 1.45 },
-    { minX: TOWER_POS.x - 1.12, maxX: TOWER_POS.x + 1.12, minY: 8.22, maxY: 8.4, minZ: TOWER_POS.z - 1.12, maxZ: TOWER_POS.z + 1.12 },
-    { minX: TOWER_POS.x - 1.22, maxX: TOWER_POS.x + 1.22, minY: 12.0, maxY: 12.2, minZ: TOWER_POS.z - 1.22, maxZ: TOWER_POS.z + 1.22 },
+    { minX: TOWER_POS.x - 1.45, maxX: TOWER_POS.x + 1.45, minY: 4.02, maxY: 4.2, minZ: TOWER_POS.z - 1.45, maxZ: TOWER_POS.z + 3.10 },
+    { minX: TOWER_POS.x - 1.25, maxX: TOWER_POS.x + 1.25, minY: 8.22, maxY: 8.4, minZ: TOWER_POS.z - 1.12, maxZ: TOWER_POS.z + 2.55 },
+    { minX: TOWER_POS.x - 1.22, maxX: TOWER_POS.x + 1.22, minY: 12.0, maxY: 12.2, minZ: TOWER_POS.z - 1.22, maxZ: TOWER_POS.z + 2.00 },
   ];
   const structureColliders = [
     // 4 pilares da base + anteparo sólido atrás da escada 1.
     ...[[-1.65, -1.65], [1.65, -1.65], [-1.65, 1.65], [1.65, 1.65]].map(([lx, lz]) => ({
       minX: TOWER_POS.x + lx - .22, maxX: TOWER_POS.x + lx + .22, minY: 0, maxY: 4.2, minZ: TOWER_POS.z + lz - .22, maxZ: TOWER_POS.z + lz + .22,
     })),
-    { minX: TOWER_POS.x - .35, maxX: TOWER_POS.x + .35, minY: 0, maxY: 3.95, minZ: TOWER_POS.z + 1.52, maxZ: TOWER_POS.z + 1.72 },
+    { minX: TOWER_POS.x - .35, maxX: TOWER_POS.x + .35, minY: 0, maxY: 3.95, minZ: TOWER_POS.z + 2.90, maxZ: TOWER_POS.z + 3.10 },
   ];
   const upperLadderColliders = [
-    { minX: TOWER_POS.x - .35, maxX: TOWER_POS.x + .35, minY: 4.2, maxY: 8.15, minZ: TOWER_POS.z + 1.04, maxZ: TOWER_POS.z + 1.24 },
-    { minX: TOWER_POS.x - .35, maxX: TOWER_POS.x + .35, minY: 8.4, maxY: 11.95, minZ: TOWER_POS.z + .85, maxZ: TOWER_POS.z + 1.05 },
+    { minX: TOWER_POS.x - .35, maxX: TOWER_POS.x + .35, minY: 4.2, maxY: 8.15, minZ: TOWER_POS.z + 2.35, maxZ: TOWER_POS.z + 2.55 },
+    { minX: TOWER_POS.x - .35, maxX: TOWER_POS.x + .35, minY: 8.4, maxY: 11.95, minZ: TOWER_POS.z + 1.78, maxZ: TOWER_POS.z + 1.98 },
   ];
   const colliders = [];
 
@@ -235,7 +253,7 @@ export function stepTowerClimb(tower, player, input, dt) {
   const maxClimb = tower.builtHeight();
   if (maxClimb <= 0) return false;
   const nearX = Math.abs(player.x - TOWER_POS.x) <= .72;
-  const ladderZ = player.y < 4.2 ? TOWER_POS.z + 1.72 : player.y < 8.4 ? TOWER_POS.z + 1.24 : TOWER_POS.z + 1.05;
+  const ladderZ = player.y < 4.2 ? TOWER_POS.z + 3.10 : player.y < 8.4 ? TOWER_POS.z + 2.55 : TOWER_POS.z + 1.98;
   const pressedAgainst = player.z >= ladderZ - .15 && player.z <= ladderZ + .62;
   if (!nearX || !pressedAgainst || player.y > maxClimb + .25) return false;
 

@@ -12,24 +12,25 @@ test('torre custa 90 madeiras em 3 partes (50/25/15) exigindo estar no nível e 
   scene.add(radioGroup);
 
   const inventory = { wood: 70, darkWood: 20 };
-  const player = { x: TOWER_POS.x, y: 0, z: TOWER_POS.z + 1.72, vy: 0, grounded: true };
+  const player = { x: TOWER_POS.x, y: 0, z: TOWER_POS.z + 3.12, vy: 0, grounded: true };
 
   // Parte 1 (50 madeiras) construída do chão; não pode construir Parte 2 do chão.
   for (let i = 0; i < 50; i++) assert.equal(tower.addWood(inventory, player), true);
   assert.ok(tower.colliders.length >= 6);
   assert.equal(tower.addWood(inventory, player), false);
 
-  // Sobe para o nível 1 (>= 3.8m) e constrói Parte 2 (25 madeiras -> 75).
+  // Sobe para o nível 1 (>= 3.8m) e sai na base externa; constrói Parte 2 (25 madeiras -> 75).
   for (let i = 0; i < 90; i++) stepTowerClimb(tower, player, { forward: 1 }, 1 / 60);
   assert.ok(player.y >= 4.0);
+  assert.ok(player.z > TOWER_POS.z + 1.45 && tower.platformColliders[0].maxZ >= TOWER_POS.z + 3.10);
   for (let i = 0; i < 25; i++) assert.equal(tower.addWood(inventory, player), true);
   assert.ok(tower.colliders.length >= 8);
   assert.equal(tower.addWood(inventory, player), false);
 
-  // Sobe para o nível 2 (>= 8.0m) e constrói Parte 3 (15 madeiras -> 90).
-  player.z = TOWER_POS.z + 1.24;
+  // Sobe para o nível 2 (>= 8.0m) a partir da base externa 1 e constrói Parte 3 (15 madeiras -> 90).
   for (let i = 0; i < 90; i++) stepTowerClimb(tower, player, { forward: 1 }, 1 / 60);
   assert.ok(player.y >= 8.0);
+  assert.ok(player.z > TOWER_POS.z + 1.12 && tower.platformColliders[1].maxZ >= TOWER_POS.z + 2.55);
   for (let i = 0; i < 15; i++) assert.equal(tower.addWood(inventory, player), true);
 
   assert.equal(tower.complete, true);
@@ -38,10 +39,10 @@ test('torre custa 90 madeiras em 3 partes (50/25/15) exigindo estar no nível e 
   assert.ok(tower.segments.every((seg) => seg.visible));
   assert.equal(noises, TOWER_COST);
 
-  // Sobe até o topo (12,2m) e instala o rádio.
-  player.z = TOWER_POS.z + 1.05;
+  // Sobe até o topo (12,2m) a partir da base externa 2 e instala o rádio.
   for (let i = 0; i < 90; i++) stepTowerClimb(tower, player, { forward: 1 }, 1 / 60);
   assert.ok(player.y >= TOWER_HEIGHT - .1);
+  assert.ok(tower.platformColliders[2].maxZ >= TOWER_POS.z + 2.00);
 
   assert.equal(tower.installRadio(radioGroup, { broken: false }), true);
   assert.equal(tower.radioInstalled, true);
