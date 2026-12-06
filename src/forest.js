@@ -351,8 +351,8 @@ export function chopTree(forest, tree, hit, direction, onHit = () => {}) {
   }
 
   const dot = hitDir.dot(tree.chop.primaryDir);
-  if (dot >= 0) tree.chop.sideA = Math.min(100, tree.chop.sideA + 36);
-  else tree.chop.sideB = Math.min(100, tree.chop.sideB + 36);
+  if (dot >= 0) tree.chop.sideA = Math.min(100, tree.chop.sideA + 25);
+  else tree.chop.sideB = Math.min(100, tree.chop.sideB + 25);
 
   onHit('wood');
 

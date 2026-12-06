@@ -106,10 +106,16 @@ test('corte na árvore cria buraco visível e derruba para o lado oposto (>70%) 
   const treeA = forest.trees[batch.userData.treeIndices[0]];
   const treeB = forest.trees[batch.userData.treeIndices[1]];
 
-  // Árvore A: 1 corte (<70%) cria entalhe em V (variante 1) sem derrubar; 2º corte (>70%) derruba em ângulo de 90°.
+  // Árvore A: 1º e 2º cortes (<70%) mantêm entalhe em V (variante 1) sem derrubar; 3º corte (>70%) derruba em ângulo de 90°.
   batch.userData.onAxeHit({ instanceId: 0, point: new THREE.Vector3(treeA.x, 1.2, treeA.z) }, new THREE.Vector3(0, 0, -1));
   assert.equal(treeA.chopped, true);
   assert.equal(treeA.chop.variant, 1);
+  assert.ok(!treeA.fallen);
+
+  treeA.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
+    { point: new THREE.Vector3(treeA.x, 1.2, treeA.z) },
+    new THREE.Vector3(0, 0, -1),
+  );
   assert.ok(!treeA.fallen);
 
   treeA.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
@@ -121,10 +127,15 @@ test('corte na árvore cria buraco visível e derruba para o lado oposto (>70%) 
   // Corte foi na frente (+Z), então cai para o lado oposto (-Z -> fallAngle = Math.PI).
   assert.ok(Math.abs(Math.abs(treeA.fallAngle) - Math.PI) < 1e-5);
 
-  // Árvore B: corte dos dois lados derruba para trás.
+  // Árvore B: 3 golpes distribuídos dos dois lados derrubam para trás.
   treeB.chop = null;
   const idxB = batch.userData.treeIndices.indexOf(forest.trees.indexOf(treeB));
   batch.userData.onAxeHit({ instanceId: idxB, point: new THREE.Vector3(treeB.x, 1.2, treeB.z) }, new THREE.Vector3(0, 0, -1));
+  assert.ok(!treeB.fallen);
+  treeB.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
+    { point: new THREE.Vector3(treeB.x, 1.2, treeB.z) },
+    new THREE.Vector3(0, 0, 1),
+  );
   assert.ok(!treeB.fallen);
   treeB.choppedMesh.userData.fallArm.children[0].userData.onAxeHit(
     { point: new THREE.Vector3(treeB.x, 1.2, treeB.z) },
