@@ -251,11 +251,6 @@ let nailsPickupProgress = 0;
 const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
-const cheats = setupCheats({
-  player, shotgun, shotgunPickup, axe, axeMount, hammer, hammerPickup,
-  book, bookPickup, inventory, weaponHud, setActiveWeapon,
-  getMonster: () => exterior.userData.monster,
-});
 
 const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
 let occupiedSeat = null;
@@ -335,6 +330,12 @@ function setActiveWeapon(next) {
   blocking = false;
   fireHeld = false;
 }
+
+const cheats = setupCheats({
+  player, shotgun, shotgunPickup, axe, axeMount, hammer, hammerPickup,
+  book, bookPickup, inventory, weaponHud, setActiveWeapon,
+  getMonster: () => exterior.userData.monster,
+});
 
 document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab'].includes(event.code)) event.preventDefault();

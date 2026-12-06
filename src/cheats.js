@@ -136,6 +136,7 @@ export function setupCheats(ctx = {}) {
   function syncUi() {
     if (!panel) return;
     panel.hidden = !state.open;
+    panel.style.display = state.open ? 'flex' : 'none';
     if (flyBtn) flyBtn.textContent = `Voar (Noclip) [F3]: ${state.flying ? 'ON' : 'OFF'}`;
     if (godBtn) godBtn.textContent = `Invencível: ${state.godMode ? 'ON' : 'OFF'}`;
   }
