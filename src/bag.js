@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { totalWood } from './survival.js';
 
 export class RusticBag {
@@ -8,6 +9,81 @@ export class RusticBag {
   toggle(force) {
     this.open = typeof force === 'boolean' ? force : !this.open;
     return this.open;
+  }
+}
+
+export function createBagModel(fabricMap = null, leatherMap = null) {
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x4e3926, map: fabricMap, flatShading: true });
+  const leatherMat = new THREE.MeshLambertMaterial({ color: 0x332215, map: leatherMap, flatShading: true });
+  const cordMat = new THREE.MeshLambertMaterial({ color: 0x9b835d, flatShading: true });
+  const brassMat = new THREE.MeshLambertMaterial({ color: 0x9e8247, flatShading: true });
+  const interiorMat = new THREE.MeshBasicMaterial({ color: 0x080604 });
+
+  // Corpo facetado da bolsa de lona/couro.
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.21, .26, .34, 7), bodyMat);
+  body.scale.set(1.18, 1, .88);
+  body.position.y = -.04;
+
+  // Fundo reforçado em couro.
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.265, .24, .07, 7), leatherMat);
+  base.scale.set(1.18, 1, .88);
+  base.position.y = -.21;
+
+  // Borda franzida superior e boca escura interna.
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(.225, .205, .06, 7, 1, true), leatherMat);
+  collar.scale.set(1.18, 1, .88);
+  collar.position.y = .15;
+
+  const mouth = new THREE.Mesh(new THREE.CylinderGeometry(.19, .14, .18, 7), interiorMat);
+  mouth.scale.set(1.12, 1, .82);
+  mouth.position.y = .09;
+
+  // Cordão e fivela frontal.
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(.215, .215, .022, 7), cordMat);
+  cord.scale.set(1.19, 1, .89);
+  cord.position.y = .12;
+
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(.06, .045, .02), brassMat);
+  buckle.position.set(0, .06, .225);
+
+  // Alça lateral de couro.
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(.04, .28, .05), leatherMat);
+  strap.position.set(-.26, .02, 0);
+  strap.rotation.z = .22;
+
+  // Aba dobrável na parte traseira da boca que abre ao olhar dentro.
+  const flapPivot = new THREE.Group();
+  flapPivot.position.set(0, .17, -.16);
+  const flap = new THREE.Mesh(new THREE.BoxGeometry(.34, .025, .22), leatherMat);
+  flap.position.set(0, 0, .11);
+  flapPivot.add(flap);
+
+  group.add(body, base, collar, mouth, cord, buckle, strap, flapPivot);
+  group.userData.flapPivot = flapPivot;
+  group.userData.collar = collar;
+  return group;
+}
+
+export function updateBagModel(model, openProgress) {
+  if (!model) return;
+  const t = Math.max(0, Math.min(1, openProgress));
+  model.visible = t > 0.01;
+  if (!model.visible) return;
+  const ease = 1 - Math.pow(1 - t, 3);
+  // Sai do lado esquerdo inferior e ergue na frente da câmera inclinando a boca para o jogador.
+  model.position.set(
+    THREE.MathUtils.lerp(-.44, 0, ease),
+    THREE.MathUtils.lerp(-.58, -.21, ease),
+    THREE.MathUtils.lerp(-.38, -.56, ease),
+  );
+  model.rotation.set(
+    THREE.MathUtils.lerp(.35, -.78, ease),
+    THREE.MathUtils.lerp(.55, .04, ease),
+    THREE.MathUtils.lerp(-.28, 0, ease),
+  );
+  if (model.userData.flapPivot) {
+    model.userData.flapPivot.rotation.x = THREE.MathUtils.lerp(0, -1.9, ease);
   }
 }
 
@@ -59,86 +135,34 @@ export function createBagOverlay(bag) {
   const overlay = document.createElement('div');
   overlay.id = 'rustic-bag';
   overlay.hidden = true;
-  overlay.style.cssText = 'position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:3vh;background:rgba(4,3,2,.55);opacity:0;transition:opacity 220ms ease-out;z-index:19;font-family:monospace;perspective:900px;';
+  overlay.style.cssText = 'position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:13vh;background:rgba(4,3,2,.24);opacity:0;transition:opacity 180ms ease-out;z-index:19;font-family:monospace;pointer-events:none;';
 
-  // Saco rústico visto de cima, com alças laterais, dobra de lona e boca aberta ao centro.
-  const sack = document.createElement('div');
-  sack.style.cssText = [
-    'position:relative',
-    'width:min(540px,94vw)',
-    'padding:34px 36px 38px',
-    'background:radial-gradient(ellipse at 50% 45%,#3d2f21 0%,#261c13 68%,#17100a 100%)',
-    'border:4px solid #160f09',
-    'border-radius:46% 46% 48% 48% / 38% 38% 54% 54%',
-    'box-shadow:0 26px 60px rgba(0,0,0,.9),inset 0 8px 18px rgba(155,120,82,.2)',
-    'transform:translateY(115%) scale(.78) rotateX(22deg)',
-    'transform-origin:50% 100%',
-    'transition:transform 280ms cubic-bezier(.18,.88,.3,1),opacity 220ms ease-out',
-    'opacity:0',
-  ].join(';');
-
-  // Costura interna da borda da bolsa.
-  const stitch = document.createElement('div');
-  stitch.style.cssText = 'position:absolute;inset:10px;border:2px dashed rgba(154,121,82,.45);border-radius:46% 46% 48% 48% / 38% 38% 54% 54%;pointer-events:none;';
-
-  // Alças e fivelas laterais de couro.
-  for (const side of ['left', 'right']) {
-    const strap = document.createElement('div');
-    strap.style.cssText = `position:absolute;top:42%;${side}:-10px;width:24px;height:44px;background:#3a2819;border:2px solid #140d07;border-radius:6px;box-shadow:inset 0 0 0 2px #6b5235;pointer-events:none;`;
-    sack.appendChild(strap);
-  }
-
-  // Cordão franzido em volta da boca da bolsa.
-  const rim = document.createElement('div');
-  rim.style.cssText = [
-    'position:relative',
-    'padding:14px',
-    'background:radial-gradient(ellipse at 50% 50%,#4f3c2a 0%,#332619 100%)',
-    'border:3px solid #1c140c',
-    'border-radius:44% 44% 46% 46% / 40% 40% 50% 50%',
-    'box-shadow:0 6px 14px rgba(0,0,0,.7),inset 0 2px 6px rgba(186,149,104,.25)',
-  ].join(';');
-
-  // Boca escura da bolsa onde os itens ficam acomodados lá dentro.
-  const mouth = document.createElement('div');
-  mouth.style.cssText = [
-    'min-height:220px',
-    'padding:22px 24px',
-    'background:radial-gradient(ellipse at 50% 55%,#1b140d 0%,#0d0906 62%,#060403 100%)',
-    'border:3px solid #120c07',
-    'border-radius:42% 42% 45% 45% / 38% 38% 48% 48%',
-    'box-shadow:inset 0 24px 38px rgba(0,0,0,.95),inset 0 -10px 20px rgba(0,0,0,.85)',
-    'display:flex',
-    'align-items:center',
-    'justify-content:center',
-    'transform:scale(.86)',
-    'transition:transform 300ms cubic-bezier(.18,.88,.3,1)',
-  ].join(';');
+  // Grade compacta posicionada sobre a boca aberta do modelo 3D da bolsa.
+  const mouthHud = document.createElement('div');
+  mouthHud.style.cssText = 'width:min(360px,82vw);padding:10px 12px;transform:translateY(24px) scale(.92);transition:transform 220ms cubic-bezier(.18,.88,.3,1),opacity 180ms ease-out;opacity:0;';
 
   const grid = document.createElement('div');
-  grid.style.cssText = 'width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;';
+  grid.style.cssText = 'width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;';
 
   const emptyNote = document.createElement('div');
   emptyNote.textContent = 'Bolsa vazia';
-  emptyNote.style.cssText = 'color:#6e5e46;font-size:12px;letter-spacing:1px;';
+  emptyNote.style.cssText = 'color:#9b8b70;font-size:12px;letter-spacing:1px;text-shadow:0 1px 3px #000;';
 
-  mouth.append(grid);
-  rim.append(mouth);
-  sack.append(stitch, rim);
-  overlay.append(sack);
+  mouthHud.append(grid);
+  overlay.append(mouthHud);
   document.body.appendChild(overlay);
 
   const makeSlot = (icon, label, value) => {
     const cell = document.createElement('div');
-    cell.style.cssText = 'width:82px;background:rgba(28,21,14,.86);border:1px solid #493725;border-radius:6px;padding:7px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 4px 10px rgba(0,0,0,.75);';
+    cell.style.cssText = 'width:76px;background:rgba(16,12,8,.82);border:1px solid #523e2a;border-radius:5px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 4px 10px rgba(0,0,0,.8);';
     const ico = document.createElement('div');
     ico.innerHTML = icon;
     const lbl = document.createElement('div');
     lbl.textContent = label;
-    lbl.style.cssText = 'font-size:10px;color:#a89678;';
+    lbl.style.cssText = 'font-size:10px;color:#b4a282;';
     const val = document.createElement('div');
     val.textContent = value;
-    val.style.cssText = 'font-size:12px;color:#eadcc0;font-weight:bold;';
+    val.style.cssText = 'font-size:12px;color:#efe2c4;font-weight:bold;';
     cell.append(ico, lbl, val);
     return cell;
   };
@@ -156,9 +180,8 @@ export function createBagOverlay(bag) {
           wasOpen = true;
           requestAnimationFrame(() => {
             overlay.style.opacity = '1';
-            sack.style.opacity = '1';
-            sack.style.transform = 'translateY(0) scale(1) rotateX(0deg)';
-            mouth.style.transform = 'scale(1)';
+            mouthHud.style.opacity = '1';
+            mouthHud.style.transform = 'translateY(0) scale(1)';
           });
         }
         if (state) {
@@ -170,15 +193,14 @@ export function createBagOverlay(bag) {
       } else if (wasOpen) {
         wasOpen = false;
         overlay.style.opacity = '0';
-        sack.style.opacity = '0';
-        sack.style.transform = 'translateY(115%) scale(.78) rotateX(22deg)';
-        mouth.style.transform = 'scale(.86)';
+        mouthHud.style.opacity = '0';
+        mouthHud.style.transform = 'translateY(24px) scale(.92)';
         hideTimer = setTimeout(() => {
           if (!bag.open) {
             overlay.hidden = true;
             overlay.style.display = 'none';
           }
-        }, 260);
+        }, 200);
       }
     },
   };

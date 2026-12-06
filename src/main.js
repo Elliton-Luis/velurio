@@ -27,7 +27,7 @@ import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
 import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateKnifePickup, updateNailsPickup } from './hammer_visual.js';
 import { CraftBook, createBookOverlay, createBookPickup } from './book.js';
-import { createBagOverlay, RusticBag } from './bag.js';
+import { createBagModel, createBagOverlay, RusticBag, updateBagModel } from './bag.js';
 import { CANDLE_COST, createLightSourceSystem, TORCH_COST } from './lights.js';
 import { setupCheats } from './cheats.js';
 import { pickAimedTarget } from './aim.js';
@@ -270,6 +270,10 @@ const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
 const bag = new RusticBag();
+const bagView = createBagModel(materials.fabric.map, materials.wood.map);
+bagView.visible = false;
+camera.add(bagView);
+let bagOpenProgress = 0;
 const bagOverlay = createBagOverlay(bag);
 
 const player = { x: 1.7, y: 0, z: 2.7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
@@ -708,10 +712,11 @@ function frame(now) {
       stepDoor(door, player, 1 / 60);
       stepFridge(fridge, 1 / 60, player);
       if (!fridge.occupied) {
-        shotgunView.visible = shotgun.owned && activeWeapon === 'shotgun';
-        axeView.visible = axe.owned && activeWeapon === 'axe';
-        hammerView.visible = hammer.owned && activeWeapon === 'hammer';
-        knifeView.visible = inventory.knife && activeWeapon === 'knife';
+        const showWeapons = !bag.open && bagOpenProgress < .05;
+        shotgunView.visible = showWeapons && shotgun.owned && activeWeapon === 'shotgun';
+        axeView.visible = showWeapons && axe.owned && activeWeapon === 'axe';
+        hammerView.visible = showWeapons && hammer.owned && activeWeapon === 'hammer';
+        knifeView.visible = showWeapons && inventory.knife && activeWeapon === 'knife';
       }
       if (!occupiedSeat && !fridge.occupied && !book.open && !bag.open) {
         if (cheats.flying) {
@@ -857,7 +862,9 @@ function frame(now) {
       plank.material.color.setHex(i < inventory.darkWood ? 0x263628 : 0xa49478);
     }
   }
-  if (bag.open) bagOverlay.sync({ inventory, shotgun, axe, hammer, book, generator, lightOn, lampBroken: lampState.broken });
+  bagOpenProgress = bag.open ? Math.min(1, bagOpenProgress + dt * 7) : Math.max(0, bagOpenProgress - dt * 8);
+  updateBagModel(bagView, bagOpenProgress);
+  if (bag.open) bagOverlay.sync({ inventory, shotgun, axe, hammer, book });
   const rescueText = tower.radioInstalled && !tower.rescued ? `RESGATE ${Math.ceil(tower.signalRemaining)}s` : '';
   inventoryHud.hidden = !rescueText;
   if (rescueText && inventoryHud.textContent !== rescueText) inventoryHud.textContent = rescueText;
