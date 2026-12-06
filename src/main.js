@@ -6,7 +6,9 @@ import { createExterior, stepClouds, updateExteriorLOD, updateMoon } from './ext
 import { createBakedBox } from './baked_lighting.js';
 import { createDoor, DOOR, stepDoor, toggleDoor } from './door.js';
 import { nearestSeat, sitDown, standUp } from './sofa.js';
-import { createBed } from './bed.js';
+import { canRestOnBed, createBed, restOnBed } from './bed.js';
+import { createPlayerStatus, createStatusOverlay } from './status.js';
+import { createTrapSystem } from './traps.js';
 import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, makeBreakableWood, stepBrokenPosts, stepFallingShards } from './breakables.js';
 import { makeBreakableForest, stepFallenTrees, wrapPlayer } from './forest.js';
 import { carryRadio, createRadioBroadcast, dropRadio, isNearRadio, radioVolume, stepRadioBroadcast, toggleRadio } from './radio.js';
@@ -214,6 +216,15 @@ makeBreakableForest(
   },
 );
 const lightSources = createLightSourceSystem(scene, materials.wood.map);
+const traps = createTrapSystem(scene, materials.wood.map, {
+  onTrigger: () => {
+    shotgunEffects.sound('wood');
+    exterior.userData.monster.userData.hear?.(player, 'trap');
+  },
+});
+const playerStatus = createPlayerStatus();
+const statusOverlay = createStatusOverlay();
+let statusFrame = { canSprint: true, tremorX: 0, tremorY: 0 };
 for (const post of exterior.userData.streetlights) makeBreakablePost(post, boxes, (sound) => shotgunEffects.sound(sound));
 let shotgunRecoil = 0;
 let muzzleFlash = 0;
@@ -381,7 +392,8 @@ function currentAimed() {
     { kind: 'fridge', objects: fridge.group, reach: 1.9 },
     { kind: 'radio', objects: radioGroup, reach: 2.0, when: () => !radioCarried },
     { kind: 'tv', objects: [tvBody, tvScreen, tvButtonA, tvButtonB], reach: 2.3 },
-    { kind: 'sofa', objects: sofaParts, reach: 2.1 },
+    { kind: 'sofa', objects: sofaParts.filter((p) => !bed.softParts.includes(p)), reach: 2.1 },
+    { kind: 'bed', objects: [...bed.softParts, ...bed.woodParts], reach: 2.1 },
     { kind: 'door', objects: door.pivot, reach: 2.3 },
   ]);
 }
@@ -449,6 +461,9 @@ document.addEventListener('keydown', (event) => {
     }
     if (event.code === 'KeyH') {
       if (lightSources.placeCandle(player, inventory)) shotgunEffects.sound('wood');
+    }
+    if (event.code === 'KeyK') {
+      if (traps.place(player, inventory)) shotgunEffects.sound('wood');
     }
     if (event.code === 'KeyV' && !radioState.broken && (radioCarried || isNearRadio(player, radioPosition))) {
       if (radioCarried) {
@@ -596,6 +611,10 @@ document.addEventListener('keydown', (event) => {
         if (shell && collectShell(scene, shellPickups, shell, shotgun)) {
           weaponHud.hidden = false;
           shotgunEffects.sound('reload');
+        }
+      } else if (aimed.kind === 'bed') {
+        if (restOnBed(player, { status: playerStatus, generator, monster: exterior.userData.monster })) {
+          shotgunEffects.sound('wood');
         }
       } else if (aimed.kind === 'sofa') {
         const seat = nearestSeat(player);
@@ -784,10 +803,12 @@ function frame(now) {
           cheats.stepFly(player, keys, 1 / 60);
         } else {
           const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
+          const strafe = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+          const sprinting = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && statusFrame.canSprint;
           stepMovement(player, { forward,
-            strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued,
+            strafe, jump: jumpQueued,
             crouch: crouchToggled,
-            sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') },
+            sprint: sprinting },
           [...boxes, ...tower.colliders, ...exterior.userData.forest.colliders], 1 / 60);
           stepTowerClimb(tower, player, { forward }, 1 / 60);
         }
@@ -808,7 +829,7 @@ function frame(now) {
     if (camera.position.distanceToSquared(cameraTarget) < .0001) easingCamera = false;
   } else camera.position.copy(cameraTarget);
   viewKick *= Math.exp(-dt * 8);
-  camera.rotation.set(Math.min(1.55, player.pitch + viewKick), player.yaw, 0);
+  camera.rotation.set(Math.min(1.55, player.pitch + viewKick + statusFrame.tremorY), player.yaw + statusFrame.tremorX, 0);
   if (activeWeapon === 'axe' && axe.owned) {
     updateAxeModel(axeView, axe.swingProgress, axe.swinging, blocking);
     const label = shotgun.owned ? 'MACHADO  ·  [1] ESCOPETA' : 'MACHADO';
@@ -920,6 +941,7 @@ function frame(now) {
       else if (aimed.kind === 'gun') prompt = '[E] Pegar espingarda';
       else if (aimed.kind === 'axeMount') prompt = axe.owned ? '[E] Guardar machado' : '[E] Pegar machado';
       else if (aimed.kind === 'shell') prompt = `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`;
+      else if (aimed.kind === 'bed' && canRestOnBed(player)) prompt = '[E] Descansar na cama';
       else if (aimed.kind === 'sofa' && aimedSeat) prompt = `[E] Sentar no lado ${aimedSeat.label}`;
       else if (aimed.kind === 'door') prompt = barricades.door.boards.length ? 'Porta barricada' : '[E] Abrir / fechar porta';
     }
@@ -969,6 +991,22 @@ function frame(now) {
   }
   const monster = exterior.userData.monster;
   const wolf = exterior.userData.wolf;
+  const insideCabin = Math.abs(player.x) < 4.9 && Math.abs(player.z) < 3.9;
+  const inLight = (insideCabin && generator.running && lightOn && !lampState.broken) ||
+    Boolean(flashlight?.on) ||
+    lightSources.hasLightNear(player.x, player.z);
+  const monsterPos = monster.userData?.worldPosition ?? monster.position;
+  const monsterDist = (!monster.userData?.dead && monster.visible)
+    ? Math.hypot(monsterPos.x - player.x, monsterPos.z - player.z)
+    : Infinity;
+  const moving = (keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD')) &&
+    !occupiedSeat && !fridge.occupied && !book.open && !bag.open;
+  const sprinting = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !crouchToggled;
+  if (!playerDead && document.pointerLockElement === renderer.domElement) {
+    statusFrame = playerStatus.step(dt, { sprinting, moving, inLight, monsterDistance: monsterDist });
+    statusOverlay.sync(playerStatus);
+  }
+  const monsterTrapped = traps.step(dt, monster);
   if (!playerDead && document.pointerLockElement === renderer.domElement) {
     const moonAngry = Boolean(moonMesh?.userData.anger);
     const disguised = Boolean(inventory.wearingWolfPelt);
@@ -977,7 +1015,7 @@ function frame(now) {
     } else {
       updateMonsterLight(monster, generator.running && lightOn && !lampState.broken, dt, moonAngry ? 5.8 : 8.5);
       const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
-      updateTreeMonster(monster, camera.position, dt, observed, moonAngry, disguised);
+      if (!monsterTrapped) updateTreeMonster(monster, camera.position, dt, observed, moonAngry, disguised);
       if (!cheats.godMode && !fridge.occupied && monsterCanReachPlayer(monster, player, disguised) &&
           canSeeTreeMonster(camera, monster, scene, false)) {
         playerDead = true;

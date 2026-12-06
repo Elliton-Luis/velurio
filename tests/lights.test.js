@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createExterior, updateExteriorLOD } from '../src/exterior.js';
 import { makeBreakableForest } from '../src/forest.js';
-import { craftCandle, craftTorch, createLightSourceSystem } from '../src/lights.js';
+import { CANDLE_DURATION, craftCandle, craftTorch, createLightSourceSystem, TORCH_DURATION } from '../src/lights.js';
 
 test('faca raspa cera da árvore e velas e tochas iluminam ao serem colocadas', () => {
   const scene = new THREE.Scene();
@@ -44,5 +44,13 @@ test('faca raspa cera da árvore e velas e tochas iluminam ao serem colocadas', 
   const candle2 = lights.placeCandle(player, inventory);
   assert.ok(candle2 && candle2.light.isPointLight);
   assert.equal(torch.light, null);
+  assert.equal(lights.hasLightNear(0, 0), true);
   lights.step(0.1);
+
+  // Tocha queima mais rápido que vela e apaga quando o tempo termina.
+  assert.ok(TORCH_DURATION < CANDLE_DURATION);
+  lights.step(TORCH_DURATION);
+  assert.equal(torch.lit, false);
+  assert.equal(torch.flame.visible, false);
+  assert.equal(candle2.lit, true);
 });

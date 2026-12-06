@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createBed } from '../src/bed.js';
+import { BED_POS, canRestOnBed, createBed, restOnBed } from '../src/bed.js';
 import { makeBreakableSofa, makeBreakableWood } from '../src/breakables.js';
+import { createPlayerStatus } from '../src/status.js';
 
 test('cama no canto aplica dinâmica do sofá na parte fofa e de madeira na estrutura', () => {
   const scene = new THREE.Scene();
@@ -48,4 +49,19 @@ test('cama no canto aplica dinâmica do sofá na parte fofa e de madeira na estr
   assert.equal(woodState.chips.length, 1);
   assert.equal(sounds[1], 'wood');
   assert.equal(sounds[2], 'wood');
+
+  // Descansar na cama restaura fôlego e reduz medo, mas consome combustível do gerador.
+  const status = createPlayerStatus();
+  for (let i = 0; i < 40 && !status.exhausted; i++) status.step(.1, { sprinting: true, moving: true, inLight: false });
+  assert.equal(status.stamina, 0);
+  const generator = { running: true, fuel: 50 };
+  let heard = false;
+  const monster = { userData: { graceRemaining: 0, hear: () => { heard = true; } } };
+  assert.equal(canRestOnBed({ x: 0, y: 0, z: 0 }), false);
+  const nearBed = { x: BED_POS.x + 1.1, y: 0, z: BED_POS.z };
+  assert.equal(canRestOnBed(nearBed), true);
+  assert.equal(restOnBed(nearBed, { status, generator, monster }), true);
+  assert.equal(status.stamina, 100);
+  assert.equal(generator.fuel, 38);
+  assert.equal(heard, true);
 });

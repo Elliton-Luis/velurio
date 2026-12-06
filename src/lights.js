@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 export const TORCH_COST = 1;
 export const CANDLE_COST = 1;
+export const TORCH_DURATION = 90;
+export const CANDLE_DURATION = 240;
 
 export function craftTorch(inventory) {
   if (!inventory || (inventory.wood ?? 0) < TORCH_COST) return false;
@@ -87,6 +89,7 @@ export function createLightSourceSystem(scene, texture = null, { maxLights = 12 
     group.add(light);
     scene.add(group);
 
+    const maxDuration = kind === 'torch' ? TORCH_DURATION : CANDLE_DURATION;
     const entry = {
       kind,
       x,
@@ -95,6 +98,9 @@ export function createLightSourceSystem(scene, texture = null, { maxLights = 12 
       flame,
       light,
       baseIntensity,
+      remaining: maxDuration,
+      maxDuration,
+      lit: true,
       phase: items.length * 1.37,
     };
     items.push(entry);
@@ -112,16 +118,30 @@ export function createLightSourceSystem(scene, texture = null, { maxLights = 12 
   const step = (dt) => {
     elapsed += dt;
     for (const item of items) {
+      if (!item.lit) continue;
+      item.remaining = Math.max(0, item.remaining - dt);
+      if (item.remaining <= 0) {
+        item.lit = false;
+        item.flame.visible = false;
+        if (item.light) item.light.intensity = 0;
+        continue;
+      }
+      const fade = Math.min(1, item.remaining / (item.maxDuration * .15));
       const wave = 1 + Math.sin(elapsed * 9 + item.phase) * .08 + Math.sin(elapsed * 15 + item.phase) * .04;
-      item.flame.scale.set(1, wave, 1);
-      if (item.light) item.light.intensity = item.baseIntensity * wave;
+      item.flame.scale.set(1, wave * (.45 + .55 * fade), 1);
+      if (item.light) item.light.intensity = item.baseIntensity * wave * fade;
     }
   };
+
+  const hasLightNear = (x, z, radius = 6.5) => items.some(
+    (item) => item.lit && Math.hypot(item.x - x, item.z - z) <= radius,
+  );
 
   return {
     items,
     placeTorch: (player, inventory) => placeItem('torch', player, inventory),
     placeCandle: (player, inventory) => placeItem('candle', player, inventory),
+    hasLightNear,
     step,
   };
 }
