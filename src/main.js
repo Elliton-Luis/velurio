@@ -212,7 +212,7 @@ const barricades = createBarricades(scene, materials.wood.map, (opening) => {
 const woodCrates = createWoodCrateSystem(scene, materials.wood.map, boxes, (action, crate) => {
   if (action === 'craft') makeBreakableWood(crate.woodParts, scene, (sound) => shotgunEffects.sound(sound));
   shotgunEffects.sound('wood');
-});
+}, () => exterior.userData.forest.colliders);
 exterior.userData.monster.userData.house = {
   entries: [
     { outer: { x: 2.9, z: 4.8 }, inner: { x: 2.9, z: 3.2 },
@@ -293,7 +293,7 @@ function currentAimed() {
   const fallenMeshes = exterior.userData.forest.fallenTrees
     .filter((t) => (t.woodAvailable > 0 || (t.fallProgress >= 1 && t.woodHits < 1)) && t.fallenMesh)
     .map((t) => t.fallenMesh);
-  const crateMeshes = woodCrates.crates.map((c) => c.group);
+  const crateMeshes = woodCrates.crates.map((c) => c.mesh);
   const brokenPosts = exterior.userData.streetlights.filter((p) => p.userData.broken && !p.userData.steelLooted);
   return pickAimedTarget(camera, [
     { kind: 'book', objects: bookPickup, reach: 2.0, when: () => !book.owned },
@@ -421,7 +421,7 @@ document.addEventListener('keydown', (event) => {
         const plank = droppedPlanks.find((p) => p === aimed.hit.object || p.getObjectById(aimed.hit.object.id));
         if (plank && collectDroppedWood(scene, droppedPlanks, plank, inventory)) shotgunEffects.sound('wood');
       } else if (aimed.kind === 'crate') {
-        const crate = woodCrates.crates.find((c) => c.group === aimed.hit.object || c.group.getObjectById(aimed.hit.object.id));
+        const crate = woodCrates.crates.find((c) => c.mesh === aimed.hit.object || c.mesh.getObjectById(aimed.hit.object.id));
         if (crate) woodCrates.store(crate, inventory);
       } else if (aimed.kind === 'radio' && !radioState.broken) {
         radioError = false;
@@ -678,7 +678,7 @@ function frame(now) {
   stepFallenTrees(exterior.userData.forest, dt);
   const aimed = currentAimed();
   const aimedTree = aimed?.kind === 'fallenWood' ? exterior.userData.forest.fallenTrees.find((t) => t.fallenMesh === aimed.hit.object || t.fallenMesh?.getObjectById(aimed.hit.object.id)) : null;
-  const aimedCrate = aimed?.kind === 'crate' ? woodCrates.crates.find((c) => c.group === aimed.hit.object || c.group.getObjectById(aimed.hit.object.id)) : null;
+  const aimedCrate = aimed?.kind === 'crate' ? woodCrates.crates.find((c) => c.mesh === aimed.hit.object || c.mesh.getObjectById(aimed.hit.object.id)) : null;
   const aimedShelfItem = aimed?.kind === 'shelfItem' ? shelf.items.find((i) => i.mesh === aimed.hit.object) : null;
   const aimedSeat = aimed?.kind === 'sofa' ? nearestSeat(player) : null;
   const opening = !occupiedSeat && !fridge.occupied && barricades.nearest(player, camera);
@@ -714,7 +714,7 @@ function frame(now) {
       prompt += `${prompt ? '\n' : ''}[B] Barricar ${opening.label} (${opening.boards.length}/${opening.maxBoards}) · [N] Retirar tábua`;
     }
     if (inventory.wood >= CRATE_COST) {
-      prompt += `${prompt ? '\n' : ''}[X] Criar caixa de madeira (${CRATE_COST} madeiras)`;
+      prompt += `${prompt ? '\n' : ''}${woodCrates.canPlace(player) ? `[X] Criar caixa de madeira (${CRATE_COST} madeiras)` : 'Sem espaço livre para colocar a caixa aqui'}`;
     }
     if (inventory.wood > 0) {
       prompt += `${prompt ? '\n' : ''}[Q] Largar madeiras`;

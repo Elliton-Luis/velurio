@@ -39,4 +39,12 @@ test('cria caixa de madeira e permite guardar e retirar madeira respeitando limi
   inventory.wood = WOOD_CAPACITY;
   assert.equal(system.take(crate, inventory, WOOD_CAPACITY), false);
   assert.deepEqual(events, ['craft', 'store', 'take']);
+
+  // Não permite criar caixa dentro de outro obstáculo ou colada na parede/jogador.
+  const obstacle = { minX: 1.5, maxX: 2.5, minY: 0, maxY: 1.5, minZ: -2.0, maxZ: -.5 };
+  colliders.push(obstacle);
+  const blockedPlayer = { x: 2.0, y: 0, z: 0.1, yaw: 0 };
+  assert.equal(system.canPlace(blockedPlayer), false);
+  assert.equal(system.craft(blockedPlayer, inventory), null);
+  assert.equal(inventory.wood, WOOD_CAPACITY);
 });

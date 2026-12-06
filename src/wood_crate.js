@@ -69,32 +69,61 @@ function syncStoredPlanks(crate) {
   });
 }
 
-export function createWoodCrateSystem(scene, texture = null, colliders = [], onChange = () => {}) {
+function overlapsCollider(a, b) {
+  return a.minX < b.maxX && a.maxX > b.minX &&
+    a.minY < b.maxY && a.maxY > b.minY &&
+    a.minZ < b.maxZ && a.maxZ > b.minZ;
+}
+
+export function createWoodCrateSystem(scene, texture = null, colliders = [], onChange = () => {}, extraColliders = null) {
   const crates = [];
+  const half = .36;
+  const height = .62;
+  const playerRadius = .28;
+
+  const isSpotFree = (x, z, player) => {
+    if (Math.abs(player.x) < 4.9 && Math.abs(player.z) < 3.9) {
+      if (Math.abs(x) > 4.45 || Math.abs(z) > 3.45) return false;
+    }
+    if (Math.abs(x - player.x) < half + playerRadius && Math.abs(z - player.z) < half + playerRadius) {
+      return false;
+    }
+    const candidate = { minX: x - half, maxX: x + half, minY: .02, maxY: height, minZ: z - half, maxZ: z + half };
+    const allColliders = extraColliders ? [...colliders, ...extraColliders()] : colliders;
+    return !allColliders.some((box) => overlapsCollider(candidate, box));
+  };
+
+  const findPlacement = (player) => {
+    const yaw = player.yaw ?? 0;
+    for (const dist of [1.25, 1.05, 1.45]) {
+      const x = player.x - Math.sin(yaw) * dist;
+      const z = player.z - Math.cos(yaw) * dist;
+      if (isSpotFree(x, z, player)) return { x, z, yaw };
+    }
+    return null;
+  };
+
+  const canPlace = (player) => Boolean(player && findPlacement(player));
 
   const craft = (player, inventory) => {
     if (!player || !inventory || inventory.wood < CRATE_COST) return null;
-    const yaw = player.yaw ?? 0;
-    let x = player.x - Math.sin(yaw) * 1.25;
-    let z = player.z - Math.cos(yaw) * 1.25;
-    if (Math.abs(player.x) < 4.9 && Math.abs(player.z) < 3.9) {
-      x = Math.max(-4.45, Math.min(4.45, x));
-      z = Math.max(-3.45, Math.min(3.45, z));
-    }
+    const spot = findPlacement(player);
+    if (!spot) return null;
+    const { x, z, yaw } = spot;
 
     const { group, storedPlanks, woodParts } = buildCrateMesh(x, z, yaw, texture);
     scene.add(group);
-    const collider = { minX: x - .36, maxX: x + .36, minY: 0, maxY: .62, minZ: z - .36, maxZ: z + .36 };
+    const collider = { minX: x - half, maxX: x + half, minY: 0, maxY: height, minZ: z - half, maxZ: z + half };
     colliders.push(collider);
 
     inventory.wood -= CRATE_COST;
-    const crate = { x, z, wood: 0, mesh: group, collider, storedPlanks, woodParts };
+    const crate = { x, z, wood: 0, mesh: group, group, collider, storedPlanks, woodParts };
     crates.push(crate);
     onChange('craft', crate);
     return crate;
   };
 
-  const nearest = (player, maxDist = 2.0) => {
+  const nearest = (player, maxDist = 2.4) => {
     let best = null;
     let bestDist = maxDist;
     for (const crate of crates) {
@@ -125,5 +154,5 @@ export function createWoodCrateSystem(scene, texture = null, colliders = [], onC
     return true;
   };
 
-  return { crates, craft, nearest, store, take };
+  return { crates, canPlace, craft, nearest, store, take };
 }
