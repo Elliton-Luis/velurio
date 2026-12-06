@@ -767,17 +767,27 @@ document.addEventListener('mousemove', (event) => {
   player.yaw -= event.movementX * .0022;
   player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - event.movementY * .0022));
 });
+let gameStarted = false;
 document.querySelector('#start').addEventListener('click', () => {
+  gameStarted = true;
+  intro.classList.add('hidden');
   status.textContent = '';
   const request = renderer.domElement.requestPointerLock();
   request?.catch?.(() => { status.textContent = 'Não foi possível capturar o mouse. Tente novamente.'; });
 });
+renderer.domElement.addEventListener('click', () => {
+  if (gameStarted && !playerDead && document.pointerLockElement !== renderer.domElement) {
+    renderer.domElement.requestPointerLock();
+  }
+});
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
-  intro.classList.toggle('hidden', locked || playerDead);
+  if (locked) gameStarted = true;
+  intro.classList.toggle('hidden', locked || gameStarted || playerDead);
   if (!locked) {
     keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; blocking = false;
     if (book.open) { book.open = false; bookOverlay.sync(); }
+    if (bag.open) { bag.toggle(false); bagOverlay.sync(); }
   }
 });
 document.addEventListener('pointerlockerror', () => { status.textContent = 'Não foi possível capturar o mouse. Tente novamente.'; });
@@ -1028,6 +1038,8 @@ function frame(now) {
     if (!radioState.broken && (aimed?.kind === 'radio' || radioCarried)) {
       prompt += `${prompt ? '\n' : ''}[V] ${radioCarried ? 'Soltar' : 'Pegar'} rádio · [T] Ligar / desligar`;
     }
+  } else if (gameStarted && !playerDead && !book.open && !bag.open) {
+    prompt = 'Mouse livre · Clique na tela para travar o mouse';
   }
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   const carriedCount = totalWood(inventory);
