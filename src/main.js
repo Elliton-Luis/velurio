@@ -261,6 +261,7 @@ nailsView.visible = false;
 camera.add(nailsView);
 let nailsPickupProgress = 0;
 let knifePickupProgress = 0;
+let towerBuildCooldown = 0.3;
 const generator = createGenerator(scene, materials.wood.map, materials.tv.map);
 boxes.push(generator.collider);
 const tower = createRadioTower(scene, materials.wood.map, (pos, kind) => exterior.userData.monster.userData.hear(pos, kind));
@@ -454,8 +455,10 @@ document.addEventListener('keydown', (event) => {
       } else if (aimed.kind === 'generator' && generator.addWood(inventory)) {
         shotgunEffects.sound('wood');
       } else if (aimed.kind === 'tower') {
-        if (!tower.complete && tower.addWood(inventory, player)) shotgunEffects.sound('wood');
-        else if (tower.complete && !tower.radioInstalled && radioCarried && player.y >= 11.5 && tower.installRadio(radioGroup, radioState)) {
+        if (!tower.complete && tower.addWood(inventory, player)) {
+          shotgunEffects.sound('wood');
+          towerBuildCooldown = 0.3;
+        } else if (tower.complete && !tower.radioInstalled && radioCarried && player.y >= 11.5 && tower.installRadio(radioGroup, radioState)) {
           radioCarried = false;
           shotgunEffects.sound('metal');
         }
@@ -773,6 +776,15 @@ function frame(now) {
   stepFallenTrees(exterior.userData.forest, dt);
   lightSources.step(dt);
   const aimed = currentAimed();
+  if (keys.has('KeyE') && document.pointerLockElement === renderer.domElement && !occupiedSeat && !fridge.occupied && !book.open && !bag.open && !playerDead && aimed?.kind === 'tower' && !tower.complete) {
+    towerBuildCooldown -= dt;
+    if (towerBuildCooldown <= 0) {
+      towerBuildCooldown = 0.3;
+      if (tower.addWood(inventory, player)) shotgunEffects.sound('wood');
+    }
+  } else {
+    towerBuildCooldown = 0.3;
+  }
   const aimedTree = aimed?.kind === 'fallenWood' ? exterior.userData.forest.fallenTrees.find((t) => t.fallenMesh === aimed.hit.object || t.fallenMesh?.getObjectById(aimed.hit.object.id)) : null;
   const aimedCrate = aimed?.kind === 'crate' ? woodCrates.crates.find((c) => c.mesh === aimed.hit.object || c.mesh.getObjectById(aimed.hit.object.id)) : null;
   const aimedShelfItem = aimed?.kind === 'shelfItem' ? shelf.items.find((i) => i.mesh === aimed.hit.object) : null;
@@ -799,7 +811,7 @@ function frame(now) {
           if (!tower.canBuildAtHeight(player)) {
             prompt = `Torre (${tower.wood}/${TOWER_COST}) · Suba para ${req.label} para continuar`;
           } else {
-            prompt = `Torre Parte ${req.part}/3 (${tower.wood}/${req.targetWood})${totalWood(inventory) > 0 ? ' · [E] Adicionar madeira' : ' · Precisa de madeira'}`;
+            prompt = `Torre Parte ${req.part}/3 (${tower.wood}/${req.targetWood})${totalWood(inventory) > 0 ? ' · [E] Segure para adicionar madeira' : ' · Precisa de madeira'}`;
           }
         }
         else if (!tower.radioInstalled) prompt = !radioCarried ? 'Torre pronta! Traga o rádio ([V] no rádio)' : player.y >= 11.5 ? '[E] Instalar rádio no topo da torre' : 'Suba a escada até o topo para instalar o rádio';
