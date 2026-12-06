@@ -496,6 +496,11 @@ export function updateForest(forest, cameraPosition, force = false) {
       if (tree.fallenMesh) {
         tree.fallenMesh.position.set(position.x, 0, position.z);
         tree.fallenMesh.visible = horizontal < 52;
+        if (horizontal < 10 && !tree.fallenMesh.userData.stump?.userData.destroyed) {
+          const r = .29 * tree.scale;
+          colliders.push({ minX: position.x - r, maxX: position.x + r, minY: 0, maxY: .35 * tree.scale,
+            minZ: position.z - r, maxZ: position.z + r });
+        }
       }
       continue;
     }
@@ -503,7 +508,7 @@ export function updateForest(forest, cameraPosition, force = false) {
       tree.choppedMesh.position.set(position.x, 0, position.z);
       tree.choppedMesh.visible = horizontal < 52;
     }
-    if (horizontal < 5) {
+    if (horizontal < 10) {
       const r = .29 * tree.scale;
       colliders.push({ minX: position.x - r, maxX: position.x + r, minY: 0, maxY: 6.4 * tree.scale,
         minZ: position.z - r, maxZ: position.z + r });

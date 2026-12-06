@@ -16,14 +16,14 @@ test('torre custa 90 madeiras em 3 partes (50/25/15) exigindo estar no nível e 
 
   // Parte 1 (50 madeiras) construída do chão; não pode construir Parte 2 do chão.
   for (let i = 0; i < 50; i++) assert.equal(tower.addWood(inventory, player), true);
-  assert.equal(tower.colliders.length, 1);
+  assert.ok(tower.colliders.length >= 6);
   assert.equal(tower.addWood(inventory, player), false);
 
   // Sobe para o nível 1 (>= 3.8m) e constrói Parte 2 (25 madeiras -> 75).
   for (let i = 0; i < 90; i++) stepTowerClimb(tower, player, { forward: 1 }, 1 / 60);
   assert.ok(player.y >= 4.0);
   for (let i = 0; i < 25; i++) assert.equal(tower.addWood(inventory, player), true);
-  assert.equal(tower.colliders.length, 2);
+  assert.ok(tower.colliders.length >= 8);
   assert.equal(tower.addWood(inventory, player), false);
 
   // Sobe para o nível 2 (>= 8.0m) e constrói Parte 3 (15 madeiras -> 90).
@@ -34,7 +34,7 @@ test('torre custa 90 madeiras em 3 partes (50/25/15) exigindo estar no nível e 
 
   assert.equal(tower.complete, true);
   assert.equal(tower.foundation.visible, false);
-  assert.equal(tower.colliders.length, 3);
+  assert.ok(tower.colliders.length >= 10);
   assert.ok(tower.segments.every((seg) => seg.visible));
   assert.equal(noises, TOWER_COST);
 

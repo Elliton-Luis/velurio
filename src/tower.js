@@ -136,6 +136,17 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
     { minX: TOWER_POS.x - 1.12, maxX: TOWER_POS.x + 1.12, minY: 8.22, maxY: 8.4, minZ: TOWER_POS.z - 1.12, maxZ: TOWER_POS.z + 1.12 },
     { minX: TOWER_POS.x - 1.22, maxX: TOWER_POS.x + 1.22, minY: 12.0, maxY: 12.2, minZ: TOWER_POS.z - 1.22, maxZ: TOWER_POS.z + 1.22 },
   ];
+  const structureColliders = [
+    // 4 pilares da base + anteparo sólido atrás da escada 1.
+    ...[[-1.65, -1.65], [1.65, -1.65], [-1.65, 1.65], [1.65, 1.65]].map(([lx, lz]) => ({
+      minX: TOWER_POS.x + lx - .22, maxX: TOWER_POS.x + lx + .22, minY: 0, maxY: 4.2, minZ: TOWER_POS.z + lz - .22, maxZ: TOWER_POS.z + lz + .22,
+    })),
+    { minX: TOWER_POS.x - .35, maxX: TOWER_POS.x + .35, minY: 0, maxY: 3.95, minZ: TOWER_POS.z + 1.52, maxZ: TOWER_POS.z + 1.72 },
+  ];
+  const upperLadderColliders = [
+    { minX: TOWER_POS.x - .35, maxX: TOWER_POS.x + .35, minY: 4.2, maxY: 8.15, minZ: TOWER_POS.z + 1.04, maxZ: TOWER_POS.z + 1.24 },
+    { minX: TOWER_POS.x - .35, maxX: TOWER_POS.x + .35, minY: 8.4, maxY: 11.95, minZ: TOWER_POS.z + .85, maxZ: TOWER_POS.z + 1.05 },
+  ];
   const colliders = [];
 
   return {
@@ -182,8 +193,9 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
         if (segments[i]) segments[i].visible = true;
       }
 
-      if (this.wood >= 50 && !colliders.includes(platformColliders[0])) colliders.push(platformColliders[0]);
-      if (this.wood >= 75 && !colliders.includes(platformColliders[1])) colliders.push(platformColliders[1]);
+      if (this.wood === 1) colliders.push(...structureColliders);
+      if (this.wood >= 50 && !colliders.includes(platformColliders[0])) colliders.push(platformColliders[0], upperLadderColliders[0]);
+      if (this.wood >= 75 && !colliders.includes(platformColliders[1])) colliders.push(platformColliders[1], upperLadderColliders[1]);
       if (this.wood >= 90 && !colliders.includes(platformColliders[2])) colliders.push(platformColliders[2]);
 
       if (this.wood >= TOWER_COST) {
@@ -222,19 +234,29 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
 export function stepTowerClimb(tower, player, input, dt) {
   const maxClimb = tower.builtHeight();
   if (maxClimb <= 0) return false;
-  const nearX = Math.abs(player.x - TOWER_POS.x) < .8;
+  const nearX = Math.abs(player.x - TOWER_POS.x) <= .72;
   const ladderZ = player.y < 4.2 ? TOWER_POS.z + 1.72 : player.y < 8.4 ? TOWER_POS.z + 1.24 : TOWER_POS.z + 1.05;
-  const nearZ = Math.abs(player.z - ladderZ) < .85;
-  if (!nearX || !nearZ || player.y > maxClimb + .3) return false;
+  const pressedAgainst = player.z >= ladderZ - .15 && player.z <= ladderZ + .62;
+  if (!nearX || !pressedAgainst || player.y > maxClimb + .25) return false;
 
   if (input.forward > 0) {
-    player.y = Math.min(maxClimb + .05, player.y + 3.6 * dt);
+    const prevY = player.y;
+    const nextY = Math.min(maxClimb, player.y + 3.8 * dt);
+    player.y = nextY;
     player.vy = 0;
     player.grounded = true;
+    // Ao cruzar o topo de um nível construído, avança para cima da plataforma.
+    for (const tierY of [4.2, 8.4, TOWER_HEIGHT]) {
+      if (maxClimb >= tierY && prevY < tierY - .04 && nextY >= tierY - .04) {
+        player.y = tierY;
+        player.z = ladderZ - .45;
+        break;
+      }
+    }
     return true;
   }
   if (input.forward < 0 && player.y > 0) {
-    player.y = Math.max(0, player.y - 3.6 * dt);
+    player.y = Math.max(0, player.y - 3.8 * dt);
     player.vy = 0;
     player.grounded = true;
     return true;
