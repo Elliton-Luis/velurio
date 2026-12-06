@@ -173,9 +173,20 @@ sofaParts.push(...bed.softParts);
 woodParts.push(...bed.woodParts);
 const shotgun = new Shotgun();
 const shellPickups = createShellPickups(scene, materials.tv.map);
+// Suporte de parede na parede sul para a espingarda.
+const shotgunStand = new THREE.Group();
+const standBack = new THREE.Mesh(new THREE.BoxGeometry(.9, .26, .04), materials.wood);
+standBack.position.set(SHOTGUN.x, SHOTGUN.y, 3.88);
+shotgunStand.add(standBack);
+for (const px of [-.28, .28]) {
+  const peg = new THREE.Mesh(new THREE.BoxGeometry(.05, .06, .14), materials.wood);
+  peg.position.set(SHOTGUN.x + px, SHOTGUN.y - .04, 3.81);
+  shotgunStand.add(peg);
+}
+scene.add(shotgunStand);
 const shotgunPickup = createShotgunModel(materials.wood.map, materials.tv.map);
 shotgunPickup.position.set(SHOTGUN.x, SHOTGUN.y, SHOTGUN.z);
-shotgunPickup.rotation.y = -.4;
+shotgunPickup.rotation.y = Math.PI / 2;
 scene.add(shotgunPickup);
 const shotgunView = createShotgunModel(materials.wood.map, materials.tv.map);
 shotgunView.visible = false;
@@ -404,10 +415,12 @@ function currentAimed() {
   const lootMeshes = forestLoot.items.filter((i) => !i.collected).map((i) => i.mesh);
   const deadWolves = exterior.userData.wolves.filter((w) => w.userData.dead && !w.userData.skinned);
   const deadMonsters = exterior.userData.monsters.filter((m) => m.userData.dead && m.userData.fallProgress >= 1);
+  const barricadeBoards = barricades.openings.flatMap((o) => o.boards);
   return pickAimedTarget(camera, [
     { kind: 'book', objects: bookPickup, reach: 2.0, when: () => !book.owned },
     { kind: 'gun', objects: shotgunPickup, reach: 2.1, when: () => !shotgun.owned },
     { kind: 'shell', objects: shellPickups, reach: 2.1, when: () => shellPickups.length > 0 },
+    { kind: 'barricadeBoard', objects: barricadeBoards, reach: 2.3, when: () => activeWeapon === 'hammer' && hammer.owned && barricadeBoards.length > 0 },
     { kind: 'axeMount', objects: axeMount, reach: 1.85, when: () => !axe.owned || activeWeapon === 'axe' },
     { kind: 'hammerPickup', objects: hammerPickup, reach: 1.9, when: () => !hammer.owned },
     { kind: 'shelfItem', objects: shelfMeshes, reach: 2.1, when: () => shelfMeshes.length > 0 },
@@ -643,6 +656,12 @@ document.addEventListener('keydown', (event) => {
           easingCamera = true;
           shotgunEffects.sound('wood');
         }
+      } else if (aimed.kind === 'barricadeBoard' && activeWeapon === 'hammer') {
+        const opening = barricades.openings.find((o) => o.boards.includes(aimed.hit.object));
+        if (opening && barricades.reinforce(opening, inventory, aimed.hit.object)) {
+          hammer.swing();
+          shotgunEffects.sound('metal');
+        }
       } else if (aimed.kind === 'gun' && !shotgun.owned) {
         shotgun.owned = true;
         scene.remove(shotgunPickup);
@@ -736,6 +755,15 @@ document.addEventListener('mousedown', (event) => {
     return;
   }
   if (activeWeapon === 'hammer') {
+    const aimed = currentAimed();
+    if (aimed?.kind === 'barricadeBoard') {
+      const opening = barricades.openings.find((o) => o.boards.includes(aimed.hit.object));
+      if (opening && barricades.reinforce(opening, inventory, aimed.hit.object)) {
+        hammer.swing();
+        shotgunEffects.sound('metal');
+        return;
+      }
+    }
     if (hammer.swing()) shotgunEffects.sound('reload');
     return;
   }
@@ -1042,6 +1070,7 @@ function frame(now) {
       else if (aimed.kind === 'tv') prompt = tvState.broken ? 'TV quebrada' : !generator.running ? 'TV sem energia (abasteça o gerador)' : tvBroadcast.on ? '[E] Desligar TV' : '[E] Ligar TV';
       else if (aimed.kind === 'fridge') prompt = fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira';
       else if (aimed.kind === 'gun') prompt = '[E] Pegar espingarda';
+      else if (aimed.kind === 'barricadeBoard') prompt = aimed.hit.object.userData.reinforced ? 'Tábua já pregada' : inventory.nails > 0 ? `[Botão Esq. / E] Pregar tábua (${inventory.nails} pregos)` : 'Sem pregos para reforçar tábua';
       else if (aimed.kind === 'axeMount') prompt = axe.owned ? '[E] Guardar machado' : '[E] Pegar machado';
       else if (aimed.kind === 'shell') prompt = `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`;
       else if (aimed.kind === 'bed' && canRestOnBed(player)) prompt = '[E] Descansar na cama';

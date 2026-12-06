@@ -1,4 +1,4 @@
-export const SHOTGUN = { x: 3, y: .86, z: -.25, pickupRange: 1.65, capacity: 2, totalAmmo: 20, reloadTime: 2.7, fireInterval: .38 };
+export const SHOTGUN = { x: -1.8, y: 1.48, z: 3.84, pickupRange: 1.85, capacity: 2, totalAmmo: 20, reloadTime: 2.7, fireInterval: .38 };
 
 export class Shotgun {
   constructor() {

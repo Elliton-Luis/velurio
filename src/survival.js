@@ -115,7 +115,18 @@ export function createBarricades(scene, texture, onNoise = () => {}) {
     else inventory.wood = (inventory.wood ?? 0) + 1;
     return true;
   };
-  return { openings, nearest, build, remove, damage, door: openings[0], rear: openings[1], side: openings[2] };
+  const reinforce = (opening, inventory, board = null) => {
+    if (!opening || (inventory?.nails ?? 0) < 1) return false;
+    const target = board && opening.boards.includes(board) && !board.userData.reinforced
+      ? board
+      : opening.boards.find((b) => !b.userData.reinforced);
+    if (!target) return false;
+    inventory.nails--;
+    target.userData.reinforced = true;
+    target.userData.durability *= 2;
+    return true;
+  };
+  return { openings, nearest, build, remove, reinforce, damage, door: openings[0], rear: openings[1], side: openings[2] };
 }
 
 export function dropWood(scene, droppedPlanks, player, inventory, { texture = null, random = Math.random, onDrop = () => {}, onBreak = () => {} } = {}) {

@@ -142,6 +142,11 @@ test('os 20 cartuchos são objetos individuais e podem ser coletados antes da ar
   const pickups = createShellPickups(scene, null);
   const gun = new Shotgun();
   assert.equal(pickups.length, 20);
+  const tableShells = pickups.filter((s) => s.position.y > .5);
+  const boxShells = pickups.filter((s) => s.position.y < .5);
+  assert.equal(tableShells.length, 2);
+  assert.equal(boxShells.length, 18);
+  assert.ok(tableShells.every((s) => s.rotation.x > 1.4));
   const shell = nearestShell(pickups, { x: 2.4, z: -.7 });
   assert.ok(shell);
   assert.equal(collectShell(scene, pickups, shell, gun), true);

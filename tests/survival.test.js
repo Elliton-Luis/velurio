@@ -51,6 +51,14 @@ test('árvore caída precisa ser cortada e a madeira pode ser carregada e usada'
   assert.equal(barricades.door.boards.length, 1);
   barricades.damage(barricades.door);
   assert.equal(barricades.door.boards.length, 0);
+  assert.equal(barricades.build(barricades.rear, { wood: 1, darkWood: 0, nails: 0 }, door), true);
+  assert.equal(barricades.rear.boards[0].userData.durability, 2);
+  const nailInv = { nails: 1 };
+  assert.equal(barricades.reinforce(barricades.rear, nailInv), true);
+  assert.equal(nailInv.nails, 0);
+  assert.equal(barricades.rear.boards[0].userData.reinforced, true);
+  assert.equal(barricades.rear.boards[0].userData.durability, 4);
+  assert.equal(barricades.remove(barricades.rear, inventory), true);
   assert.equal(barricades.build(barricades.door, inventory, { angle: .3, target: 0 }), false);
   assert.equal(barricades.build(barricades.rear, inventory, door), true);
   assert.equal(barricades.remove(barricades.rear, inventory), true);
