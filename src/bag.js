@@ -14,59 +14,79 @@ export class RusticBag {
 
 export function createBagModel(fabricMap = null, leatherMap = null) {
   const group = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x4e3926, map: fabricMap, flatShading: true });
-  const leatherMat = new THREE.MeshLambertMaterial({ color: 0x332215, map: leatherMap, flatShading: true });
-  const cordMat = new THREE.MeshLambertMaterial({ color: 0x9b835d, flatShading: true });
-  const brassMat = new THREE.MeshLambertMaterial({ color: 0x9e8247, flatShading: true });
-  const interiorMat = new THREE.MeshBasicMaterial({ color: 0x080604 });
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x543e29, map: fabricMap, flatShading: true });
+  const leatherMat = new THREE.MeshLambertMaterial({ color: 0x342316, map: leatherMap, flatShading: true });
+  const pocketMat = new THREE.MeshLambertMaterial({ color: 0x422d1c, map: leatherMap, flatShading: true });
+  const cordMat = new THREE.MeshLambertMaterial({ color: 0xa38b63, flatShading: true });
+  const brassMat = new THREE.MeshLambertMaterial({ color: 0xa88a4a, flatShading: true });
+  const innerUpperMat = new THREE.MeshLambertMaterial({ color: 0x2b1e14, map: fabricMap, flatShading: true, side: THREE.BackSide });
+  const innerDeepMat = new THREE.MeshLambertMaterial({ color: 0x110b07, flatShading: true, side: THREE.BackSide });
+  const interiorMat = new THREE.MeshBasicMaterial({ color: 0x050302 });
 
-  // Corpo facetado da bolsa de lona/couro.
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(.21, .26, .34, 7), bodyMat);
-  body.scale.set(1.18, 1, .88);
-  body.position.y = -.04;
+  // Corpo bojo em dois segmentos para marcar o aperto do cordão e dar volume 3D.
+  const lowerBody = new THREE.Mesh(new THREE.CylinderGeometry(.27, .23, .22, 7), bodyMat);
+  lowerBody.scale.set(1.18, 1, .92);
+  lowerBody.position.y = -.11;
 
-  // Fundo reforçado em couro.
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(.265, .24, .07, 7), leatherMat);
-  base.scale.set(1.18, 1, .88);
-  base.position.y = -.21;
+  const upperBody = new THREE.Mesh(new THREE.CylinderGeometry(.215, .27, .14, 7), bodyMat);
+  upperBody.scale.set(1.18, 1, .92);
+  upperBody.position.y = .07;
 
-  // Borda franzida superior e boca escura com profundidade interna.
-  const collarMat = new THREE.MeshLambertMaterial({ color: 0x332215, map: leatherMap, flatShading: true, side: THREE.DoubleSide });
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(.235, .205, .07, 7, 1, true), collarMat);
-  collar.scale.set(1.22, 1, .92);
-  collar.position.y = .15;
+  // Fundo reforçado em couro com espessura visível.
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.245, .215, .07, 7), leatherMat);
+  base.scale.set(1.18, 1, .92);
+  base.position.y = -.24;
 
-  const mouthMat = new THREE.MeshBasicMaterial({ color: 0x070504, side: THREE.BackSide });
-  const mouth = new THREE.Mesh(new THREE.CylinderGeometry(.205, .13, .22, 7, 1, true), mouthMat);
-  mouth.scale.set(1.16, 1, .86);
-  mouth.position.y = .06;
+  // Borda franzida superior e cavidade profunda em dois níveis sombreados.
+  const collarMat = new THREE.MeshLambertMaterial({ color: 0x3b2819, map: leatherMap, flatShading: true, side: THREE.DoubleSide });
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(.245, .215, .075, 7, 1, true), collarMat);
+  collar.scale.set(1.22, 1, .94);
+  collar.position.y = .17;
 
-  const mouthFloor = new THREE.Mesh(new THREE.CircleGeometry(.13, 7), interiorMat);
+  const innerUpper = new THREE.Mesh(new THREE.CylinderGeometry(.21, .17, .16, 7, 1, true), innerUpperMat);
+  innerUpper.scale.set(1.16, 1, .88);
+  innerUpper.position.y = .09;
+
+  const innerDeep = new THREE.Mesh(new THREE.CylinderGeometry(.17, .11, .20, 7, 1, true), innerDeepMat);
+  innerDeep.scale.set(1.14, 1, .86);
+  innerDeep.position.y = -.08;
+
+  const mouthFloor = new THREE.Mesh(new THREE.CircleGeometry(.115, 7), interiorMat);
   mouthFloor.rotation.x = -Math.PI / 2;
-  mouthFloor.scale.set(1.16, .86, 1);
-  mouthFloor.position.y = -.045;
+  mouthFloor.scale.set(1.14, .86, 1);
+  mouthFloor.position.y = -.175;
 
-  // Cordão e fivela frontal.
-  const cord = new THREE.Mesh(new THREE.CylinderGeometry(.215, .215, .022, 7), cordMat);
-  cord.scale.set(1.2, 1, .9);
-  cord.position.y = .12;
+  // Cordão franzido e bolso frontal 3D com aba e fivela.
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .024, 7), cordMat);
+  cord.scale.set(1.2, 1, .93);
+  cord.position.y = .13;
 
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(.06, .045, .02), brassMat);
-  buckle.position.set(0, .06, .225);
+  const frontPocket = new THREE.Mesh(new THREE.BoxGeometry(.18, .15, .06), pocketMat);
+  frontPocket.position.set(0, -.06, .235);
+  const pocketFlap = new THREE.Mesh(new THREE.BoxGeometry(.19, .05, .07), leatherMat);
+  pocketFlap.position.set(0, .025, .238);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(.05, .045, .022), brassMat);
+  buckle.position.set(0, -.005, .275);
 
-  // Alça lateral de couro.
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(.04, .28, .05), leatherMat);
-  strap.position.set(-.26, .02, 0);
-  strap.rotation.z = .22;
+  // Reforços laterais e alça de couro em relevo.
+  for (const side of [-1, 1]) {
+    const gusset = new THREE.Mesh(new THREE.BoxGeometry(.05, .22, .11), leatherMat);
+    gusset.position.set(side * .28, -.05, 0);
+    gusset.rotation.z = side * -.12;
+    group.add(gusset);
+  }
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(.045, .30, .06), leatherMat);
+  strap.position.set(-.30, .03, -.02);
+  strap.rotation.z = .24;
 
-  // Aba dobrável na parte traseira da boca que abre ao olhar dentro.
+  // Aba principal dobrável na parte traseira da boca.
   const flapPivot = new THREE.Group();
-  flapPivot.position.set(0, .17, -.16);
-  const flap = new THREE.Mesh(new THREE.BoxGeometry(.34, .025, .22), leatherMat);
-  flap.position.set(0, 0, .11);
+  flapPivot.position.set(0, .19, -.18);
+  const flap = new THREE.Mesh(new THREE.BoxGeometry(.34, .028, .24), leatherMat);
+  flap.position.set(0, 0, .12);
   flapPivot.add(flap);
 
-  group.add(body, base, collar, mouth, mouthFloor, cord, buckle, strap, flapPivot);
+  group.add(lowerBody, upperBody, base, collar, innerUpper, innerDeep, mouthFloor, cord, frontPocket, pocketFlap, buckle, strap, flapPivot);
   group.userData.flapPivot = flapPivot;
   group.userData.collar = collar;
   return group;
@@ -85,9 +105,9 @@ export function updateBagModel(model, openProgress) {
     THREE.MathUtils.lerp(-.38, -.52, ease),
   );
   model.rotation.set(
-    THREE.MathUtils.lerp(-.25, .94, ease),
-    THREE.MathUtils.lerp(.55, .03, ease),
-    THREE.MathUtils.lerp(-.28, 0, ease),
+    THREE.MathUtils.lerp(-.25, .86, ease),
+    THREE.MathUtils.lerp(.55, .14, ease),
+    THREE.MathUtils.lerp(-.28, -.04, ease),
   );
   if (model.userData.flapPivot) {
     model.userData.flapPivot.rotation.x = THREE.MathUtils.lerp(0, -1.65, ease);
