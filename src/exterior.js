@@ -23,14 +23,81 @@ export function createExterior(scene) {
   ground.position.y = -0.11;
   exterior.add(ground);
 
-  // Rua e poças de luz estáticas: sem uma luz dinâmica por poste.
+  // Rua, faixas, tartaruguinhas e sinalizadores com InstancedMesh para alto desempenho.
+  const roadGroup = new THREE.Group();
+  roadGroup.position.set(0, -.1, 10);
   const roadTexture = makeTexture('asphalt', 60, 1);
   const road = new THREE.Mesh(new THREE.PlaneGeometry(480, 5),
     new THREE.MeshLambertMaterial({ color: roadTexture ? 0x9da39e : 0x303633, map: roadTexture, flatShading: true }));
   road.rotation.x = -Math.PI / 2;
-  road.position.set(0, -.1, 10);
-  exterior.add(road);
-  exterior.userData.road = road;
+  roadGroup.add(road);
+
+  const edgeLineMat = new THREE.MeshLambertMaterial({ color: 0xb5b3a6, flatShading: true });
+  const edgeGeo = new THREE.PlaneGeometry(480, .11);
+  for (const lz of [-2.22, 2.22]) {
+    const line = new THREE.Mesh(edgeGeo, edgeLineMat);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(0, .006, lz);
+    line.userData.shotgunIgnore = true;
+    roadGroup.add(line);
+  }
+
+  const dummy = new THREE.Object3D();
+  const dashMat = new THREE.MeshLambertMaterial({ color: 0xc29c3e, flatShading: true });
+  const dashCount = 60;
+  const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(1.75, .006, .11), dashMat, dashCount);
+  dashes.userData.shotgunIgnore = true;
+  for (let i = 0; i < dashCount; i++) {
+    dummy.position.set(-120 + i * 4, .004, 0);
+    dummy.updateMatrix();
+    dashes.setMatrixAt(i, dummy.matrix);
+  }
+  roadGroup.add(dashes);
+
+  // Tartaruguinhas (olhos-de-gato) no eixo central e nas faixas laterais.
+  const studBodyMat = new THREE.MeshLambertMaterial({ color: 0x26292b, flatShading: true });
+  const studReflectMat = new THREE.MeshBasicMaterial({ color: 0xe8c468 });
+  const studPositions = [];
+  for (let x = -120; x < 120; x += 8) {
+    studPositions.push([x, 0], [x, -2.22], [x, 2.22]);
+  }
+  const studBodies = new THREE.InstancedMesh(new THREE.BoxGeometry(.14, .032, .14), studBodyMat, studPositions.length);
+  const studReflects = new THREE.InstancedMesh(new THREE.BoxGeometry(.09, .022, .15), studReflectMat, studPositions.length);
+  studBodies.userData.shotgunIgnore = true;
+  studReflects.userData.shotgunIgnore = true;
+  studPositions.forEach(([sx, sz], i) => {
+    dummy.position.set(sx, .014, sz);
+    dummy.updateMatrix();
+    studBodies.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(sx, .02, sz);
+    dummy.updateMatrix();
+    studReflects.setMatrixAt(i, dummy.matrix);
+  });
+  roadGroup.add(studBodies, studReflects);
+
+  // Sinalizadores refletores de acostamento ao longo dos dois lados da rua.
+  const delinPostMat = new THREE.MeshLambertMaterial({ color: 0x454a4d, flatShading: true });
+  const delinStripMat = new THREE.MeshBasicMaterial({ color: 0xd96b2b });
+  const delinPositions = [];
+  for (let x = -120; x < 120; x += 12) {
+    delinPositions.push([x, -2.68], [x, 2.68]);
+  }
+  const delinPosts = new THREE.InstancedMesh(new THREE.BoxGeometry(.08, .72, .06), delinPostMat, delinPositions.length);
+  const delinStrips = new THREE.InstancedMesh(new THREE.BoxGeometry(.086, .16, .068), delinStripMat, delinPositions.length);
+  delinPosts.userData.shotgunIgnore = true;
+  delinStrips.userData.shotgunIgnore = true;
+  delinPositions.forEach(([dx, dz], i) => {
+    dummy.position.set(dx, .35, dz);
+    dummy.updateMatrix();
+    delinPosts.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(dx, .6, dz);
+    dummy.updateMatrix();
+    delinStrips.setMatrixAt(i, dummy.matrix);
+  });
+  roadGroup.add(delinPosts, delinStrips);
+
+  exterior.add(roadGroup);
+  exterior.userData.road = roadGroup;
   const poolData = new Uint8Array(64 * 64 * 4);
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
     const distance = Math.hypot((x - 31.5) / 32, (y - 31.5) / 32);
@@ -205,6 +272,7 @@ export function updateMoon(exterior, dt) {
 export function updateExteriorLOD(exterior, cameraPosition, force = false) {
   updateForest(exterior.userData.forest, cameraPosition, force);
   updateTreeMonster(exterior.userData.monster, cameraPosition);
+  exterior.userData.road.position.x = Math.round(cameraPosition.x / 24) * 24;
   exterior.userData.road.position.z = cameraPosition.z + wrapCoordinate(10 - cameraPosition.z);
   const streetZ = cameraPosition.z + wrapCoordinate(7.2 - cameraPosition.z);
   for (const post of exterior.userData.streetlights) {
