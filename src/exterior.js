@@ -31,16 +31,49 @@ export function createExterior(scene) {
   road.position.set(0, -.1, 10);
   exterior.add(road);
   exterior.userData.road = road;
-  const poolData = new Uint8Array(64 * 64 * 4);
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    const distance = Math.hypot((x - 31.5) / 32, (y - 31.5) / 32);
-    const i = (y * 64 + x) * 4;
-    poolData[i] = 238; poolData[i + 1] = 177; poolData[i + 2] = 104;
-    poolData[i + 3] = Math.round(Math.pow(Math.max(0, 1 - distance), 1.5) * 100);
+  const poolData = new Uint8Array(32 * 32 * 4);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const dx = (x - 15.5) / 16, dy = (y - 15.5) / 16;
+    const angle = Math.atan2(dy, dx);
+    const serration = Math.sin(angle * 11) * .08 + Math.cos(angle * 7) * .05;
+    const distance = Math.hypot(dx, dy) + serration;
+    const dither = ((x ^ y) & 1) * .06 + ((x * 3 + y * 5) % 4) * .02;
+    const raw = Math.max(0, 1 - distance - dither);
+    const stepped = Math.floor(raw * 5) / 5;
+    const i = (y * 32 + x) * 4;
+    poolData[i] = 242; poolData[i + 1] = 186; poolData[i + 2] = 108;
+    poolData[i + 3] = Math.round(stepped * 115);
   }
-  const poolTexture = new THREE.DataTexture(poolData, 64, 64, THREE.RGBAFormat);
+  const poolTexture = new THREE.DataTexture(poolData, 32, 32, THREE.RGBAFormat);
+  poolTexture.magFilter = THREE.NearestFilter;
+  poolTexture.minFilter = THREE.NearestFilter;
   poolTexture.needsUpdate = true;
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, depthWrite: false });
+
+  // Cone volumétrico de luz com bordas serrilhadas/dispersas e filtro NearestFilter.
+  const coneData = new Uint8Array(32 * 32 * 4);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const v = y / 31; // 0 = base no chão, 1 = topo na lâmpada
+    const tooth = ((x * 7 + y * 3) % 5) * .055 + Math.sin(x * 1.4) * .08;
+    const fade = Math.max(0, v * .88 + .12 - tooth * (1 - v * .6));
+    const quantized = Math.floor(fade * 6) / 6;
+    const i = (y * 32 + x) * 4;
+    coneData[i] = 248; coneData[i + 1] = 198; coneData[i + 2] = 118;
+    coneData[i + 3] = Math.round(quantized * 88);
+  }
+  const coneTexture = new THREE.DataTexture(coneData, 32, 32, THREE.RGBAFormat);
+  coneTexture.magFilter = THREE.NearestFilter;
+  coneTexture.minFilter = THREE.NearestFilter;
+  coneTexture.wrapS = THREE.RepeatWrapping;
+  coneTexture.needsUpdate = true;
+  const coneMat = new THREE.MeshBasicMaterial({
+    map: coneTexture,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  const coneGeo = new THREE.CylinderGeometry(.18, 3.65, 4.18, 12, 1, true);
   const postTexture = makeTexture('metal');
   const postMat = new THREE.MeshLambertMaterial({ color: postTexture ? 0x929993 : 0x383d3a, map: postTexture, flatShading: true });
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd58d, map: makeTexture('light') });
@@ -48,7 +81,7 @@ export function createExterior(scene) {
   const postGeo = new THREE.CylinderGeometry(.07, .1, 3.85, 6);
   const armGeo = new THREE.BoxGeometry(.9, .1, .1);
   const lampGeo = new THREE.BoxGeometry(.35, .14, .3);
-  const poolGeo = new THREE.PlaneGeometry(9, 9);
+  const poolGeo = new THREE.PlaneGeometry(8.5, 8.5);
   exterior.userData.streetlights = [];
   for (let x = -75; x <= 75; x += 10) {
     const post = new THREE.Group();
@@ -65,17 +98,22 @@ export function createExterior(scene) {
     const lamp = new THREE.Mesh(lampGeo, bulbMat);
     lamp.position.set(.82, 3.72, 0);
     upper.add(pole, arm, lamp);
-    const pool = new THREE.Mesh(poolGeo, poolMat);
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.set(.82, -.085, 0);
-    pool.userData.shotgunIgnore = true;
-    post.add(stump, upper, pool);
+    const lightGroup = new THREE.Group();
+    const groundPool = new THREE.Mesh(poolGeo, poolMat);
+    groundPool.rotation.x = -Math.PI / 2;
+    groundPool.position.set(.82, -.085, 0);
+    groundPool.userData.shotgunIgnore = true;
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    cone.position.set(.82, 2.02, 0);
+    cone.userData.shotgunIgnore = true;
+    lightGroup.add(groundPool, cone);
+    post.add(stump, upper, lightGroup);
     post.userData.stump = stump;
     post.userData.upper = upper;
     post.userData.pole = pole;
     post.userData.arm = arm;
     post.userData.lamp = lamp;
-    post.userData.pool = pool;
+    post.userData.pool = lightGroup;
     exterior.add(post);
     exterior.userData.streetlights.push(post);
     post.userData.collider = { minX: x - .11, maxX: x + .11, minY: 0, maxY: 4.3,
