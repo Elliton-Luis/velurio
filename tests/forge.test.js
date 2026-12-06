@@ -90,10 +90,12 @@ test('prateleira fornece itens de aço, forja derrete com madeira e bigorna forj
   assert.equal(hammer.putDown({ x: FORGE_POS.x - .6, z: ANVIL_POS.z }), true);
 });
 
-test('livro de crafts/diário pode ser pego na mesa e alterna páginas', () => {
+test('guia de sobrevivência com SVGs pode ser pego na mesa e alterna páginas', () => {
   const scene = new THREE.Scene();
   const pickup = createBookPickup(scene, null);
   assert.ok(pickup);
+  assert.ok(BOOK_PAGES.length >= 4);
+  assert.ok(BOOK_PAGES.every((page) => page.svg && page.svg.includes('<svg')));
   const book = new CraftBook();
   assert.equal(book.pickUp({ x: 0, z: 0 }), false);
   assert.equal(book.pickUp({ x: BOOK_POS.x, z: BOOK_POS.z + .6 }), true);

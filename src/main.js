@@ -742,7 +742,7 @@ function frame(now) {
     } else if (occupiedSeat) {
       prompt = '[E] Levantar';
     } else if (aimed) {
-      if (aimed.kind === 'book') prompt = '[E] Pegar livro / diário';
+      if (aimed.kind === 'book') prompt = '[E] Pegar guia de sobrevivência';
       else if (aimed.kind === 'shelfItem' && aimedShelfItem) prompt = `[E] Pegar ${aimedShelfItem.kind} (+1 aço)`;
       else if (aimed.kind === 'brokenPost') prompt = '[E] Extrair aço do poste (+2)';
       else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : (inventory.steel >= 1 && inventory.wood >= 1 ? '[E] Derreter aço (1 Aço + 1 Madeira)' : `Forja: precisa 1 Aço e 1 Madeira (tem ${inventory.steel} Aço, ${inventory.wood} Madeira)`);
