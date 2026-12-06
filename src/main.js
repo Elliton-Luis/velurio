@@ -970,9 +970,13 @@ function frame(now) {
     radioBroadcast.enabled = false;
     if (!voiceSample.paused) voiceSample.pause();
   }
+  const batteryText = flashlight.batteries > 0 || flashlight.owned
+    ? `PILHAS ${flashlight.batteries}/2 · ${Math.ceil(flashlight.batteryCharge)}%${flashlight.owned ? (flashlight.on ? ' · LANTERNA ON [C]' : ' · [C]') : ''}`
+    : '';
   const rescueText = tower.radioInstalled && !tower.rescued ? `RESGATE ${Math.ceil(tower.signalRemaining)}s` : '';
-  inventoryHud.hidden = !rescueText;
-  if (rescueText && inventoryHud.textContent !== rescueText) inventoryHud.textContent = rescueText;
+  const hudText = [batteryText, rescueText].filter(Boolean).join('  ·  ');
+  inventoryHud.hidden = !hudText;
+  if (hudText && inventoryHud.textContent !== hudText) inventoryHud.textContent = hudText;
   const tvCaption = stepTvBroadcast(tvBroadcast, dt, tvState.broken, camera.position, tvScreen.position, (sound) => shotgunEffects.sound(sound));
   const radioLoreCaption = stepRadioBroadcast(radioBroadcast, dt, radioState.broken, camera.position, radioCarried ? camera.position : radioPosition, voiceSample, (sound) => shotgunEffects.sound(sound));
   const radioCaption = (!voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '') || radioLoreCaption;
