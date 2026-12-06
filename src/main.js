@@ -31,6 +31,7 @@ import { CANDLE_COST, createLightSourceSystem, TORCH_COST } from './lights.js';
 import { setupCheats } from './cheats.js';
 import { pickAimedTarget } from './aim.js';
 import { createGenerator } from './generator.js';
+import { createRadioTower, TOWER_COST } from './tower.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -258,6 +259,8 @@ let nailsPickupProgress = 0;
 let knifePickupProgress = 0;
 const generator = createGenerator(scene, materials.wood.map, materials.tv.map);
 boxes.push(generator.collider);
+const tower = createRadioTower(scene, materials.wood.map, (pos, kind) => exterior.userData.monster.userData.hear(pos, kind));
+boxes.push(...tower.colliders);
 const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
@@ -325,6 +328,7 @@ function currentAimed() {
     { kind: 'anvil', objects: forge.anvilGroup, reach: 2.0 },
     { kind: 'forge', objects: forge.forgeGroup, reach: 2.0 },
     { kind: 'generator', objects: generator.group, reach: 2.2 },
+    { kind: 'tower', objects: tower.group, reach: 2.8 },
     { kind: 'fridge', objects: fridge.group, reach: 1.9 },
     { kind: 'radio', objects: radioGroup, reach: 2.0, when: () => !radioCarried },
     { kind: 'tv', objects: [tvBody, tvScreen, tvButtonA, tvButtonB], reach: 2.3 },
@@ -434,6 +438,12 @@ document.addEventListener('keydown', (event) => {
         shotgunEffects.sound('wood');
       } else if (aimed.kind === 'generator' && generator.addWood(inventory)) {
         shotgunEffects.sound('wood');
+      } else if (aimed.kind === 'tower') {
+        if (!tower.complete && tower.addWood(inventory)) shotgunEffects.sound('wood');
+        else if (tower.complete && !tower.radioInstalled && radioCarried && tower.installRadio(radioGroup, radioState)) {
+          radioCarried = false;
+          shotgunEffects.sound('metal');
+        }
       } else if (aimed.kind === 'hammerPickup' && !hammer.owned) {
         hammer.owned = true;
         hammerPickup.visible = false;
@@ -766,6 +776,11 @@ function frame(now) {
       else if (aimed.kind === 'brokenPost') prompt = '[E] Extrair aço do poste (+2)';
       else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : (inventory.steel >= 1 && inventory.wood >= 1 ? '[E] Derreter aço (1 Aço + 1 Madeira)' : `Forja: precisa 1 Aço e 1 Madeira (tem ${inventory.steel} Aço, ${inventory.wood} Madeira)`);
       else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${totalWood(inventory) > 0 && generator.fuel <= 97 ? ' · [E] Abastecer com madeira' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
+      else if (aimed.kind === 'tower') {
+        if (!tower.complete) prompt = `Torre do Rádio (${tower.wood}/${TOWER_COST})${totalWood(inventory) > 0 ? ' · [E] Adicionar madeira' : ' · Precisa de madeira'}`;
+        else if (!tower.radioInstalled) prompt = radioCarried ? '[E] Instalar rádio no topo da torre' : 'Torre pronta! Traga o rádio ([V] no rádio)';
+        else prompt = tower.signalRemaining > 0 ? `Sinal enviado! Volte para o abrigo (${Math.ceil(tower.signalRemaining)}s)` : 'Entre no abrigo para concluir o resgate!';
+      }
       else if (aimed.kind === 'hammerPickup') prompt = '[E] Pegar marreta';
       else if (aimed.kind === 'anvil') {
         const rec = forge.currentRecipe();
@@ -818,7 +833,7 @@ function frame(now) {
       plank.material.color.setHex(i < inventory.darkWood ? 0x263628 : 0xa49478);
     }
   }
-  const inventoryText = `MADEIRA ${carriedCount}/${WOOD_CAPACITY}${inventory.darkWood ? ` (${inventory.darkWood} escura)` : ''} · CERA ${inventory.wax} · TOCHAS ${inventory.torches} · VELAS ${inventory.candles} · AÇO ${inventory.steel} · FERRO ${inventory.iron} · PREGOS ${inventory.nails} · GERADOR ${Math.ceil(generator.fuel)}%${book.owned ? ' · [Tab] Guia' : ''} · LUZ ${generator.running && lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
+  const inventoryText = `MADEIRA ${carriedCount}/${WOOD_CAPACITY}${inventory.darkWood ? ` (${inventory.darkWood} escura)` : ''} · CERA ${inventory.wax} · TOCHAS ${inventory.torches} · VELAS ${inventory.candles} · AÇO ${inventory.steel} · FERRO ${inventory.iron} · PREGOS ${inventory.nails} · GERADOR ${Math.ceil(generator.fuel)}%${tower.radioInstalled && !tower.rescued ? ` · RESGATE ${Math.ceil(tower.signalRemaining)}s` : ''}${book.owned ? ' · [Tab] Guia' : ''} · LUZ ${generator.running && lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
   if (inventoryHud.textContent !== inventoryText) inventoryHud.textContent = inventoryText;
   const tvCaption = stepTvBroadcast(tvBroadcast, dt, tvState.broken, camera.position, tvScreen.position, (sound) => shotgunEffects.sound(sound));
   const radioLoreCaption = stepRadioBroadcast(radioBroadcast, dt, radioState.broken, camera.position, radioCarried ? camera.position : radioPosition, voiceSample, (sound) => shotgunEffects.sound(sound));
@@ -826,6 +841,13 @@ function frame(now) {
   const caption = [moonVoice.caption, radioCaption, tvCaption].filter(Boolean).join('\n');
   if (subtitle.textContent !== caption) subtitle.textContent = caption;
   updateExteriorLOD(exterior, camera.position);
+  if (!playerDead && !tower.rescued && tower.step(dt, player, fridge.occupied)) {
+    playerDead = true;
+    deathScreen.querySelector('h2').textContent = 'RESGATE CONCLUÍDO';
+    deathScreen.querySelector('p').textContent = 'O sinal do rádio atravessou a bolha. Você sobreviveu ao Velúrio.';
+    deathScreen.hidden = false;
+    document.exitPointerLock();
+  }
   const monster = exterior.userData.monster;
   if (!playerDead && !monster.userData.dead && document.pointerLockElement === renderer.domElement) {
     updateMonsterLight(monster, generator.running && lightOn && !lampState.broken, dt);
