@@ -28,7 +28,7 @@ export function setupCheats(ctx = {}) {
   const giveAllItems = () => {
     const {
       shotgun, shotgunPickup, axe, axeMount, hammer, hammerPickup,
-      book, bookPickup, inventory, weaponHud, setActiveWeapon,
+      book, bookPickup, flashlight, inventory, weaponHud, setActiveWeapon,
     } = ctx;
 
     if (shotgun) {
@@ -49,16 +49,27 @@ export function setupCheats(ctx = {}) {
       book.owned = true;
       if (bookPickup) bookPickup.visible = false;
     }
+    if (flashlight) {
+      flashlight.owned = true;
+      flashlight.batteries = 2;
+      flashlight.batteryCharge = 100;
+      flashlight.batterySlot = 'flashlight';
+      if (flashlight.pickup) flashlight.pickup.visible = false;
+      if (flashlight.batteryPickups) flashlight.batteryPickups.forEach((b) => { b.visible = false; });
+    }
     if (inventory) {
       inventory.knife = true;
       inventory.wood = 999;
       inventory.darkWood = 999;
+      inventory.kindling = 999;
       inventory.wax = 999;
       inventory.torches = 999;
       inventory.candles = 999;
       inventory.steel = 999;
       inventory.iron = 999;
       inventory.nails = 999;
+      inventory.bearTraps = 99;
+      inventory.tinAlarms = 99;
     }
     if (weaponHud) weaponHud.hidden = false;
     state.infiniteAmmo = true;
@@ -75,13 +86,17 @@ export function setupCheats(ctx = {}) {
     if (inventory) {
       inventory.wood = 999;
       inventory.darkWood = 999;
+      inventory.kindling = 999;
       inventory.wax = 999;
       inventory.torches = 999;
       inventory.candles = 999;
       inventory.steel = 999;
       inventory.iron = 999;
       inventory.nails = 999;
+      inventory.bearTraps = 99;
+      inventory.tinAlarms = 99;
     }
+    if (ctx.flashlight?.owned) ctx.flashlight.batteryCharge = 100;
   };
 
   const toggleFly = (value = !state.flying) => {

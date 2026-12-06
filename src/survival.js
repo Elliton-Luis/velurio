@@ -46,6 +46,8 @@ export function collectWood(inventory, tree) {
   return true;
 }
 
+const lookDir = new THREE.Vector3();
+
 export function createBarricades(scene, texture, onNoise = () => {}) {
   const material = new THREE.MeshLambertMaterial({ color: 0xa49478, map: texture, flatShading: true });
   const darkMaterial = new THREE.MeshLambertMaterial({ color: 0x263628, map: texture, flatShading: true });
@@ -57,13 +59,20 @@ export function createBarricades(scene, texture, onNoise = () => {}) {
   for (const opening of openings) opening.boards = [];
   const nearest = (player, camera) => {
     camera.updateMatrixWorld(true);
-    const direction = camera.getWorldDirection(new THREE.Vector3());
-    return openings.map((opening) => {
+    camera.getWorldDirection(lookDir);
+    let bestOpening = null;
+    let bestDist = 2.3;
+    for (const opening of openings) {
       const dx = opening.x - player.x, dz = opening.z - player.z;
       const distance = Math.hypot(dx, dz);
-      return { opening, distance, facing: distance > .01 ? (direction.x * dx + direction.z * dz) / distance : 1 };
-    }).filter(({ distance, facing }) => distance < 2.3 && facing > .35)
-      .sort((a, b) => a.distance - b.distance)[0]?.opening ?? null;
+      if (distance >= bestDist) continue;
+      const facing = distance > .01 ? (lookDir.x * dx + lookDir.z * dz) / distance : 1;
+      if (facing > .35) {
+        bestDist = distance;
+        bestOpening = opening;
+      }
+    }
+    return bestOpening;
   };
   const damage = (opening, board = opening.boards.at(-1)) => {
     const index = opening.boards.indexOf(board);

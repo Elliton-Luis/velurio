@@ -13,11 +13,11 @@ export function pickAimedTarget(camera, entries) {
     const maxDist = entry.reach ?? 2.3;
     const objects = (Array.isArray(entry.objects) ? entry.objects : [entry.objects]).filter(Boolean);
     if (!objects.length) continue;
-    aimRay.far = maxDist;
-    const hits = aimRay.intersectObjects(objects, true)
-      .filter((h) => h.object.visible && !h.object.userData.shotgunImpact && !h.object.userData.axeImpact);
-    if (hits.length && (!best || hits[0].distance < best.distance)) {
-      best = { ...entry, distance: hits[0].distance, hit: hits[0] };
+    aimRay.far = best ? Math.min(maxDist, best.distance) : maxDist;
+    const hit = aimRay.intersectObjects(objects, true)
+      .find((h) => h.object.visible && !h.object.userData.shotgunImpact && !h.object.userData.axeImpact);
+    if (hit && (!best || hit.distance < best.distance)) {
+      best = { ...entry, distance: hit.distance, hit };
     }
   }
   return best;

@@ -40,8 +40,8 @@ export const BOOK_PAGES = [
       <text x="366" y="155" font-family="monospace" font-size="10.5" fill="#000">[N] Retirar · [Q] Largar</text>
     </svg>`,
     lines: [
-      'Machado: 7 golpes derrubam uma árvore. Depois corte o tronco caído e pegue até 4 tábuas com [E].',
-      'Faca na árvore: raspa Cera da árvore para fazer Velas ([H] coloca vela com 1 cera). Tochas usam 1 Madeira ([Z] coloca tocha).',
+      'Machado: 7 golpes derrubam uma árvore (e quebram o cotoco para +1 madeira). Corte o tronco caído e pegue tábuas com [E].',
+      'Bancada na mesa: use [F] para escolher Tocha, Vela (molde de aço reutilizável!) ou Alarme de Latas e monte etapa por etapa em 3D. [Z] coloca tocha, [H] coloca vela.',
       'Caixa de madeira: com 2 madeiras, aperte [X] em espaço livre (guarda até 12 tábuas com [E] e [N]). [Q] larga madeiras.',
     ],
   },
@@ -81,9 +81,9 @@ export const BOOK_PAGES = [
       <text x="366" y="157" font-family="monospace" font-size="10.5" fill="#000">[I] Abrir bolsa</text>
     </svg>`,
     lines: [
-      'Barricadas: olhe para a porta (até 3 tábuas) ou janelas (até 5 tábuas) e aperte [B] para pregar ou [N] para retirar.',
-      'Esconderijo: abra a geladeira com [E] e aperte [E] novamente para entrar e se esconder da criatura.',
-      'Luz e Rádio: [L] alterna a luz da cabana; [V] carrega o rádio e [T] / [E] liga ou desliga as transmissões.',
+      'Barricadas: aperte [B] na porta/janela para colocar tábuas e olhe para a tábua com a Marreta [3] para pregar e dobrar a resistência! Janelas sem vidro e sem tábua deixam o vento apagar velas próximas.',
+      'Lanterna e Pilhas: só existem 2 pilhas no mapa! Use [U] para transferir as pilhas entre a Lanterna ([C]) e o Rádio ([T]/[E]).',
+      'Bolsa [I] (selecionável com WASD + [E]) · Tapume Leste e Galpão na mata podem ser arrombados na Marreta (cuidado com o barulho!).',
     ],
   },
   {
@@ -117,9 +117,9 @@ export const BOOK_PAGES = [
       <text x="366" y="155" font-family="monospace" font-size="10.5" fill="#000">Pregos (1) · Faca (2)</text>
     </svg>`,
     lines: [
-      'Aço: colete copos, pratos e talheres na prateleira ou extraia aço de postes derrubados com [E].',
-      'Forja: coloque 1 Aço + 1 Madeira como combustível com [E] para derreter e obter Ferro.',
-      'Bigorna: segure a Marreta, escolha a receita com [F] e bata na bigorna. Atenção: cada martelada faz barulho alto!',
+      'Aço: colete copos/talheres na prateleira ou na mata, flechas nas árvores e postes caídos. Derrube o quadro na parede para pregos e filepas.',
+      'Forja e Gerador: derreta 1 Aço + 1 Madeira na forja para Ferro. Abasteça o gerador externo com madeira/filepas (TV ligada consome mais!).',
+      'Bigorna (Marreta + [F]): forje Pregos (1 ferro), Faca (2 ferros) ou Armadilha de Ferro (2 ferros, prende o lobo ao pular a janela!). [K] arma armadilha, [J] alarme.',
     ],
   },
   {
@@ -153,9 +153,9 @@ export const BOOK_PAGES = [
       <text x="366" y="146" font-family="monospace" font-size="10.5" fill="#000">Tiros/luzes atraem!</text>
     </svg>`,
     lines: [
-      'A criatura da mata imita árvores altas e só avança quando você não está olhando para ela.',
-      'Barulhos altos (tiros, árvores caindo, bigorna) e luzes acesas atraem sua atenção; mire na boca do tronco para abatê-la.',
-      'Controles: [1-4/Scroll] Troca itens · [Botão Esq.] Ataca · [Botão Dir.] Defende · [Shift] Corre · [C/Ctrl] Agacha.',
+      'Criatura-Árvore: só anda fora da sua visão, foge da luz forte e morre com tiro na boca (corte o corpo caído para madeira escura 3x mais durável!).',
+      'Lobo: uiva sempre 5s antes de atacar pelas janelas! Destrói barricadas antes de saltar; esfole-o com [E] para vestir sua pele e confundir os monstros.',
+      'Controles: [1-4/Scroll] Armas · [C] Lanterna · [U] Trocar pilhas · [I] Bolsa (WASD) · [Tab/G] Guia · [K/J] Armadilhas.',
     ],
   },
   {

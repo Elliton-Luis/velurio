@@ -138,6 +138,8 @@ const ICONS = {
   wolfPelt: `<svg viewBox="0 0 28 28" width="26" height="26"><path d="M6 19 L9 7 L14 10 L19 7 L22 19 L14 23 Z" fill="#2c3036" stroke="#141619" stroke-width="1.4"/><circle cx="11.5" cy="13.5" r="1.2" fill="#e03a26"/><circle cx="16.5" cy="13.5" r="1.2" fill="#e03a26"/></svg>`,
   flashlight: `<svg viewBox="0 0 28 28" width="26" height="26"><rect x="4" y="11" width="12" height="6" rx="1" fill="#464d52"/><polygon points="16,10 22,8 22,20 16,18" fill="#677077"/><line x1="23" y1="10" x2="26" y2="8" stroke="#ffe599" stroke-width="1.5"/><line x1="23" y1="14" x2="27" y2="14" stroke="#ffe599" stroke-width="1.5"/><line x1="23" y1="18" x2="26" y2="20" stroke="#ffe599" stroke-width="1.5"/></svg>`,
   battery: `<svg viewBox="0 0 28 28" width="26" height="26"><rect x="8" y="8" width="12" height="15" rx="1.5" fill="#25282c" stroke="#9ea4a8" stroke-width="1.2"/><rect x="11" y="5" width="6" height="3" fill="#c77b36"/><rect x="8" y="8" width="12" height="4" fill="#c77b36"/></svg>`,
+  bearTrap: `<svg viewBox="0 0 28 28" width="26" height="26"><ellipse cx="14" cy="17" rx="9" ry="5" fill="none" stroke="#6f787d" stroke-width="2.2"/><polygon points="7,15 9,10 11,15" fill="#b4bcc0"/><polygon points="12,15 14,10 16,15" fill="#b4bcc0"/><polygon points="17,15 19,10 21,15" fill="#b4bcc0"/></svg>`,
+  tinAlarm: `<svg viewBox="0 0 28 28" width="26" height="26"><line x1="4" y1="8" x2="24" y2="8" stroke="#9ea6aa" stroke-width="1.6"/><rect x="6" y="10" width="5" height="9" rx="1" fill="#8b9498"/><rect x="12" y="11" width="5" height="9" rx="1" fill="#a2abaf"/><rect x="18" y="10" width="5" height="9" rx="1" fill="#8b9498"/></svg>`,
   ammo: `<svg viewBox="0 0 28 28" width="26" height="26"><rect x="9" y="7" width="4" height="14" fill="#a43d32" stroke="#16110c" stroke-width="1.2"/><rect x="15" y="7" width="4" height="14" fill="#a43d32" stroke="#16110c" stroke-width="1.2"/><rect x="9" y="18" width="4" height="3" fill="#d1aa55"/><rect x="15" y="18" width="4" height="3" fill="#d1aa55"/></svg>`,
   shotgun: `<svg viewBox="0 0 28 28" width="26" height="26"><rect x="3" y="12" width="17" height="3.5" fill="#63686b" stroke="#16110c" stroke-width="1.2"/><polygon points="18,13 25,15 24,19 16,15.5" fill="#7a5738" stroke="#16110c" stroke-width="1.2"/></svg>`,
   axe: `<svg viewBox="0 0 28 28" width="26" height="26"><line x1="7" y1="22" x2="20" y2="8" stroke="#6f5034" stroke-width="3.2"/><polygon points="15,6 23,8 21,15 15,12" fill="#8d9599" stroke="#16110c" stroke-width="1.3"/></svg>`,
@@ -160,6 +162,8 @@ export function collectVisibleBagItems(state) {
   if ((inventory.iron ?? 0) > 0) items.push({ id: 'iron', icon: ICONS.iron, label: 'Ferro', value: `${inventory.iron}` });
   if ((inventory.nails ?? 0) > 0) items.push({ id: 'nails', icon: ICONS.nails, label: 'Pregos', value: `${inventory.nails}` });
   if ((inventory.kindling ?? 0) > 0) items.push({ id: 'kindling', icon: ICONS.kindling, label: 'Filepas', value: `${inventory.kindling}` });
+  if ((inventory.bearTraps ?? 0) > 0) items.push({ id: 'bearTrap', icon: ICONS.bearTrap, label: 'Armad. Ferro', value: `${inventory.bearTraps}` });
+  if ((inventory.tinAlarms ?? 0) > 0) items.push({ id: 'tinAlarm', icon: ICONS.tinAlarm, label: 'Alarme Latas', value: `${inventory.tinAlarms}` });
   if (inventory.wolfPelt) items.push({ id: 'wolfPelt', icon: ICONS.wolfPelt, label: 'Pele de lobo', value: inventory.wearingWolfPelt ? 'Vestida' : 'Guardada' });
   if (flashlight.owned) items.push({ id: 'flashlight', icon: ICONS.flashlight, label: 'Lanterna', value: '[C]' });
   if ((flashlight.batteries ?? 0) > 0) items.push({ id: 'battery', icon: ICONS.battery, label: 'Pilhas', value: `${flashlight.batteries}/2 · ${Math.ceil(flashlight.batteryCharge)}%` });
@@ -221,6 +225,7 @@ export function createBagOverlay(bag) {
 
   let wasOpen = false;
   let hideTimer = null;
+  let lastRenderKey = '';
 
   return {
     sync(state) {
@@ -230,6 +235,7 @@ export function createBagOverlay(bag) {
         overlay.style.display = 'flex';
         if (!wasOpen) {
           wasOpen = true;
+          lastRenderKey = '';
           requestAnimationFrame(() => {
             overlay.style.opacity = '1';
             mouthHud.style.opacity = '1';
@@ -239,11 +245,15 @@ export function createBagOverlay(bag) {
         if (state) {
           const items = collectVisibleBagItems(state);
           if (bag.selectedIndex >= items.length) bag.selectedIndex = Math.max(0, items.length - 1);
-          grid.replaceChildren(...(items.length
-            ? items.map((it, idx) => makeSlot(it.icon, it.label, it.value, idx === bag.selectedIndex))
-            : [emptyNote]));
-          const sel = items[bag.selectedIndex];
-          hintNote.textContent = sel ? `[WASD] Selecionar · [E] ${sel.label}` : '';
+          const renderKey = `${bag.selectedIndex}|${items.map((it) => `${it.id}:${it.value}`).join(',')}`;
+          if (renderKey !== lastRenderKey) {
+            lastRenderKey = renderKey;
+            grid.replaceChildren(...(items.length
+              ? items.map((it, idx) => makeSlot(it.icon, it.label, it.value, idx === bag.selectedIndex))
+              : [emptyNote]));
+            const sel = items[bag.selectedIndex];
+            hintNote.textContent = sel ? `[WASD] Selecionar · [E] ${sel.label}` : '';
+          }
         }
       } else if (wasOpen) {
         wasOpen = false;

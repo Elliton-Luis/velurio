@@ -40,6 +40,7 @@ import { createForestLoot, createWallPainting } from './forest_loot.js';
 import { createFlashlightSystem } from './flashlight.js';
 import { createDeathSequence } from './death_anim.js';
 import { createWorkbench } from './workbench.js';
+import { createAbandonedShed, SHED_WALL_HITS } from './shed.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -51,7 +52,7 @@ let playerDead = false;
 document.querySelector('#restart').addEventListener('click', () => window.location.reload());
 const weaponHud = document.querySelector('#weapon-hud');
 const inventoryHud = document.querySelector('#inventory-hud');
-const inventory = { wood: 0, darkWood: 0, kindling: 0, steel: 0, iron: 0, nails: 0, wax: 0, torches: 0, candles: 0, knife: false, wolfPelt: false, wearingWolfPelt: false };
+const inventory = { wood: 0, darkWood: 0, kindling: 0, steel: 0, iron: 0, nails: 0, wax: 0, torches: 0, candles: 0, bearTraps: 0, tinAlarms: 0, knife: false, wolfPelt: false, wearingWolfPelt: false };
 const droppedPlanks = [];
 const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
@@ -96,7 +97,20 @@ const materials = {
   glass: new THREE.MeshBasicMaterial({ color: 0x98acbd, map: makeTexture('glass'), transparent: true, opacity: 0.08, depthWrite: false }),
 };
 const exterior = createExterior(scene);
-const boxes = [...roomBoundaries(), ...exterior.userData.colliders];
+const moonMesh = exterior.getObjectByName('moon');
+const baseRoomBounds = roomBoundaries();
+// Divide o colisor da parede leste (índice 1: x 4.9..5.1, z -4.1..4.1) para permitir o tapume quebrável em z -1.65..-.35.
+const cabinBreachBox = { minX: 4.9, maxX: 5.1, minY: 0, maxY: 2.15, minZ: -1.65, maxZ: -.35 };
+const boxes = [
+  baseRoomBounds[0],
+  { minX: 4.9, maxX: 5.1, minY: 0, maxY: 3.4, minZ: -4.1, maxZ: -1.65 },
+  { minX: 4.9, maxX: 5.1, minY: 0, maxY: 3.4, minZ: -.35, maxZ: 4.1 },
+  { minX: 4.9, maxX: 5.1, minY: 2.15, maxY: 3.4, minZ: -1.65, maxZ: -.35 },
+  cabinBreachBox,
+  ...baseRoomBounds.slice(2),
+  ...exterior.userData.colliders,
+];
+const activeColliders = [];
 function box(x, y, z, w, h, d, mat, solid = true) {
   const geometry = mat.vertexColors ? createBakedBox(w, h, d, x, y, z) : new THREE.BoxGeometry(w, h, d);
   const mesh = new THREE.Mesh(geometry, mat);
@@ -115,7 +129,38 @@ box(0, 3.45, 0, 10, 0.2, 8, materials.ceiling, true);
 box(-1.4, 1.7, 4, 7.2, 3.4, 0.2, materials.wall, true);
 box(4.3, 1.7, 4, 1.4, 3.4, 0.2, materials.wall, true);
 box(2.9, 2.925, 4, 1.4, .95, .2, materials.wall, true);
-box(5, 1.7, 0, 0.2, 3.4, 8, materials.wall, true);
+// Parede leste dividida com tapume de emergência quebrável (dá acesso direto ao alpendre da forja).
+box(5, 1.7, -2.825, 0.2, 3.4, 2.35, materials.wall, false);
+box(5, 1.7, 1.825, 0.2, 3.4, 4.35, materials.wall, false);
+box(5, 2.775, -1.0, 0.2, 1.25, 1.3, materials.wall, false);
+const cabinBreachGroup = new THREE.Group();
+const cabinBreachPlanks = [];
+for (let i = 0; i < 5; i++) {
+  const p = new THREE.Mesh(new THREE.BoxGeometry(.12, .38, 1.28), materials.wood);
+  p.position.set(5, .24 + i * .42, -1.0);
+  p.rotation.x = (i % 2 ? 1 : -1) * .02;
+  cabinBreachGroup.add(p);
+  cabinBreachPlanks.push(p);
+}
+scene.add(cabinBreachGroup);
+const cabinBreach = {
+  group: cabinBreachGroup,
+  hits: 0,
+  broken: false,
+  hit() {
+    if (this.broken) return false;
+    this.hits++;
+    const keep = Math.max(0, 5 - this.hits * 2);
+    cabinBreachPlanks.forEach((p, idx) => { p.visible = idx < keep; });
+    if (this.hits >= 3) {
+      this.broken = true;
+      cabinBreachGroup.visible = false;
+      const idx = boxes.indexOf(cabinBreachBox);
+      if (idx >= 0) boxes.splice(idx, 1);
+    }
+    return true;
+  },
+};
 // Parede do fundo: janela à direita da TV.
 box(-1.65, 1.7, -4, 6.7, 3.4, 0.2, materials.wall, true);
 box(4.65, 1.7, -4, 0.7, 3.4, 0.2, materials.wall, true);
@@ -235,10 +280,16 @@ const lightSources = createLightSourceSystem(scene, materials.wood.map);
 const hearMonsters = (pos, kind) => {
   for (const m of exterior.userData.monsters) m.userData.hear?.(pos, kind);
 };
+let alarmCaptionTimer = 0;
 const traps = createTrapSystem(scene, materials.wood.map, {
-  onTrigger: () => {
-    shotgunEffects.sound('wood');
+  metalMap: materials.tv.map,
+  onTrigger: (_trap, kind) => {
+    shotgunEffects.sound(kind === 'bear' ? 'metal' : 'wood');
     hearMonsters(player, 'trap');
+  },
+  onAlarm: () => {
+    alarmCaptionTimer = 3.2;
+    shotgunEffects.sound('metal');
   },
 });
 const playerStatus = createPlayerStatus();
@@ -278,6 +329,9 @@ const monsterHouse = {
     { outer: { x: -5.8, z: -.6 }, inner: { x: -4.2, z: -.6 },
       blocked: () => barricades.side.boards.length > 0 || !sideWindow.broken,
       attack: () => { if (!barricades.damage(barricades.side) && !sideWindow.broken) sideGlass.userData.onShot(); else shotgunEffects.sound('wood'); } },
+    { outer: { x: 5.7, z: -1.0 }, inner: { x: 4.2, z: -1.0 },
+      blocked: () => !cabinBreach.broken,
+      attack: () => {} },
   ],
 };
 const monsterSound = (kind, dist) => shotgunEffects.sound(kind, Math.max(0, 1 - dist / 24));
@@ -338,6 +392,7 @@ boxes.push(...tower.colliders);
 const forestLoot = createForestLoot(exterior, exterior.userData.forest, materials.wood.map, materials.tv.map);
 const wallPainting = createWallPainting(scene, materials.wood.map, materials.tv.map);
 const workbench = createWorkbench(scene, materials.wood.map, materials.tv.map);
+const abandonedShed = createAbandonedShed(exterior, exterior.userData.forest, materials.wood.map, materials.tv.map, (pos, kind) => hearMonsters(pos, kind));
 const flashlight = createFlashlightSystem(scene, camera, materials.tv.map);
 const deathSequence = createDeathSequence();
 let activeKillerWolf = exterior.userData.wolf;
@@ -376,6 +431,7 @@ const pickupDirection = new THREE.Vector3();
 const pickupOffset = new THREE.Vector3();
 const carriedWood = new THREE.Group();
 const carriedWoodMaterial = new THREE.MeshLambertMaterial({ color: 0xa49478, map: materials.wood.map });
+const darkCarriedWoodMaterial = new THREE.MeshLambertMaterial({ color: 0x263628, map: materials.wood.map });
 for (let i = 0; i < WOOD_CAPACITY; i++) {
   const plank = new THREE.Mesh(new THREE.BoxGeometry(.7, .08, .15), carriedWoodMaterial);
   plank.position.set(-.42, -.38 + i * .065, -.7);
@@ -418,10 +474,16 @@ function currentAimed() {
   const deadWolves = exterior.userData.wolves.filter((w) => w.userData.dead && !w.userData.skinned);
   const deadMonsters = exterior.userData.monsters.filter((m) => m.userData.dead && m.userData.fallProgress >= 1);
   const barricadeBoards = barricades.openings.flatMap((o) => o.boards);
+  const shedLootMeshes = abandonedShed.lootItems.filter((i) => !i.collected).map((i) => i.mesh);
+  const relightMeshes = lightSources.items.filter((it) => !it.lit && it.remaining > 0).map((it) => it.group);
   return pickAimedTarget(camera, [
     { kind: 'book', objects: bookPickup, reach: 2.0, when: () => !book.owned },
     { kind: 'gun', objects: shotgunPickup, reach: 2.1, when: () => !shotgun.owned },
     { kind: 'shell', objects: shellPickups, reach: 2.1, when: () => shellPickups.length > 0 },
+    { kind: 'shedLoot', objects: shedLootMeshes, reach: 2.2, when: () => shedLootMeshes.length > 0 },
+    { kind: 'shedWall', objects: abandonedShed.weakWallGroup, reach: 2.3, when: () => !abandonedShed.breached },
+    { kind: 'cabinBreach', objects: cabinBreach.group, reach: 2.3, when: () => !cabinBreach.broken },
+    { kind: 'relightCandle', objects: relightMeshes, reach: 2.1, when: () => relightMeshes.length > 0 },
     { kind: 'barricadeBoard', objects: barricadeBoards, reach: 2.3, when: () => activeWeapon === 'hammer' && hammer.owned && barricadeBoards.length > 0 },
     { kind: 'workbench', objects: workbench.group, reach: 2.3 },
     { kind: 'axeMount', objects: axeMount, reach: 1.85, when: () => !axe.owned || activeWeapon === 'axe' },
@@ -462,7 +524,7 @@ function setActiveWeapon(next) {
 
 const cheats = setupCheats({
   player, shotgun, shotgunPickup, axe, axeMount, hammer, hammerPickup,
-  book, bookPickup, inventory, weaponHud, setActiveWeapon,
+  book, bookPickup, flashlight, inventory, weaponHud, setActiveWeapon,
   getMonster: () => exterior.userData.monster,
 });
 
@@ -506,6 +568,10 @@ document.addEventListener('keydown', (event) => {
         if (lightSources.placeTorch(player, inventory)) { shotgunEffects.sound('wood'); bag.toggle(false); }
       } else if (sel?.id === 'candle') {
         if (lightSources.placeCandle(player, inventory)) { shotgunEffects.sound('wood'); bag.toggle(false); }
+      } else if (sel?.id === 'bearTrap') {
+        if (traps.placeBearTrap(player, inventory)) { shotgunEffects.sound('metal'); bag.toggle(false); }
+      } else if (sel?.id === 'tinAlarm') {
+        if (traps.placeTinAlarm(player, inventory)) { shotgunEffects.sound('metal'); bag.toggle(false); }
       } else if (sel?.id === 'wolfPelt') {
         inventory.wearingWolfPelt = !inventory.wearingWolfPelt;
         shotgunEffects.sound('wood');
@@ -553,7 +619,11 @@ document.addEventListener('keydown', (event) => {
       if ((inventory.candles ?? 0) > 0 && lightSources.placeCandle(player, inventory)) shotgunEffects.sound('wood');
     }
     if (event.code === 'KeyK') {
-      if (traps.place(player, inventory)) shotgunEffects.sound('wood');
+      if (traps.placeBearTrap(player, inventory)) shotgunEffects.sound('metal');
+      else if (traps.place(player, inventory)) shotgunEffects.sound('wood');
+    }
+    if (event.code === 'KeyJ') {
+      if (traps.placeTinAlarm(player, inventory)) shotgunEffects.sound('metal');
     }
     if (event.code === 'KeyV' && !radioState.broken && (radioCarried || isNearRadio(player, radioPosition))) {
       if (radioCarried) {
@@ -635,6 +705,15 @@ document.addEventListener('keydown', (event) => {
           inventory.steel += 2;
           shotgunEffects.sound('metal');
         }
+      } else if (aimed.kind === 'shedLoot') {
+        const item = abandonedShed.lootItems.find((i) => i.mesh === aimed.hit.object || i.mesh.getObjectById(aimed.hit.object.id));
+        if (item && abandonedShed.collectLoot(item, inventory, shotgun)) {
+          if (item.kind === 'nails') nailsPickupProgress = .01;
+          shotgunEffects.sound('metal');
+        }
+      } else if (aimed.kind === 'relightCandle') {
+        const targetLight = lightSources.items.find((it) => it.group === aimed.hit.object || it.group.getObjectById(aimed.hit.object.id));
+        if (targetLight && lightSources.relight(targetLight)) shotgunEffects.sound('wood');
       } else if (aimed.kind === 'workbench') {
         const sfx = workbench.interact(inventory);
         if (sfx) shotgunEffects.sound(sfx);
@@ -774,7 +853,7 @@ document.addEventListener('keydown', (event) => {
     shotgunEffects.sound('reload');
   }
   if (event.code === 'Space' && !event.repeat && document.pointerLockElement === renderer.domElement) jumpQueued = true;
-  if (['KeyC', 'ControlLeft', 'ControlRight'].includes(event.code) && !event.repeat && document.pointerLockElement === renderer.domElement) {
+  if (['ControlLeft', 'ControlRight'].includes(event.code) && !event.repeat && document.pointerLockElement === renderer.domElement) {
     crouchToggled = !crouchToggled;
   }
   keys.add(event.code);
@@ -808,6 +887,17 @@ document.addEventListener('mousedown', (event) => {
         shotgunEffects.sound('metal');
         return;
       }
+    }
+    if (aimed?.kind === 'shedWall' && hammer.swing()) {
+      abandonedShed.hitWall();
+      shotgunEffects.sound('wood');
+      return;
+    }
+    if (aimed?.kind === 'cabinBreach' && hammer.swing()) {
+      cabinBreach.hit();
+      hearMonsters(player, 'hammer');
+      shotgunEffects.sound('wood');
+      return;
     }
     if (hammer.swing()) shotgunEffects.sound('reload');
     return;
@@ -918,7 +1008,7 @@ function frame(now) {
         knifePickupProgress += (1 / 60) * 1.1;
         if (knifePickupProgress >= 1) knifePickupProgress = 0;
       }
-      const moonAngry = Boolean(exterior.getObjectByName('moon')?.userData.anger);
+      const moonAngry = Boolean(moonMesh?.userData.anger);
       const tvLoad = tvBroadcast.on && !tvState.broken ? .65 : 0;
       generator.step((1 / 60) * ((moonAngry ? 1.5 : 1) + tvLoad));
       const powered = generator.running;
@@ -967,11 +1057,13 @@ function frame(now) {
           const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
           const strafe = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
           const sprinting = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && statusFrame.canSprint;
+          activeColliders.length = 0;
+          activeColliders.push(...boxes, ...tower.colliders, ...abandonedShed.colliders, ...exterior.userData.forest.colliders);
           stepMovement(player, { forward,
             strafe, jump: jumpQueued,
             crouch: crouchToggled,
             sprint: sprinting },
-          [...boxes, ...tower.colliders, ...exterior.userData.forest.colliders], 1 / 60);
+          activeColliders, 1 / 60);
           stepTowerClimb(tower, player, { forward }, 1 / 60);
         }
         const offset = wrapPlayer(player);
@@ -1031,7 +1123,6 @@ function frame(now) {
   updateNailsPickup(nailsView, fridge.occupied ? 0 : nailsPickupProgress);
   shotgunEffects.update(dt);
   if (updateMoon(exterior, dt)) moonVoice.speak();
-  const moonMesh = exterior.getObjectByName('moon');
   if (moonMesh?.userData.anger) {
     const darkness = Math.min(1, (moonMesh.userData.reactionTime ?? 0) / 3.5);
     hemiLight.intensity = 0.36 - 0.25 * darkness;
@@ -1046,7 +1137,10 @@ function frame(now) {
   stepFallingShards(dt);
   stepBrokenPosts(exterior.userData.streetlights, dt);
   stepFallenTrees(exterior.userData.forest, dt);
-  lightSources.step(dt);
+  const openWindows = [];
+  if (rearWindow.broken && barricades.rear.boards.length === 0) openWindows.push({ x: 3, z: -4 });
+  if (sideWindow.broken && barricades.side.boards.length === 0) openWindows.push({ x: -5, z: -.6 });
+  if (lightSources.step(dt, openWindows)) shotgunEffects.sound('static');
   const aimed = currentAimed();
   if (keys.has('KeyE') && document.pointerLockElement === renderer.domElement && !occupiedSeat && !fridge.occupied && !book.open && !bag.open && !playerDead && aimed?.kind === 'tower' && !tower.complete) {
     towerBuildCooldown -= dt;
@@ -1076,6 +1170,13 @@ function frame(now) {
       if (aimed.kind === 'book') prompt = '[E] Pegar guia de sobrevivência';
       else if (aimed.kind === 'shelfItem' && aimedShelfItem) prompt = `[E] Pegar ${aimedShelfItem.kind} (+1 aço)`;
       else if (aimed.kind === 'forestLoot' && aimedForestLoot) prompt = `[E] Pegar ${aimedForestLoot.label}`;
+      else if (aimed.kind === 'shedLoot') {
+        const item = abandonedShed.lootItems.find((i) => i.mesh === aimed.hit.object || i.mesh.getObjectById(aimed.hit.object.id));
+        if (item) prompt = `[E] Pegar ${item.label}`;
+      }
+      else if (aimed.kind === 'shedWall') prompt = activeWeapon === 'hammer' ? `[Botão Esq.] Arrombar parede do galpão (${abandonedShed.hits}/${SHED_WALL_HITS}) · Faz barulho!` : 'Parede condenada · Use a Marreta [3] para arrombar';
+      else if (aimed.kind === 'cabinBreach') prompt = activeWeapon === 'hammer' ? `[Botão Esq.] Quebrar tapume de fuga (${cabinBreach.hits}/3) · Abre passagem!` : 'Tapume frágil (saída p/ forja) · Use a Marreta [3]';
+      else if (aimed.kind === 'relightCandle') prompt = '[E] Reacender vela apagada pelo vento';
       else if (aimed.kind === 'flashlight') prompt = '[E] Pegar lanterna';
       else if (aimed.kind === 'battery') prompt = `[E] Pegar pilha (${flashlight.batteries}/2)`;
       else if (aimed.kind === 'wallPainting') prompt = wallPainting.fallen ? '[E] Pegar 2 pregos e 4 filepas' : '[E] Derrubar quadro';
@@ -1150,8 +1251,7 @@ function frame(now) {
     const plank = carriedWood.children[i];
     plank.visible = i < carriedCount && !fridge.occupied && !flashlight.on;
     if (plank.visible) {
-      plank.material = plank.material;
-      plank.material.color.setHex(i < inventory.darkWood ? 0x263628 : 0xa49478);
+      plank.material = i < inventory.darkWood ? darkCarriedWoodMaterial : carriedWoodMaterial;
     }
   }
   bagOpenProgress = bag.open ? Math.min(1, bagOpenProgress + dt * 7) : Math.max(0, bagOpenProgress - dt * 8);
@@ -1175,14 +1275,19 @@ function frame(now) {
   const radioLoreCaption = stepRadioBroadcast(radioBroadcast, dt, radioState.broken, camera.position, radioCarried ? camera.position : radioPosition, voiceSample, (sound) => shotgunEffects.sound(sound));
   const radioCaption = (!voiceSample.paused && !voiceSample.ended ? subtitleAt(RADIO_SUBTITLES, voiceSample.currentTime) : '') || radioLoreCaption;
   wolfHowlCaptionTimer = Math.max(0, wolfHowlCaptionTimer - dt);
+  alarmCaptionTimer = Math.max(0, alarmCaptionTimer - dt);
   const howlCaption = wolfHowlCaptionTimer > 0 ? '[Uivo do lobo à distância]' : '';
-  const caption = [moonVoice.caption, radioCaption, tvCaption, howlCaption].filter(Boolean).join('\n');
+  const alarmCaption = alarmCaptionTimer > 0 ? '[Alarme de latas disparado!]' : '';
+  const caption = [moonVoice.caption, radioCaption, tvCaption, howlCaption, alarmCaption].filter(Boolean).join('\n');
   if (subtitle.textContent !== caption) subtitle.textContent = caption;
   updateExteriorLOD(exterior, camera.position);
   forestLoot.update(camera.position);
+  abandonedShed.update(camera.position);
+  tower.syncWrap(camera.position);
   if (!playerDead && !tower.rescued && tower.step(dt, player, fridge.occupied)) {
     playerDead = true;
-    deathScreen.querySelector('h2').textContent = 'RESGATE CONCLUÍDO';
+    const titleEl = deathScreen.querySelector('h1') || deathScreen.querySelector('h2');
+    if (titleEl) titleEl.textContent = 'RESGATE CONCLUÍDO';
     deathScreen.querySelector('p').textContent = 'O sinal do rádio atravessou a bolha. Você sobreviveu ao Velúrio.';
     deathScreen.hidden = false;
     document.exitPointerLock();
@@ -1233,6 +1338,7 @@ function frame(now) {
     }
     if (!playerDead) {
       for (const w of wolves) {
+        traps.stepWolf(dt, w);
         updateWolf(w, player, dt, moonAngry, disguised);
         if (!cheats.godMode && !fridge.occupied && wolfCanReachPlayer(w, player, disguised)) {
           playerDead = true;
@@ -1242,6 +1348,7 @@ function frame(now) {
           break;
         }
       }
+      traps.stepAlarms(dt, monsters, wolves);
     }
   }
   renderer.render(scene, camera);

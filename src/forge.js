@@ -7,6 +7,7 @@ export const ANVIL_POS = { x: 5.85, z: -.55 };
 export const FORGE_RECIPES = [
   { id: 'nails', label: 'Pregos (x4)', iron: 1, hits: 3 },
   { id: 'knife', label: 'Faca', iron: 2, hits: 4 },
+  { id: 'bearTrap', label: 'Armadilha de Ferro', iron: 2, hits: 5 },
 ];
 
 export class Hammer {
@@ -277,6 +278,7 @@ export function createForgeStation(scene, metalMap = null, onNoise = () => {}, w
         this.anvilHits = 0;
         if (recipe.id === 'nails') inventory.nails = (inventory.nails ?? 0) + 4;
         else if (recipe.id === 'knife') inventory.knife = true;
+        else if (recipe.id === 'bearTrap') inventory.bearTraps = (inventory.bearTraps ?? 0) + 1;
         return 'forged';
       }
       return 'hit';

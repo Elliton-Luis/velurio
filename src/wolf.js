@@ -230,6 +230,14 @@ export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
     return;
   }
 
+  if ((state.trappedTimer ?? 0) > 0) {
+    state.walkTime += dt;
+    for (let i = 0; i < state.legs.length; i++) {
+      state.legs[i].rotation.x = Math.sin(state.walkTime * 22 + i) * .45;
+    }
+    return;
+  }
+
   if (state.phase === 'hunting') {
     if (state.attackDelay > 0) {
       state.attackDelay = Math.max(0, state.attackDelay - dt);
@@ -269,6 +277,7 @@ export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
 
 export function wolfCanReachPlayer(wolf, player, disguised = false) {
   return !wolf.userData.dead && wolf.userData.phase === 'hunting' &&
+    !(wolf.userData.trappedTimer > 0) &&
     Math.hypot(wolf.position.x - player.x, wolf.position.z - player.z) < (disguised ? .55 : 1.15) &&
     Math.abs(wolf.position.y - (player.y ?? 0)) < 1.8;
 }

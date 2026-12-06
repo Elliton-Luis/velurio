@@ -5,6 +5,7 @@ export const BENCH_POS = { x: 3.38, y: .815, z: .10 };
 export const BENCH_RECIPES = [
   { id: 'torch', label: 'Tocha' },
   { id: 'candle', label: 'Vela' },
+  { id: 'tinAlarm', label: 'Alarme de Latas' },
 ];
 
 export function createWorkbench(scene, woodMap = null, metalMap = null) {
@@ -54,6 +55,17 @@ export function createWorkbench(scene, woodMap = null, metalMap = null) {
   candleGroup.add(cupMold, cupBottom, waxCore, wick);
   group.add(candleGroup);
 
+  // Peças 3D do Alarme de Latas (copos pendurados + haste/prego).
+  const alarmGroup = new THREE.Group();
+  const alarmCanA = new THREE.Mesh(new THREE.CylinderGeometry(.042, .038, .09, 6), steelMat);
+  alarmCanA.position.set(-.08, .052, 0);
+  const alarmCanB = new THREE.Mesh(new THREE.CylinderGeometry(.042, .038, .09, 6), steelMat);
+  alarmCanB.position.set(.08, .052, .02);
+  const alarmBar = new THREE.Mesh(new THREE.BoxGeometry(.26, .016, .016), woodMat);
+  alarmBar.position.set(0, .11, 0);
+  alarmGroup.add(alarmCanA, alarmCanB, alarmBar);
+  group.add(alarmGroup);
+
   scene.add(group);
 
   const bench = {
@@ -81,6 +93,11 @@ export function createWorkbench(scene, woodMap = null, metalMap = null) {
       cupBottom.visible = this.step >= 1 && this.step < 3;
       waxCore.visible = this.step >= 2;
       wick.visible = this.step >= 3;
+
+      alarmGroup.visible = id === 'tinAlarm' && this.step > 0;
+      alarmCanA.visible = this.step >= 1;
+      alarmCanB.visible = this.step >= 1;
+      alarmBar.visible = this.step >= 3;
     },
     interact(inventory) {
       const id = this.currentRecipe().id;
@@ -105,6 +122,30 @@ export function createWorkbench(scene, woodMap = null, metalMap = null) {
           this.step = 0;
           this.syncVisuals();
           return 'wood';
+        }
+        return false;
+      }
+
+      if (id === 'tinAlarm') {
+        if (this.step === 0) {
+          if ((inventory.steel ?? 0) < 1) return false;
+          inventory.steel--;
+          this.step = 1;
+          this.syncVisuals();
+          return 'metal';
+        }
+        if (this.step === 1) {
+          if ((inventory.nails ?? 0) < 1) return false;
+          inventory.nails--;
+          this.step = 3;
+          this.syncVisuals();
+          return 'metal';
+        }
+        if (this.step === 3) {
+          inventory.tinAlarms = (inventory.tinAlarms ?? 0) + 1;
+          this.step = 0;
+          this.syncVisuals();
+          return 'metal';
         }
         return false;
       }
@@ -161,6 +202,15 @@ export function createWorkbench(scene, woodMap = null, metalMap = null) {
           return !hasKnife ? 'Tocha (2/3) · Precisa da Faca para entalhar' : activeWeapon === 'knife' ? 'Tocha (2/3) · [Botão Esq.] Entalhar e preparar com a faca' : 'Tocha (2/3) · Equipe a Faca [4] para finalizar';
         }
         return 'Tocha pronta! · [E] Pegar tocha';
+      }
+      if (rec.id === 'tinAlarm') {
+        if (this.step === 0) {
+          return `Bancada (${rec.label}) · ${(inventory.steel ?? 0) >= 1 ? '[E] Separar latas (1 Aço)' : 'Precisa 1 Aço (copo/lata)'} · [F] Trocar`;
+        }
+        if (this.step === 1) {
+          return (inventory.nails ?? 0) >= 1 ? 'Alarme (1/2) · [E] Prender badalo (1 Prego)' : 'Alarme (1/2) · Precisa de 1 Prego';
+        }
+        return 'Alarme de Latas pronto! · [E] Pegar alarme';
       }
       if (this.step === 0) {
         return `Bancada (${rec.label}) · ${(inventory.steel ?? 0) >= 1 ? '[E] Posicionar molde (1 Aço)' : 'Precisa 1 Aço (copo/talher)'} · [F] Trocar`;

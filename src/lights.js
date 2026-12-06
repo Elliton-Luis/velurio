@@ -101,6 +101,7 @@ export function createLightSourceSystem(scene, texture = null, { maxLights = 12 
       remaining: maxDuration,
       maxDuration,
       lit: true,
+      windExposure: 0,
       phase: items.length * 1.37,
     };
     items.push(entry);
@@ -115,10 +116,36 @@ export function createLightSourceSystem(scene, texture = null, { maxLights = 12 
     return entry;
   };
 
-  const step = (dt) => {
+  const relight = (item) => {
+    if (!item || item.lit || item.remaining <= 0) return false;
+    item.lit = true;
+    item.windExposure = 0;
+    item.flame.visible = true;
+    if (item.light) item.light.intensity = item.baseIntensity;
+    return true;
+  };
+
+  const step = (dt, openWindows = []) => {
     elapsed += dt;
+    let extinguishedByWind = false;
     for (const item of items) {
       if (!item.lit) continue;
+      if (item.kind === 'candle' && openWindows.length > 0) {
+        const nearDraft = openWindows.some((w) => Math.hypot(item.x - w.x, item.z - w.z) <= 3.6);
+        if (nearDraft) {
+          item.windExposure = (item.windExposure ?? 0) + dt;
+          if (item.windExposure >= 3.5) {
+            item.lit = false;
+            item.windExposure = 0;
+            item.flame.visible = false;
+            if (item.light) item.light.intensity = 0;
+            extinguishedByWind = true;
+            continue;
+          }
+        } else {
+          item.windExposure = Math.max(0, (item.windExposure ?? 0) - dt);
+        }
+      }
       item.remaining = Math.max(0, item.remaining - dt);
       if (item.remaining <= 0) {
         item.lit = false;
@@ -131,6 +158,7 @@ export function createLightSourceSystem(scene, texture = null, { maxLights = 12 
       item.flame.scale.set(1, wave * (.45 + .55 * fade), 1);
       if (item.light) item.light.intensity = item.baseIntensity * wave * fade;
     }
+    return extinguishedByWind;
   };
 
   const hasLightNear = (x, z, radius = 6.5) => items.some(
@@ -141,6 +169,7 @@ export function createLightSourceSystem(scene, texture = null, { maxLights = 12 
     items,
     placeTorch: (player, inventory) => placeItem('torch', player, inventory),
     placeCandle: (player, inventory) => placeItem('candle', player, inventory),
+    relight,
     hasLightNear,
     step,
   };

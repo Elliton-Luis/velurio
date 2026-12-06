@@ -53,4 +53,11 @@ test('faca raspa cera da árvore e velas e tochas iluminam ao serem colocadas', 
   assert.equal(torch.lit, false);
   assert.equal(torch.flame.visible, false);
   assert.equal(candle2.lit, true);
+
+  // Vento vindo de janela quebrada sem barricada apaga a vela, mas permite reacender.
+  assert.equal(lights.step(3.6, [{ x: candle2.x + 1, z: candle2.z }]), true);
+  assert.equal(candle2.lit, false);
+  assert.ok(candle2.remaining > 0);
+  assert.equal(lights.relight(candle2), true);
+  assert.equal(candle2.lit, true);
 });

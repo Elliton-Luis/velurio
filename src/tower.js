@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { nearestWrappedPosition } from './forest.js';
 import { totalWood } from './survival.js';
 
 export const TOWER_POS = { x: -8.5, z: 3.5 };
@@ -186,6 +187,7 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}, { pl
       const dz = z - this.pos.z;
       this.pos.x = x;
       this.pos.z = z;
+      this.baseWorldPos = { x, z };
       this.placed = true;
       this.group.position.set(x, 0, z);
       this.group.visible = true;
@@ -197,6 +199,22 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}, { pl
         }
       }
       return true;
+    },
+    syncWrap(cameraPosition) {
+      if (!this.placed || !this.baseWorldPos) return;
+      const wrapped = nearestWrappedPosition(this.baseWorldPos, cameraPosition);
+      const dx = wrapped.x - this.pos.x;
+      const dz = wrapped.z - this.pos.z;
+      if (Math.abs(dx) < 1e-4 && Math.abs(dz) < 1e-4) return;
+      this.pos.x = wrapped.x;
+      this.pos.z = wrapped.z;
+      this.group.position.set(wrapped.x, 0, wrapped.z);
+      for (const list of [platformColliders, structureColliders, upperLadderColliders]) {
+        for (const box of list) {
+          box.minX += dx; box.maxX += dx;
+          box.minZ += dz; box.maxZ += dz;
+        }
+      }
     },
     wood: 0,
     complete: false,
