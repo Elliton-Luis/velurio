@@ -52,7 +52,7 @@ export function createFlashlightSystem(scene, camera, metalMap = null) {
   viewModel.visible = false;
   camera.add(viewModel);
 
-  const spotLight = new THREE.SpotLight(0xfff1d6, 0, 18, Math.PI / 5.5, .45, 1.4);
+  const spotLight = new THREE.SpotLight(0xfff1d6, 0, 24, Math.PI / 4.8, .45, 1.2);
   spotLight.position.set(-.18, -.1, -.2);
   spotLight.target.position.set(0, -.05, -6);
   camera.add(spotLight);
@@ -96,7 +96,7 @@ export function createFlashlightSystem(scene, camera, metalMap = null) {
       return true;
     },
     syncVisuals() {
-      this.spotLight.intensity = this.on ? 4.8 : 0;
+      this.spotLight.intensity = this.on ? 8.5 : 0;
       this.viewModel.visible = this.on;
     },
     step(dt, radioActive = false) {
