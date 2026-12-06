@@ -1,27 +1,30 @@
 import * as THREE from 'three';
 import { totalWood } from './survival.js';
 
-export const TOWER_POS = { x: -7.5, z: 4.5 };
-export const TOWER_COST = 8;
+export const TOWER_POS = { x: -8.5, z: 3.5 };
+export const TOWER_COST = 90;
+export const TOWER_STAGE_COST = 5;
+export const TOWER_HEIGHT = 12.2;
 export const TOWER_SIGNAL_TIME = 45;
 
 export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
   const group = new THREE.Group();
   group.position.set(TOWER_POS.x, 0, TOWER_POS.z);
 
-  const guideMat = new THREE.MeshBasicMaterial({ color: 0x89a896, transparent: true, opacity: .45 });
+  const guideMat = new THREE.MeshBasicMaterial({ color: 0x89a896, transparent: true, opacity: .4 });
   const woodMat = new THREE.MeshLambertMaterial({ color: 0x7b5f43, map: woodMap, flatShading: true });
+  const darkWoodMat = new THREE.MeshLambertMaterial({ color: 0x5c4631, map: woodMap, flatShading: true });
   const beaconMat = new THREE.MeshBasicMaterial({ color: 0x3b423e });
 
-  // Fundação / marcação no chão para indicar onde construir a torre.
+  // Fundação ampla (3,8m x 3,8m) coerente com uma torre de 12,2m de altura.
   const foundation = new THREE.Group();
-  for (const sx of [-.65, .65]) for (const sz of [-.65, .65]) {
-    const stake = new THREE.Mesh(new THREE.BoxGeometry(.1, .45, .1), guideMat);
-    stake.position.set(sx, .225, sz);
+  for (const sx of [-1.85, 1.85]) for (const sz of [-1.85, 1.85]) {
+    const stake = new THREE.Mesh(new THREE.BoxGeometry(.18, .55, .18), guideMat);
+    stake.position.set(sx, .275, sz);
     foundation.add(stake);
   }
-  const basePlate = new THREE.Mesh(new THREE.BoxGeometry(1.5, .04, 1.5), guideMat);
-  basePlate.position.y = .02;
+  const basePlate = new THREE.Mesh(new THREE.BoxGeometry(3.9, .05, 3.9), guideMat);
+  basePlate.position.y = .025;
   foundation.add(basePlate);
   group.add(foundation);
 
@@ -34,40 +37,106 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
     segments.push(seg);
     return seg;
   };
-  const beam = (w, h, d, x, y, z, rx = 0, rz = 0) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), woodMat);
+  const beam = (w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, mat = woodMat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z);
-    m.rotation.set(rx, 0, rz);
+    m.rotation.set(rx, ry, rz);
     return m;
   };
+  const angledLeg = (x0, y0, z0, x1, y1, z1, thickness) => {
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+    const len = Math.hypot(dx, dy, dz);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(thickness, len, thickness), darkWoodMat);
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
+    return m;
+  };
+  const ladderSection = (yStart, yEnd, zPos) => {
+    const rails = [
+      beam(.07, yEnd - yStart, .07, -.26, (yStart + yEnd) / 2, zPos, 0, 0, 0, darkWoodMat),
+      beam(.07, yEnd - yStart, .07, .26, (yStart + yEnd) / 2, zPos, 0, 0, 0, darkWoodMat),
+    ];
+    for (let y = yStart + .35; y < yEnd; y += .45) {
+      rails.push(beam(.52, .05, .06, 0, y, zPos, 0, 0, 0, woodMat));
+    }
+    return rails;
+  };
 
-  // 8 estágios progressivos (1 madeira cada) formando uma torre de 5,4m acima da névoa.
-  addSeg([beam(.14, 2.8, .14, -.6, 1.4, -.6), beam(.14, 2.8, .14, .6, 1.4, -.6)]);
-  addSeg([beam(.14, 2.8, .14, -.6, 1.4, .6), beam(.14, 2.8, .14, .6, 1.4, .6)]);
-  addSeg([beam(1.3, .1, .1, 0, 1.4, .6, 0, .65), beam(1.3, .1, .1, 0, 1.4, -.6, 0, -.65)]);
-  addSeg([beam(.12, 2.8, .12, -.55, 4.0, -.55), beam(.12, 2.8, .12, .55, 4.0, -.55)]);
-  addSeg([beam(.12, 2.8, .12, -.55, 4.0, .55), beam(.12, 2.8, .12, .55, 4.0, .55)]);
+  // 18 estágios visuais (5 madeiras cada = 90 madeiras no total).
+  // Nível 1 (0m -> 4,2m): base larga 3,8m afinando para 2,6m.
+  addSeg([angledLeg(-1.85, 0, -1.85, -1.3, 4.2, -1.3, .26), angledLeg(1.85, 0, -1.85, 1.3, 4.2, -1.3, .26)]);
+  addSeg([angledLeg(-1.85, 0, 1.85, -1.3, 4.2, 1.3, .26), angledLeg(1.85, 0, 1.85, 1.3, 4.2, 1.3, .26)]);
   addSeg([
-    beam(.1, 1.2, .1, 0, 4.0, .55, 0, .7),
-    beam(.1, 1.2, .1, 0, 4.0, -.55, 0, -.7),
-    ...Array.from({ length: 6 }, (_, i) => beam(.45, .07, .08, 0, .7 + i * .8, .66)),
+    beam(3.2, .16, .16, 0, 2.1, -1.58), beam(3.2, .16, .16, 0, 2.1, 1.58),
+    beam(.16, .16, 3.2, -1.58, 2.1, 0), beam(.16, .16, 3.2, 1.58, 2.1, 0),
   ]);
-  addSeg([beam(1.45, .14, 1.45, 0, 5.4, 0)]);
+  addSeg([
+    angledLeg(-1.85, .2, -1.85, 1.3, 4.1, -1.3, .12), angledLeg(1.85, .2, -1.85, -1.3, 4.1, -1.3, .12),
+    angledLeg(-1.85, .2, 1.85, 1.3, 4.1, 1.3, .12), angledLeg(1.85, .2, 1.85, -1.3, 4.1, 1.3, .12),
+  ]);
+  addSeg([
+    beam(2.85, .16, 2.85, 0, 4.12, 0),
+    ...ladderSection(0, 4.2, 1.72),
+  ]);
 
-  const beacon = new THREE.Mesh(new THREE.BoxGeometry(.18, .18, .18), beaconMat);
-  beacon.position.set(0, 6.25, 0);
-  const antenna = beam(.06, .8, .06, 0, 5.85, 0);
-  addSeg([antenna, beacon]);
+  // Nível 2 (4,2m -> 8,4m): afina de 2,6m para 1,9m.
+  addSeg([angledLeg(-1.3, 4.2, -1.3, -.95, 8.4, -.95, .22), angledLeg(1.3, 4.2, -1.3, .95, 8.4, -.95, .22)]);
+  addSeg([angledLeg(-1.3, 4.2, 1.3, -.95, 8.4, .95, .22), angledLeg(1.3, 4.2, 1.3, .95, 8.4, .95, .22)]);
+  addSeg([
+    beam(2.3, .14, .14, 0, 6.3, -1.12), beam(2.3, .14, .14, 0, 6.3, 1.12),
+    beam(.14, .14, 2.3, -1.12, 6.3, 0), beam(.14, .14, 2.3, 1.12, 6.3, 0),
+  ]);
+  addSeg([
+    angledLeg(-1.3, 4.3, -1.3, .95, 8.3, -.95, .1), angledLeg(1.3, 4.3, -1.3, -.95, 8.3, -.95, .1),
+    angledLeg(-1.3, 4.3, 1.3, .95, 8.3, 1.3, .1), angledLeg(1.3, 4.3, 1.3, -.95, 8.3, 1.3, .1),
+  ]);
+  addSeg([
+    beam(2.2, .16, 2.2, 0, 8.32, 0),
+    ...ladderSection(4.2, 8.4, 1.24),
+  ]);
+
+  // Nível 3 (8,4m -> 12,2m): topo de observação e mastro do rádio.
+  addSeg([angledLeg(-.95, 8.4, -.95, -.82, 12.2, -.82, .18), angledLeg(.95, 8.4, -.95, .82, 12.2, -.82, .18)]);
+  addSeg([angledLeg(-.95, 8.4, .95, -.82, 12.2, .82, .18), angledLeg(.95, 8.4, .95, .82, 12.2, .82, .18)]);
+  addSeg([
+    beam(1.85, .12, .12, 0, 10.3, -.88), beam(1.85, .12, .12, 0, 10.3, .88),
+    beam(.12, .12, 1.85, -.88, 10.3, 0), beam(.12, .12, 1.85, .88, 10.3, 0),
+  ]);
+  addSeg([
+    angledLeg(-.95, 8.5, -.95, .82, 12.1, -.82, .09), angledLeg(.95, 8.5, -.95, -.82, 12.1, -.82, .09),
+  ]);
+  addSeg([
+    beam(2.4, .18, 2.4, 0, 12.11, 0),
+    ...ladderSection(8.4, 12.2, 1.05),
+  ]);
+  // Guarda-corpo do topo.
+  addSeg([
+    beam(2.35, .1, .1, 0, 13.05, -1.12), beam(.1, .1, 2.35, -1.12, 13.05, 0), beam(.1, .1, 2.35, 1.12, 13.05, 0),
+    beam(.1, .95, .1, -1.12, 12.6, -1.12), beam(.1, .95, .1, 1.12, 12.6, -1.12),
+    beam(.1, .95, .1, -1.12, 12.6, 1.12), beam(.1, .95, .1, 1.12, 12.6, 1.12),
+  ]);
+  // Mastro e mesa do rádio no topo.
+  addSeg([
+    beam(.55, .85, .45, 0, 12.62, -.65, 0, 0, 0, darkWoodMat),
+    beam(.1, 2.1, .1, -.6, 13.25, -.65, 0, 0, 0, darkWoodMat),
+  ]);
+  const beacon = new THREE.Mesh(new THREE.BoxGeometry(.22, .22, .22), beaconMat);
+  beacon.position.set(-.6, 14.35, -.65);
+  addSeg([beacon]);
 
   const radioMount = new THREE.Group();
-  radioMount.position.set(0, 5.55, 0);
+  radioMount.position.set(0, 13.08, -.65);
   group.add(radioMount);
 
   scene.add(group);
 
-  const colliders = [
-    { minX: TOWER_POS.x - .75, maxX: TOWER_POS.x + .75, minY: 0, maxY: 5.5, minZ: TOWER_POS.z - .75, maxZ: TOWER_POS.z + .75 },
+  // Colisores das plataformas (ativados dinamicamente conforme cada nível é construído).
+  const platformColliders = [
+    { minX: TOWER_POS.x - 1.45, maxX: TOWER_POS.x + 1.45, minY: 4.02, maxY: 4.2, minZ: TOWER_POS.z - 1.45, maxZ: TOWER_POS.z + 1.45 },
+    { minX: TOWER_POS.x - 1.12, maxX: TOWER_POS.x + 1.12, minY: 8.22, maxY: 8.4, minZ: TOWER_POS.z - 1.12, maxZ: TOWER_POS.z + 1.12 },
+    { minX: TOWER_POS.x - 1.22, maxX: TOWER_POS.x + 1.22, minY: 12.0, maxY: 12.2, minZ: TOWER_POS.z - 1.22, maxZ: TOWER_POS.z + 1.22 },
   ];
+  const colliders = [];
 
   return {
     group,
@@ -76,17 +145,30 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
     radioMount,
     beacon,
     colliders,
+    platformColliders,
     wood: 0,
     complete: false,
     radioInstalled: false,
     signalRemaining: 0,
     rescued: false,
+    builtHeight() {
+      if (this.wood >= 75) return TOWER_HEIGHT;
+      if (this.wood >= 50) return 8.4;
+      if (this.wood >= 25) return 4.2;
+      return 0;
+    },
     addWood(inventory) {
       if (this.complete || totalWood(inventory) < 1) return false;
       if ((inventory.darkWood ?? 0) > 0) inventory.darkWood--;
       else inventory.wood--;
       this.wood++;
-      if (segments[this.wood - 1]) segments[this.wood - 1].visible = true;
+      const stage = Math.min(segments.length - 1, Math.floor((this.wood - 1) / TOWER_STAGE_COST));
+      if (segments[stage]) segments[stage].visible = true;
+
+      if (this.wood === 25 && !colliders.includes(platformColliders[0])) colliders.push(platformColliders[0]);
+      if (this.wood === 50 && !colliders.includes(platformColliders[1])) colliders.push(platformColliders[1]);
+      if (this.wood === 75 && !colliders.includes(platformColliders[2])) colliders.push(platformColliders[2]);
+
       if (this.wood >= TOWER_COST) {
         this.complete = true;
         foundation.visible = false;
@@ -118,4 +200,32 @@ export function createRadioTower(scene, woodMap = null, onNoise = () => {}) {
       return false;
     },
   };
+}
+
+export function stepTowerClimb(tower, player, input, dt) {
+  const maxClimb = tower.builtHeight();
+  if (maxClimb <= 0) return false;
+  const nearX = Math.abs(player.x - TOWER_POS.x) < .8;
+  const ladderZ = player.y < 4.2 ? TOWER_POS.z + 1.72 : player.y < 8.4 ? TOWER_POS.z + 1.24 : TOWER_POS.z + 1.05;
+  const nearZ = Math.abs(player.z - ladderZ) < .85;
+  if (!nearX || !nearZ || player.y > maxClimb + .3) return false;
+
+  if (input.forward > 0) {
+    player.y = Math.min(maxClimb + .05, player.y + 3.6 * dt);
+    player.vy = 0;
+    player.grounded = true;
+    return true;
+  }
+  if (input.forward < 0 && player.y > 0) {
+    player.y = Math.max(0, player.y - 3.6 * dt);
+    player.vy = 0;
+    player.grounded = true;
+    return true;
+  }
+  if (player.y > 0) {
+    player.vy = 0;
+    player.grounded = true;
+    return true;
+  }
+  return false;
 }

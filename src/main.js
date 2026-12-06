@@ -31,7 +31,7 @@ import { CANDLE_COST, createLightSourceSystem, TORCH_COST } from './lights.js';
 import { setupCheats } from './cheats.js';
 import { pickAimedTarget } from './aim.js';
 import { createGenerator } from './generator.js';
-import { createRadioTower, TOWER_COST } from './tower.js';
+import { createRadioTower, stepTowerClimb, TOWER_COST } from './tower.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -440,7 +440,7 @@ document.addEventListener('keydown', (event) => {
         shotgunEffects.sound('wood');
       } else if (aimed.kind === 'tower') {
         if (!tower.complete && tower.addWood(inventory)) shotgunEffects.sound('wood');
-        else if (tower.complete && !tower.radioInstalled && radioCarried && tower.installRadio(radioGroup, radioState)) {
+        else if (tower.complete && !tower.radioInstalled && radioCarried && player.y >= 11.5 && tower.installRadio(radioGroup, radioState)) {
           radioCarried = false;
           shotgunEffects.sound('metal');
         }
@@ -699,11 +699,13 @@ function frame(now) {
         if (cheats.flying) {
           cheats.stepFly(player, keys, 1 / 60);
         } else {
-          stepMovement(player, { forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
+          const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
+          stepMovement(player, { forward,
             strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')), jump: jumpQueued,
             crouch: crouchToggled,
             sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') },
-          [...boxes, ...exterior.userData.forest.colliders], 1 / 60);
+          [...boxes, ...tower.colliders, ...exterior.userData.forest.colliders], 1 / 60);
+          stepTowerClimb(tower, player, { forward }, 1 / 60);
         }
         const offset = wrapPlayer(player);
         if (offset.x || offset.z) {
@@ -778,7 +780,7 @@ function frame(now) {
       else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${totalWood(inventory) > 0 && generator.fuel <= 97 ? ' · [E] Abastecer com madeira' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
       else if (aimed.kind === 'tower') {
         if (!tower.complete) prompt = `Torre do Rádio (${tower.wood}/${TOWER_COST})${totalWood(inventory) > 0 ? ' · [E] Adicionar madeira' : ' · Precisa de madeira'}`;
-        else if (!tower.radioInstalled) prompt = radioCarried ? '[E] Instalar rádio no topo da torre' : 'Torre pronta! Traga o rádio ([V] no rádio)';
+        else if (!tower.radioInstalled) prompt = !radioCarried ? 'Torre pronta! Traga o rádio ([V] no rádio)' : player.y >= 11.5 ? '[E] Instalar rádio no topo da torre' : 'Suba a escada até o topo para instalar o rádio';
         else prompt = tower.signalRemaining > 0 ? `Sinal enviado! Volte para o abrigo (${Math.ceil(tower.signalRemaining)}s)` : 'Entre no abrigo para concluir o resgate!';
       }
       else if (aimed.kind === 'hammerPickup') prompt = '[E] Pegar marreta';
