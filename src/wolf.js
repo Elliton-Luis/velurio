@@ -8,35 +8,63 @@ export function createWolf(parent, texture = null) {
   const wolf = new THREE.Group();
   wolf.name = 'wolf_monster';
 
-  const fur = new THREE.MeshLambertMaterial({ color: 0x26292e, flatShading: true, map: texture });
-  const snoutMat = new THREE.MeshLambertMaterial({ color: 0x3b3f47, flatShading: true, map: texture });
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xd94e34 });
+  const fur = new THREE.MeshLambertMaterial({ color: 0x181a1e, flatShading: true, map: texture });
+  const darkFur = new THREE.MeshLambertMaterial({ color: 0x0f1013, flatShading: true, map: texture });
+  const fangMat = new THREE.MeshBasicMaterial({ color: 0xc8c0ae });
+  const mawMat = new THREE.MeshBasicMaterial({ color: 0x2a0606 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2211 });
 
-  const part = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+  const part = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parentObj = wolf) => {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
     mesh.rotation.set(rx, ry, rz);
     mesh.userData.attachImpact = true;
-    wolf.add(mesh);
+    parentObj.add(mesh);
     return mesh;
   };
 
-  // Corpo facetado de lobo (orientado para +Z).
-  part(new THREE.BoxGeometry(.46, .48, 1.05), fur, 0, .68, 0);
-  part(new THREE.BoxGeometry(.52, .52, .45), fur, 0, .74, .34); // ombros
-  // Cabeça, focinho, orelhas pontudas e olhos brilhantes.
-  part(new THREE.BoxGeometry(.36, .34, .42), fur, 0, .88, .72);
-  part(new THREE.BoxGeometry(.2, .16, .28), snoutMat, 0, .82, 1.02);
-  for (const side of [-1, 1]) {
-    part(new THREE.ConeGeometry(.07, .22, 4), fur, side * .12, 1.12, .68);
-    part(new THREE.BoxGeometry(.05, .04, .04), eyeMat, side * .09, .93, .92);
+  // Tronco musculoso e esguio (orientado para +Z), com cintura estreita e ombros altos.
+  part(new THREE.CylinderGeometry(.32, .22, .82, 6), fur, 0, .86, .28, Math.PI / 2 - .12, 0, 0);
+  part(new THREE.CylinderGeometry(.21, .24, .65, 6), darkFur, 0, .74, -.28, Math.PI / 2 + .08, 0, 0);
+  part(new THREE.CylinderGeometry(.24, .31, .42, 6), darkFur, 0, .95, .64, Math.PI / 2 - .22, 0, 0); // pescoço grosso
+
+  // Espinhos dorsais e pelo eriçado ao longo da espinha.
+  for (let i = 0; i < 6; i++) {
+    part(new THREE.ConeGeometry(.07, .26 - i * .02, 4), darkFur, 0, 1.15 - i * .055, .52 - i * .22, -.65, 0, 0);
   }
-  // Cauda e 4 patas.
-  part(new THREE.ConeGeometry(.1, .55, 5), fur, 0, .72, -.72, -1.15, 0, 0);
+
+  // Crânio baixo e angular, sobrancelha fechada, focinho longo e mandíbula aberta com presas.
+  part(new THREE.CylinderGeometry(.16, .24, .46, 5), fur, 0, 1.02, .94, Math.PI / 2 + .1, 0, 0);
+  part(new THREE.CylinderGeometry(.09, .14, .38, 5), darkFur, 0, .99, 1.24, Math.PI / 2 + .06, 0, 0); // focinho superior
+  part(new THREE.BoxGeometry(.16, .08, .32), darkFur, 0, .83, 1.16, .26, 0, 0); // mandíbula inferior aberta
+  part(new THREE.BoxGeometry(.13, .08, .22), mawMat, 0, .91, 1.14, .08, 0, 0); // interior da boca
+
+  // Presas superiores e inferiores afiadas.
+  for (const side of [-1, 1]) {
+    part(new THREE.ConeGeometry(.024, .11, 4), fangMat, side * .055, .91, 1.35, Math.PI, 0, 0);
+    part(new THREE.ConeGeometry(.02, .08, 4), fangMat, side * .048, .87, 1.29, .2, 0, 0);
+    part(new THREE.ConeGeometry(.018, .06, 4), fangMat, side * .06, .92, 1.22, Math.PI, 0, 0);
+    // Orelhas pontudas inclinadas para trás e olhos vermelhos profundos.
+    part(new THREE.ConeGeometry(.075, .28, 4), darkFur, side * .13, 1.23, .82, -.45, 0, side * -.2);
+    part(new THREE.BoxGeometry(.055, .032, .05), eyeMat, side * .09, 1.06, 1.11, 0, side * .25, side * -.22);
+    part(new THREE.BoxGeometry(.09, .04, .12), darkFur, side * .095, 1.1, 1.10, .15, 0, side * -.25); // arcada agressiva
+  }
+
+  // Cauda longa e pontiaguda.
+  part(new THREE.ConeGeometry(.09, .78, 5), darkFur, 0, .72, -.88, -1.25, 0, 0);
+
+  // 4 patas musculosas em 2 segmentos + garras.
   const legs = [];
-  for (const [lx, lz] of [[-.16, .36], [.16, .36], [-.16, -.36], [.16, -.36]]) {
-    const leg = part(new THREE.BoxGeometry(.12, .52, .14), fur, lx, .26, lz);
-    legs.push(leg);
+  for (const [lx, lz, shoulderY] of [[-.22, .44, .82], [.22, .44, .82], [-.19, -.42, .72], [.19, -.42, .72]]) {
+    const legGroup = new THREE.Group();
+    legGroup.position.set(lx, shoulderY, lz);
+    wolf.add(legGroup);
+    part(new THREE.CylinderGeometry(.09, .065, .44, 5), fur, 0, -.2, -.03, .18, 0, 0, legGroup);
+    part(new THREE.CylinderGeometry(.06, .045, .44, 5), darkFur, 0, -.58, .03, -.12, 0, 0, legGroup);
+    for (const c of [-.03, 0, .03]) {
+      part(new THREE.ConeGeometry(.018, .11, 4), fangMat, c, -.79, .11, Math.PI / 2 - .15, 0, 0, legGroup);
+    }
+    legs.push(legGroup);
   }
 
   wolf.visible = false;
@@ -62,13 +90,15 @@ export function createWolf(parent, texture = null) {
     wolf.userData.dead = true;
     wolf.userData.phase = 'dead';
     wolf.rotation.z = Math.PI / 2;
-    wolf.position.y = .22;
-    for (const child of wolf.children) child.userData.shotgunIgnore = true;
+    wolf.position.y = .28;
+    wolf.traverse((child) => { if (child.isMesh) child.userData.shotgunIgnore = true; });
   };
-  for (const child of wolf.children) {
-    child.userData.onShot = killWolf;
-    child.userData.onAxeHit = killWolf;
-  }
+  wolf.traverse((child) => {
+    if (child.isMesh) {
+      child.userData.onShot = killWolf;
+      child.userData.onAxeHit = killWolf;
+    }
+  });
 
   parent.add(wolf);
   return wolf;
