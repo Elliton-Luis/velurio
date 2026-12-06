@@ -94,7 +94,7 @@ function monsterHitsWall(x, z, house) {
   return true;
 }
 
-export function updateTreeMonster(monster, cameraPosition, delta = 0, observed = false, angry = false) {
+export function updateTreeMonster(monster, cameraPosition, delta = 0, observed = false, angry = false, disguised = false) {
   const state = monster.userData;
   if (angry && !state.dead) state.graceRemaining = 0;
   if (state.dead) {
@@ -119,7 +119,7 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
   const current = state.worldPosition;
   let moving = false;
   const playerInside = Math.abs(cameraPosition.x) < 5 && Math.abs(cameraPosition.z) < 4;
-  if ((angry || (state.graceRemaining <= 0 && playerInside)) && !state.target && dt > 0 && !observed) {
+  if ((angry || (state.graceRemaining <= 0 && playerInside && !disguised)) && !state.target && dt > 0 && !observed) {
     state.target = { x: wrapCoordinate(cameraPosition.x), z: wrapCoordinate(cameraPosition.z) };
   }
   if (state.target && dt > 0 && !observed) {
@@ -147,7 +147,7 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
     const dx = wrapCoordinate(target.x - current.x);
     const dz = wrapCoordinate(target.z - current.z);
     const distance = Math.hypot(dx, dz);
-    const stop = entry ? 0 : (insideTarget && !outside ? .5 : 4);
+    const stop = entry ? 0 : (disguised ? 3.5 : (insideTarget && !outside ? .5 : 4));
     if (!entry && distance <= stop) state.target = null;
     if (distance > stop + .01) {
       const step = Math.min(distance - stop, dt * (angry ? 1.25 : .7));
@@ -198,10 +198,10 @@ export function updateMonsterLight(monster, lightOn, dt, repelRadius = 8.5) {
   }
 }
 
-export function monsterCanReachPlayer(monster, player) {
+export function monsterCanReachPlayer(monster, player, disguised = false) {
   const inside = ({ x, z }) => Math.abs(x) < 5 && Math.abs(z) < 4;
   return !monster.userData.dead && monster.userData.graceRemaining <= 0 && inside(monster.position) === inside(player) &&
-    Math.hypot(monster.position.x - player.x, monster.position.z - player.z) < 1.25;
+    Math.hypot(monster.position.x - player.x, monster.position.z - player.z) < (disguised ? .55 : 1.25);
 }
 
 const ray = new THREE.Raycaster();

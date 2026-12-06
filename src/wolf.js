@@ -79,10 +79,19 @@ export function createWolf(parent, texture = null) {
     huntTimer: 0,
     walkTime: 0,
     dead: false,
+    skinned: false,
     legs,
     targetEntry: null,
     onHowl: null,
     house: null,
+    skin(inventory) {
+      if (!this.dead || this.skinned) return false;
+      this.skinned = true;
+      inventory.wolfPelt = true;
+      inventory.wearingWolfPelt = true;
+      wolf.scale.y = .72;
+      return true;
+    },
   };
 
   const killWolf = () => {
@@ -104,7 +113,7 @@ export function createWolf(parent, texture = null) {
   return wolf;
 }
 
-export function updateWolf(wolf, player, dt, angry = false) {
+export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
   const state = wolf.userData;
   if (state.dead || state.phase === 'dead') return;
   if (angry) state.graceRemaining = 0;
@@ -190,7 +199,7 @@ export function updateWolf(wolf, player, dt, angry = false) {
       wolf.rotation.y = Math.atan2(dx, dz);
       return;
     }
-    state.huntTimer -= dt;
+    state.huntTimer -= dt * (disguised ? 2 : 1);
     if (state.huntTimer <= 0) {
       state.phase = 'dormant';
       state.cooldown = WOLF_COOLDOWN_SECONDS;
@@ -200,8 +209,9 @@ export function updateWolf(wolf, player, dt, angry = false) {
     const dx = player.x - wolf.position.x;
     const dz = player.z - wolf.position.z;
     const dist = Math.hypot(dx, dz);
-    if (dist > .05) {
-      const step = Math.min(dist, dt * (angry ? 3.4 : 2.8));
+    const minKeep = disguised ? 2.6 : .05;
+    if (dist > minKeep) {
+      const step = Math.min(dist - minKeep, dt * (angry ? 3.4 : 2.8));
       wolf.position.x += (dx / dist) * step;
       wolf.position.z += (dz / dist) * step;
       wolf.rotation.y = Math.atan2(dx, dz);
@@ -213,8 +223,8 @@ export function updateWolf(wolf, player, dt, angry = false) {
   }
 }
 
-export function wolfCanReachPlayer(wolf, player) {
+export function wolfCanReachPlayer(wolf, player, disguised = false) {
   return !wolf.userData.dead && wolf.userData.phase === 'hunting' &&
-    Math.hypot(wolf.position.x - player.x, wolf.position.z - player.z) < 1.15 &&
+    Math.hypot(wolf.position.x - player.x, wolf.position.z - player.z) < (disguised ? .55 : 1.15) &&
     Math.abs(wolf.position.y - (player.y ?? 0)) < 1.8;
 }

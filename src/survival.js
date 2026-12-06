@@ -94,7 +94,11 @@ export function createBarricades(scene, texture, onNoise = () => {}) {
     board.userData.slot = slot;
     board.userData.skipDefaultImpact = true;
     board.userData.skipAxeMark = true;
-    board.userData.onShot = board.userData.onAxeHit = () => damage(opening, board);
+    board.userData.onShot = () => {
+      board.userData.durability = 1;
+      damage(opening, board);
+    };
+    board.userData.onAxeHit = () => damage(opening, board);
     opening.boards.push(board);
     scene.add(board);
     if (useDark) inventory.darkWood--;
