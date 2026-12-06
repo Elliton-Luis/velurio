@@ -50,9 +50,16 @@ export function createGenerator(scene, woodMap = null, metalMap = null) {
     burnRate: .55,
     time: 0,
     addWood(inventory) {
-      if ((inventory.wood ?? 0) < 1 || this.fuel > 97) return false;
-      inventory.wood--;
-      this.fuel = Math.min(100, this.fuel + 35);
+      const hasDark = (inventory.darkWood ?? 0) > 0;
+      const hasNormal = (inventory.wood ?? 0) > 0;
+      if ((!hasDark && !hasNormal) || this.fuel > 97) return false;
+      if (hasDark) {
+        inventory.darkWood--;
+        this.fuel = Math.min(300, this.fuel + 105);
+      } else {
+        inventory.wood--;
+        this.fuel = Math.min(100, this.fuel + 35);
+      }
       this.running = this.fuel > 0;
       this.indicator.material.color.setHex(this.running ? 0x6be072 : 0x522320);
       this.firebox.material.color.setHex(this.running ? 0xff8432 : 0x1c1410);

@@ -30,19 +30,25 @@ export function nearestUncutLog(forest, player) {
   }) ?? null;
 }
 
+export function totalWood(inventory) {
+  return (inventory?.wood ?? 0) + (inventory?.darkWood ?? 0);
+}
+
 export function collectWood(inventory, tree) {
-  if (!tree?.woodAvailable || inventory.wood >= WOOD_CAPACITY) return false;
+  if (!tree?.woodAvailable || totalWood(inventory) >= WOOD_CAPACITY) return false;
   tree.woodAvailable--;
   if (tree.woodPieces) {
     const visible = Math.ceil(tree.woodAvailable * tree.woodPieces.length / 4);
     tree.woodPieces.forEach((piece, index) => { piece.visible = index < visible; });
   }
-  inventory.wood++;
+  if (tree.woodType === 'monster') inventory.darkWood = (inventory.darkWood ?? 0) + 1;
+  else inventory.wood = (inventory.wood ?? 0) + 1;
   return true;
 }
 
 export function createBarricades(scene, texture, onNoise = () => {}) {
   const material = new THREE.MeshLambertMaterial({ color: 0xa49478, map: texture, flatShading: true });
+  const darkMaterial = new THREE.MeshLambertMaterial({ color: 0x263628, map: texture, flatShading: true });
   const openings = [
     { id: 'door', label: 'porta', x: 2.9, z: 3.82, width: 1.5, angle: 0, maxBoards: 3, baseY: .9, stepY: .48 },
     { id: 'rear', label: 'janela do fundo', x: 3, z: -3.8, width: 2.65, angle: 0, maxBoards: 5, baseY: 1.24, stepY: .35 },
@@ -71,16 +77,19 @@ export function createBarricades(scene, texture, onNoise = () => {}) {
     return true;
   };
   const build = (opening, inventory, door) => {
-    if (!opening || inventory.wood < 1 || opening.boards.length >= opening.maxBoards ||
+    if (!opening || totalWood(inventory) < 1 || opening.boards.length >= opening.maxBoards ||
         (opening.id === 'door' && (door.angle > .05 || door.target > .05))) return false;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(opening.width, .22, .1), material);
+    const useDark = (inventory.darkWood ?? 0) > 0;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(opening.width, .22, .1), useDark ? darkMaterial : material);
     let slot = 0;
     while (slot < opening.maxBoards && opening.boards.some((item) => item.userData.slot === slot)) slot++;
     board.position.set(opening.x, opening.baseY + slot * opening.stepY, opening.z);
     board.rotation.y = opening.angle;
     const reinforced = (inventory.nails ?? 0) > 0;
     if (reinforced) inventory.nails--;
-    board.userData.durability = reinforced ? 4 : 2;
+    const baseDurability = useDark ? 6 : 2;
+    board.userData.durability = reinforced ? baseDurability * 2 : baseDurability;
+    board.userData.isDarkWood = useDark;
     board.userData.reinforced = reinforced;
     board.userData.slot = slot;
     board.userData.skipDefaultImpact = true;
@@ -88,16 +97,18 @@ export function createBarricades(scene, texture, onNoise = () => {}) {
     board.userData.onShot = board.userData.onAxeHit = () => damage(opening, board);
     opening.boards.push(board);
     scene.add(board);
-    inventory.wood--;
+    if (useDark) inventory.darkWood--;
+    else inventory.wood--;
     onNoise(opening);
     return true;
   };
   const remove = (opening, inventory) => {
-    if (!opening?.boards.length || inventory.wood >= WOOD_CAPACITY) return false;
+    if (!opening?.boards.length || totalWood(inventory) >= WOOD_CAPACITY) return false;
     const board = opening.boards.pop();
     scene.remove(board);
     board.geometry.dispose();
-    inventory.wood++;
+    if (board.userData.isDarkWood) inventory.darkWood = (inventory.darkWood ?? 0) + 1;
+    else inventory.wood = (inventory.wood ?? 0) + 1;
     return true;
   };
   return { openings, nearest, build, remove, damage, door: openings[0], rear: openings[1], side: openings[2] };

@@ -110,6 +110,16 @@ test('luz acesa afasta o monstro e gerador fora da casa funciona com madeira', (
   assert.equal(inv.wood, 0);
   assert.equal(generator.running, true);
   assert.ok(generator.fireLight.intensity > 0);
+
+  // Madeira da criatura (darkWood) dura 3x mais na barricada e no gerador, com cor verde-escura.
+  const darkInv = { wood: 0, darkWood: 2, nails: 0 };
+  const barricades = createBarricades(scene, null);
+  assert.equal(barricades.build(barricades.rear, darkInv, { angle: 0, target: 0 }), true);
+  assert.equal(barricades.rear.boards[0].userData.durability, 6);
+  assert.equal(barricades.rear.boards[0].material.color.getHex(), 0x263628);
+  generator.fuel = 50;
+  assert.equal(generator.addWood(darkInv), true);
+  assert.equal(generator.fuel, 155);
 });
 
 test('criatura não mata através da parede ou janela ao estar do lado de fora', () => {

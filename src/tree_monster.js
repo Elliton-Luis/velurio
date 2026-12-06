@@ -50,12 +50,25 @@ export function createTreeMonster(parent, texture = null) {
   maw.userData.onShot = () => {
     if (monster.userData.dead || monster.userData.graceRemaining > 0) return;
     monster.userData.dead = true;
+    monster.userData.fallProgress = 0;
+    monster.userData.woodHits = 0;
+    monster.userData.woodAvailable = 0;
     monster.userData.target = null;
-    monster.rotation.z = Math.PI / 2;
-    monster.traverse((part) => { part.userData.shotgunIgnore = true; });
   };
-  maw.userData.onAxeHit = () => {};
+  const onDeadAxeHit = () => {
+    if (!monster.userData.dead || (monster.userData.fallProgress ?? 0) < 1) return;
+    if ((monster.userData.woodHits ?? 0) >= 1) return;
+    monster.userData.woodHits = 1;
+    monster.userData.woodAvailable = 3;
+    for (const part of monster.children) {
+      if (part.isMesh) part.material = part.material;
+    }
+  };
+  maw.userData.onAxeHit = onDeadAxeHit;
   maw.userData.skipAxeMark = true;
+  for (const child of monster.children) {
+    if (child !== maw) child.userData.onAxeHit = onDeadAxeHit;
+  }
   for (let i = 0; i < 6; i++) for (const side of [-1, 1]) {
     piece(new THREE.ConeGeometry(.052, .15, 4), teeth, side * .115, 2.69 + i * .18, .294, side * Math.PI / 2);
   }
@@ -64,9 +77,33 @@ export function createTreeMonster(parent, texture = null) {
   return monster;
 }
 
+function monsterHitsWall(x, z, house) {
+  if (Math.abs(x) > 5.35 || Math.abs(z) > 4.35) return false;
+  if (Math.abs(x) < 4.65 && Math.abs(z) < 3.65) return false;
+  if (house?.entries) {
+    for (const entry of house.entries) {
+      if (entry.blocked()) continue;
+      const mx = (entry.outer.x + entry.inner.x) / 2;
+      const mz = (entry.outer.z + entry.inner.z) / 2;
+      if (Math.hypot(x - mx, z - mz) < .95) return false;
+    }
+  }
+  return true;
+}
+
 export function updateTreeMonster(monster, cameraPosition, delta = 0, observed = false) {
   const state = monster.userData;
   if (state.dead) {
+    if ((state.fallProgress ?? 1) < 1) {
+      state.fallProgress = Math.min(1, (state.fallProgress ?? 0) + Math.max(0, delta) * 1.4);
+      const eased = state.fallProgress * state.fallProgress;
+      monster.rotation.z = eased * (Math.PI / 2 - .06);
+      for (let i = 0; i < state.arms.length; i++) {
+        state.arms[i].rotation.x = eased * .35;
+      }
+    } else {
+      monster.rotation.z = Math.PI / 2 - .06;
+    }
     const position = nearestWrappedPosition(state.worldPosition, cameraPosition);
     monster.position.set(position.x, 0, position.z);
     monster.visible = Math.hypot(position.x - cameraPosition.x, position.z - cameraPosition.z) < 52;
@@ -108,8 +145,14 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
       const step = Math.min(distance - stop, dt * .7);
       const nextX = wrapCoordinate(current.x + dx / distance * step);
       const nextZ = wrapCoordinate(current.z + dz / distance * step);
-      if (!insideTarget || house || Math.abs(nextX) > 5.5 || Math.abs(nextZ) > 4.5) {
+      if (!monsterHitsWall(nextX, nextZ, house)) {
         current.x = nextX;
+        current.z = nextZ;
+        moving = true;
+      } else if (!monsterHitsWall(nextX, current.z, house)) {
+        current.x = nextX;
+        moving = true;
+      } else if (!monsterHitsWall(current.x, nextZ, house)) {
         current.z = nextZ;
         moving = true;
       }

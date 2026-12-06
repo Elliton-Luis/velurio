@@ -22,7 +22,7 @@ import { AxeEffects } from './axe_effects.js';
 import { canUseFridge, closeFridge, createFridge, enterFridge, exitFridge, openFridge, stepFridge } from './fridge.js';
 import { createMoonVoice } from './moon_voice.js';
 import { canSeeTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from './tree_monster.js';
-import { collectDroppedWood, collectWood, createBarricades, dropWood, nearestDroppedWood, nearestUncutLog, nearestWood, WOOD_CAPACITY } from './survival.js';
+import { collectDroppedWood, collectWood, createBarricades, dropWood, nearestDroppedWood, nearestUncutLog, nearestWood, totalWood, WOOD_CAPACITY } from './survival.js';
 import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.js';
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
 import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateKnifePickup, updateNailsPickup } from './hammer_visual.js';
@@ -41,7 +41,7 @@ let playerDead = false;
 document.querySelector('#restart').addEventListener('click', () => window.location.reload());
 const weaponHud = document.querySelector('#weapon-hud');
 const inventoryHud = document.querySelector('#inventory-hud');
-const inventory = { wood: 0, steel: 0, iron: 0, nails: 0, knife: false };
+const inventory = { wood: 0, darkWood: 0, steel: 0, iron: 0, nails: 0, knife: false };
 const droppedPlanks = [];
 const voiceSample = new Audio(`${import.meta.env.BASE_URL}audio/radio_teste.mp3?v=2`);
 voiceSample.preload = 'none';
@@ -314,6 +314,7 @@ function currentAimed() {
     { kind: 'droppedPlank', objects: droppedPlanks, reach: 2.2, when: () => droppedPlanks.length > 0 },
     { kind: 'crate', objects: crateMeshes, reach: 2.2, when: () => crateMeshes.length > 0 },
     { kind: 'fallenWood', objects: fallenMeshes, reach: 2.6, when: () => fallenMeshes.length > 0 },
+    { kind: 'deadMonster', objects: exterior.userData.monster, reach: 2.6, when: () => exterior.userData.monster.userData.dead && exterior.userData.monster.userData.fallProgress >= 1 },
     { kind: 'brokenPost', objects: brokenPosts, reach: 2.3, when: () => brokenPosts.length > 0 },
     { kind: 'anvil', objects: forge.anvilGroup, reach: 2.0 },
     { kind: 'forge', objects: forge.forgeGroup, reach: 2.0 },
@@ -435,6 +436,11 @@ document.addEventListener('keydown', (event) => {
       } else if (aimed.kind === 'fallenWood') {
         const tree = exterior.userData.forest.fallenTrees.find((t) => t.fallenMesh === aimed.hit.object || t.fallenMesh?.getObjectById(aimed.hit.object.id));
         if (tree && collectWood(inventory, tree)) shotgunEffects.sound('wood');
+      } else if (aimed.kind === 'deadMonster') {
+        const m = exterior.userData.monster.userData;
+        if (m.woodAvailable > 0 && collectWood(inventory, { ...m, woodType: 'monster', get woodAvailable() { return m.woodAvailable; }, set woodAvailable(v) { m.woodAvailable = v; } })) {
+          shotgunEffects.sound('wood');
+        }
       } else if (aimed.kind === 'droppedPlank') {
         const plank = droppedPlanks.find((p) => p === aimed.hit.object || p.getObjectById(aimed.hit.object.id));
         if (plank && collectDroppedWood(scene, droppedPlanks, plank, inventory)) shotgunEffects.sound('wood');
@@ -746,7 +752,7 @@ function frame(now) {
       else if (aimed.kind === 'shelfItem' && aimedShelfItem) prompt = `[E] Pegar ${aimedShelfItem.kind} (+1 aço)`;
       else if (aimed.kind === 'brokenPost') prompt = '[E] Extrair aço do poste (+2)';
       else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : (inventory.steel >= 1 && inventory.wood >= 1 ? '[E] Derreter aço (1 Aço + 1 Madeira)' : `Forja: precisa 1 Aço e 1 Madeira (tem ${inventory.steel} Aço, ${inventory.wood} Madeira)`);
-      else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${inventory.wood > 0 && generator.fuel <= 97 ? ' · [E] Abastecer (+35% com 1 Madeira)' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
+      else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${totalWood(inventory) > 0 && generator.fuel <= 97 ? ' · [E] Abastecer com madeira' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
       else if (aimed.kind === 'hammerPickup') prompt = '[E] Pegar marreta';
       else if (aimed.kind === 'anvil') {
         const rec = forge.currentRecipe();
@@ -755,6 +761,10 @@ function frame(now) {
         prompt = `${action} · [F] Trocar receita (${rec.label}, ${forge.anvilHits}/${rec.hits})`;
       }
       else if (aimed.kind === 'fallenWood' && aimedTree) prompt = aimedTree.woodAvailable > 0 ? `[E] Pegar madeira (${aimedTree.woodAvailable} disponíveis)` : '[Machado] Cortar tronco caído';
+      else if (aimed.kind === 'deadMonster') {
+        const m = exterior.userData.monster.userData;
+        prompt = m.woodAvailable > 0 ? `[E] Pegar madeira escura (${m.woodAvailable} disponíveis)` : m.woodHits < 1 ? '[Machado] Cortar criatura caída' : '';
+      }
       else if (aimed.kind === 'droppedPlank' && inventory.wood < WOOD_CAPACITY) prompt = '[E] Pegar madeira no chão';
       else if (aimed.kind === 'crate' && aimedCrate) prompt = `Caixa de madeira (${aimedCrate.wood}/${CRATE_CAPACITY})${inventory.wood > 0 && aimedCrate.wood < CRATE_CAPACITY ? ' · [E] Guardar' : ''}${aimedCrate.wood > 0 && inventory.wood < WOOD_CAPACITY ? ' · [N] Retirar' : ''}`;
       else if (aimed.kind === 'radio') prompt = radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio';
@@ -780,8 +790,16 @@ function frame(now) {
     }
   }
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
-  for (let i = 0; i < carriedWood.children.length; i++) carriedWood.children[i].visible = i < inventory.wood && !fridge.occupied;
-  const inventoryText = `MADEIRA ${inventory.wood}/${WOOD_CAPACITY} · AÇO ${inventory.steel} · FERRO ${inventory.iron} · PREGOS ${inventory.nails} · GERADOR ${Math.ceil(generator.fuel)}%${book.owned ? ' · [Tab] Livro' : ''} · LUZ ${generator.running && lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
+  const carriedCount = totalWood(inventory);
+  for (let i = 0; i < carriedWood.children.length; i++) {
+    const plank = carriedWood.children[i];
+    plank.visible = i < carriedCount && !fridge.occupied;
+    if (plank.visible) {
+      plank.material = plank.material;
+      plank.material.color.setHex(i < inventory.darkWood ? 0x263628 : 0xa49478);
+    }
+  }
+  const inventoryText = `MADEIRA ${carriedCount}/${WOOD_CAPACITY}${inventory.darkWood ? ` (${inventory.darkWood} escura)` : ''} · AÇO ${inventory.steel} · FERRO ${inventory.iron} · PREGOS ${inventory.nails} · GERADOR ${Math.ceil(generator.fuel)}%${book.owned ? ' · [Tab] Livro' : ''} · LUZ ${generator.running && lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
   if (inventoryHud.textContent !== inventoryText) inventoryHud.textContent = inventoryText;
   const tvCaption = stepTvBroadcast(tvBroadcast, dt, tvState.broken, camera.position, tvScreen.position, (sound) => shotgunEffects.sound(sound));
   const radioLoreCaption = stepRadioBroadcast(radioBroadcast, dt, radioState.broken, camera.position, radioCarried ? camera.position : radioPosition, voiceSample, (sound) => shotgunEffects.sound(sound));
