@@ -59,37 +59,86 @@ export function createBagOverlay(bag) {
   const overlay = document.createElement('div');
   overlay.id = 'rustic-bag';
   overlay.hidden = true;
-  overlay.style.cssText = 'position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:6vh;background:rgba(4,3,2,.62);opacity:0;transition:opacity 200ms ease-out;z-index:19;font-family:monospace;';
+  overlay.style.cssText = 'position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:3vh;background:rgba(4,3,2,.55);opacity:0;transition:opacity 220ms ease-out;z-index:19;font-family:monospace;perspective:900px;';
 
-  // Pano/couro da bolsa estendido no chão ao abrir (estilo The Forest).
-  const pouch = document.createElement('div');
-  pouch.style.cssText = 'width:min(480px,90vw);background:linear-gradient(170deg,#2b2218 0%,#19130e 100%);color:#d2c4a6;border:3px solid #4c3825;outline:2px dashed #6a5136;outline-offset:-8px;padding:18px 20px;box-shadow:0 22px 50px rgba(0,0,0,.85);transform:translateY(48px) scale(.92);transition:transform 240ms cubic-bezier(.2,.85,.3,1),opacity 220ms ease-out;opacity:0;';
+  // Saco rústico visto de cima, com alças laterais, dobra de lona e boca aberta ao centro.
+  const sack = document.createElement('div');
+  sack.style.cssText = [
+    'position:relative',
+    'width:min(540px,94vw)',
+    'padding:34px 36px 38px',
+    'background:radial-gradient(ellipse at 50% 45%,#3d2f21 0%,#261c13 68%,#17100a 100%)',
+    'border:4px solid #160f09',
+    'border-radius:46% 46% 48% 48% / 38% 38% 54% 54%',
+    'box-shadow:0 26px 60px rgba(0,0,0,.9),inset 0 8px 18px rgba(155,120,82,.2)',
+    'transform:translateY(115%) scale(.78) rotateX(22deg)',
+    'transform-origin:50% 100%',
+    'transition:transform 280ms cubic-bezier(.18,.88,.3,1),opacity 220ms ease-out',
+    'opacity:0',
+  ].join(';');
 
-  const flap = document.createElement('div');
-  flap.style.cssText = 'width:72px;height:8px;margin:0 auto 12px;background:#4e3924;border:1px solid #1c140d;border-radius:3px;';
+  // Costura interna da borda da bolsa.
+  const stitch = document.createElement('div');
+  stitch.style.cssText = 'position:absolute;inset:10px;border:2px dashed rgba(154,121,82,.45);border-radius:46% 46% 48% 48% / 38% 38% 54% 54%;pointer-events:none;';
+
+  // Alças e fivelas laterais de couro.
+  for (const side of ['left', 'right']) {
+    const strap = document.createElement('div');
+    strap.style.cssText = `position:absolute;top:42%;${side}:-10px;width:24px;height:44px;background:#3a2819;border:2px solid #140d07;border-radius:6px;box-shadow:inset 0 0 0 2px #6b5235;pointer-events:none;`;
+    sack.appendChild(strap);
+  }
+
+  // Cordão franzido em volta da boca da bolsa.
+  const rim = document.createElement('div');
+  rim.style.cssText = [
+    'position:relative',
+    'padding:14px',
+    'background:radial-gradient(ellipse at 50% 50%,#4f3c2a 0%,#332619 100%)',
+    'border:3px solid #1c140c',
+    'border-radius:44% 44% 46% 46% / 40% 40% 50% 50%',
+    'box-shadow:0 6px 14px rgba(0,0,0,.7),inset 0 2px 6px rgba(186,149,104,.25)',
+  ].join(';');
+
+  // Boca escura da bolsa onde os itens ficam acomodados lá dentro.
+  const mouth = document.createElement('div');
+  mouth.style.cssText = [
+    'min-height:220px',
+    'padding:22px 24px',
+    'background:radial-gradient(ellipse at 50% 55%,#1b140d 0%,#0d0906 62%,#060403 100%)',
+    'border:3px solid #120c07',
+    'border-radius:42% 42% 45% 45% / 38% 38% 48% 48%',
+    'box-shadow:inset 0 24px 38px rgba(0,0,0,.95),inset 0 -10px 20px rgba(0,0,0,.85)',
+    'display:flex',
+    'align-items:center',
+    'justify-content:center',
+    'transform:scale(.86)',
+    'transition:transform 300ms cubic-bezier(.18,.88,.3,1)',
+  ].join(';');
 
   const grid = document.createElement('div');
-  grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;min-height:74px;';
+  grid.style.cssText = 'width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;';
 
   const emptyNote = document.createElement('div');
   emptyNote.textContent = 'Bolsa vazia';
-  emptyNote.style.cssText = 'grid-column:1/-1;text-align:center;padding:22px 0;color:#857459;font-size:12px;';
+  emptyNote.style.cssText = 'color:#6e5e46;font-size:12px;letter-spacing:1px;';
 
-  pouch.append(flap, grid);
-  overlay.append(pouch);
+  mouth.append(grid);
+  rim.append(mouth);
+  sack.append(stitch, rim);
+  overlay.append(sack);
   document.body.appendChild(overlay);
 
   const makeSlot = (icon, label, value) => {
     const cell = document.createElement('div');
-    cell.style.cssText = 'background:rgba(14,10,7,.72);border:1px solid #3f2f20;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;';
+    cell.style.cssText = 'width:82px;background:rgba(28,21,14,.86);border:1px solid #493725;border-radius:6px;padding:7px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 4px 10px rgba(0,0,0,.75);';
     const ico = document.createElement('div');
     ico.innerHTML = icon;
     const lbl = document.createElement('div');
     lbl.textContent = label;
-    lbl.style.cssText = 'font-size:10.5px;color:#9b8b70;';
+    lbl.style.cssText = 'font-size:10px;color:#a89678;';
     const val = document.createElement('div');
     val.textContent = value;
-    val.style.cssText = 'font-size:12px;color:#e3d6b8;font-weight:bold;';
+    val.style.cssText = 'font-size:12px;color:#eadcc0;font-weight:bold;';
     cell.append(ico, lbl, val);
     return cell;
   };
@@ -107,8 +156,9 @@ export function createBagOverlay(bag) {
           wasOpen = true;
           requestAnimationFrame(() => {
             overlay.style.opacity = '1';
-            pouch.style.opacity = '1';
-            pouch.style.transform = 'translateY(0) scale(1)';
+            sack.style.opacity = '1';
+            sack.style.transform = 'translateY(0) scale(1) rotateX(0deg)';
+            mouth.style.transform = 'scale(1)';
           });
         }
         if (state) {
@@ -120,14 +170,15 @@ export function createBagOverlay(bag) {
       } else if (wasOpen) {
         wasOpen = false;
         overlay.style.opacity = '0';
-        pouch.style.opacity = '0';
-        pouch.style.transform = 'translateY(48px) scale(.92)';
+        sack.style.opacity = '0';
+        sack.style.transform = 'translateY(115%) scale(.78) rotateX(22deg)';
+        mouth.style.transform = 'scale(.86)';
         hideTimer = setTimeout(() => {
           if (!bag.open) {
             overlay.hidden = true;
             overlay.style.display = 'none';
           }
-        }, 220);
+        }, 260);
       }
     },
   };
