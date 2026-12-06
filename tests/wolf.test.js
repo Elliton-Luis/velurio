@@ -11,13 +11,15 @@ test('lobo uiva exatamente 5s antes de pular pela janela, quebra vidro e ataca n
 
   let howls = 0;
   let glassBroken = false;
+  let boards = 2;
   wolf.userData.onHowl = () => { howls++; };
   wolf.userData.house = {
     windowEntries: [{
       outer: { x: 3, z: -4.8 },
       inner: { x: 3, z: -2.9 },
+      blocked: () => boards > 0,
       breakGlass: () => { glassBroken = true; },
-      breakBarricade: () => {},
+      breakBarricade: () => { boards = Math.max(0, boards - 1); },
     }],
   };
 
@@ -26,6 +28,7 @@ test('lobo uiva exatamente 5s antes de pular pela janela, quebra vidro e ataca n
   assert.equal(howls, 1);
   assert.equal(wolf.userData.phase, 'howling');
   assert.equal(wolf.userData.howlTimer, WOLF_HOWL_LEAD_SECONDS);
+  assert.equal(wolf.visible, true);
   assert.equal(glassBroken, false);
 
   // Após 4s ainda está uivando e não pulou.
@@ -33,13 +36,16 @@ test('lobo uiva exatamente 5s antes de pular pela janela, quebra vidro e ataca n
   assert.equal(wolf.userData.phase, 'howling');
   assert.equal(glassBroken, false);
 
-  // Ao completar 5s, quebra o vidro e pula pela janela.
+  // Ao completar 5s, precisa destruir as barricas antes de pular pela janela.
   updateWolf(wolf, player, 1.1);
+  assert.equal(wolf.userData.phase, 'breaching');
+  assert.equal(glassBroken, false);
+  for (let i = 0; i < 10; i++) updateWolf(wolf, player, 0.2);
+  assert.equal(boards, 0);
   assert.equal(glassBroken, true);
-  assert.equal(wolf.userData.phase, 'leaping');
-  assert.equal(wolf.visible, true);
+  assert.ok(['leaping', 'hunting'].includes(wolf.userData.phase));
 
-  for (let i = 0; i < 30; i++) updateWolf(wolf, player, 0.1);
+  for (let i = 0; i < 40; i++) updateWolf(wolf, player, 0.1);
   assert.equal(wolf.userData.phase, 'hunting');
   assert.equal(wolfCanReachPlayer(wolf, player), true);
 

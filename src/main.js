@@ -175,6 +175,9 @@ camera.add(shotgunView);
 const moonAudio = new Audio(`${import.meta.env.BASE_URL}audio/lua_voz.mp3?v=2`);
 moonAudio.preload = 'auto';
 const moonVoice = createMoonVoice(moonAudio);
+const wolfHowlAudio = new Audio(`${import.meta.env.BASE_URL}audio/lobo_uivo.mp3`);
+wolfHowlAudio.preload = 'auto';
+wolfHowlAudio.volume = 0.85;
 const shotgunEffects = new ShotgunEffects(scene, camera, { impactLifetime: Infinity, maxImpacts: 400 });
 const axe = new Axe();
 const axeMount = createAxeMount(materials.wood.map, materials.tv.map);
@@ -249,16 +252,19 @@ let wolfHowlCaptionTimer = 0;
 exterior.userData.wolf.userData.house = {
   windowEntries: [
     { outer: { x: 3, z: -4.8 }, inner: { x: 3, z: -2.9 },
+      blocked: () => barricades.rear.boards.length > 0,
       breakGlass: () => { if (!rearWindow.broken) rearGlass.userData.onShot(); },
-      breakBarricade: () => { barricades.damage(barricades.rear); } },
+      breakBarricade: () => { if (barricades.damage(barricades.rear)) shotgunEffects.sound('wood'); } },
     { outer: { x: -5.8, z: -.6 }, inner: { x: -3.9, z: -.6 },
+      blocked: () => barricades.side.boards.length > 0,
       breakGlass: () => { if (!sideWindow.broken) sideGlass.userData.onShot(); },
-      breakBarricade: () => { barricades.damage(barricades.side); } },
+      breakBarricade: () => { if (barricades.damage(barricades.side)) shotgunEffects.sound('wood'); } },
   ],
 };
 exterior.userData.wolf.userData.onHowl = () => {
-  wolfHowlCaptionTimer = 3.5;
-  shotgunEffects.sound('howl');
+  wolfHowlCaptionTimer = 4.2;
+  wolfHowlAudio.currentTime = 0;
+  wolfHowlAudio.play().catch(() => shotgunEffects.sound('howl'));
 };
 const fridge = createFridge(scene, materials.tv.map);
 boxes.push(fridge.collider);

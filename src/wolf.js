@@ -41,10 +41,12 @@ export function createWolf(parent, texture = null) {
 
   wolf.visible = false;
   wolf.userData = {
-    phase: 'dormant', // 'dormant' | 'howling' | 'leaping' | 'hunting' | 'dead'
+    phase: 'dormant', // 'dormant' | 'howling' | 'breaching' | 'leaping' | 'hunting' | 'dead'
     graceRemaining: WOLF_GRACE_SECONDS,
     cooldown: 45,
     howlTimer: 0,
+    breachTimer: 0,
+    attackDelay: 0,
     leapProgress: 0,
     huntTimer: 0,
     walkTime: 0,
@@ -90,7 +92,8 @@ export function updateWolf(wolf, player, dt, angry = false) {
       state.phase = 'howling';
       state.howlTimer = WOLF_HOWL_LEAD_SECONDS;
       wolf.position.set(state.targetEntry.outer.x, 0, state.targetEntry.outer.z);
-      wolf.visible = false;
+      wolf.rotation.set(0, Math.atan2(state.targetEntry.inner.x - state.targetEntry.outer.x, state.targetEntry.inner.z - state.targetEntry.outer.z), 0);
+      wolf.visible = true;
       state.onHowl?.();
     }
     return;
@@ -100,21 +103,40 @@ export function updateWolf(wolf, player, dt, angry = false) {
     state.howlTimer -= dt;
     if (state.howlTimer <= 0) {
       const entry = state.targetEntry;
-      // Ao chegar após os 5s, estilhaça o vidro (ou derruba tábua) e salta pela janela.
+      if (entry?.blocked?.()) {
+        state.phase = 'breaching';
+        state.breachTimer = 0.4;
+      } else {
+        if (entry?.breakGlass) entry.breakGlass();
+        state.phase = 'leaping';
+        state.leapProgress = 0;
+        wolf.visible = true;
+        wolf.position.set(entry.outer.x, 0, entry.outer.z);
+        wolf.rotation.set(0, Math.atan2(entry.inner.x - entry.outer.x, entry.inner.z - entry.outer.z), 0);
+      }
+    }
+    return;
+  }
+
+  if (state.phase === 'breaching') {
+    const entry = state.targetEntry;
+    if (!entry?.blocked?.()) {
       if (entry?.breakGlass) entry.breakGlass();
-      if (entry?.breakBarricade) entry.breakBarricade();
       state.phase = 'leaping';
       state.leapProgress = 0;
-      wolf.visible = true;
-      wolf.position.set(entry.outer.x, 0, entry.outer.z);
-      wolf.rotation.set(0, Math.atan2(entry.inner.x - entry.outer.x, entry.inner.z - entry.outer.z), 0);
+      return;
+    }
+    state.breachTimer -= dt;
+    if (state.breachTimer <= 0) {
+      state.breachTimer = 1.3;
+      entry.breakBarricade?.();
     }
     return;
   }
 
   if (state.phase === 'leaping') {
     const entry = state.targetEntry;
-    state.leapProgress = Math.min(1, state.leapProgress + dt * 2.2);
+    state.leapProgress = Math.min(1, state.leapProgress + dt * 1.6);
     const t = state.leapProgress;
     wolf.position.x = entry.outer.x + (entry.inner.x - entry.outer.x) * t;
     wolf.position.z = entry.outer.z + (entry.inner.z - entry.outer.z) * t;
@@ -124,12 +146,20 @@ export function updateWolf(wolf, player, dt, angry = false) {
       wolf.position.y = 0;
       wolf.rotation.x = 0;
       state.phase = 'hunting';
+      state.attackDelay = 0.5;
       state.huntTimer = 18;
     }
     return;
   }
 
   if (state.phase === 'hunting') {
+    if (state.attackDelay > 0) {
+      state.attackDelay = Math.max(0, state.attackDelay - dt);
+      const dx = player.x - wolf.position.x;
+      const dz = player.z - wolf.position.z;
+      wolf.rotation.y = Math.atan2(dx, dz);
+      return;
+    }
     state.huntTimer -= dt;
     if (state.huntTimer <= 0) {
       state.phase = 'dormant';
@@ -141,7 +171,7 @@ export function updateWolf(wolf, player, dt, angry = false) {
     const dz = player.z - wolf.position.z;
     const dist = Math.hypot(dx, dz);
     if (dist > .05) {
-      const step = Math.min(dist, dt * (angry ? 5.2 : 4.3));
+      const step = Math.min(dist, dt * (angry ? 3.4 : 2.8));
       wolf.position.x += (dx / dist) * step;
       wolf.position.z += (dz / dist) * step;
       wolf.rotation.y = Math.atan2(dx, dz);
