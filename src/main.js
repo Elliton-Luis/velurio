@@ -27,6 +27,7 @@ import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
 import { createHammerModel, createKnifeModel, updateHammerModel, updateKnifeModel } from './hammer_visual.js';
 import { CraftBook, createBookOverlay, createBookPickup } from './book.js';
+import { pickAimedTarget } from './aim.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -286,6 +287,35 @@ function ownedWeapons() {
   ].filter(Boolean);
 }
 
+function currentAimed() {
+  if (occupiedSeat || fridge.occupied) return null;
+  const shelfMeshes = shelf.items.filter((i) => !i.collected).map((i) => i.mesh);
+  const fallenMeshes = exterior.userData.forest.fallenTrees
+    .filter((t) => (t.woodAvailable > 0 || (t.fallProgress >= 1 && t.woodHits < 1)) && t.fallenMesh)
+    .map((t) => t.fallenMesh);
+  const crateMeshes = woodCrates.crates.map((c) => c.group);
+  const brokenPosts = exterior.userData.streetlights.filter((p) => p.userData.broken && !p.userData.steelLooted);
+  return pickAimedTarget(camera, [
+    { kind: 'book', objects: bookPickup, reach: 2.0, when: () => !book.owned },
+    { kind: 'gun', objects: shotgunPickup, reach: 2.1, when: () => !shotgun.owned },
+    { kind: 'shell', objects: shellPickups, reach: 2.1, when: () => shellPickups.length > 0 },
+    { kind: 'axeMount', objects: axeMount, reach: 1.85, when: () => !axe.owned || activeWeapon === 'axe' },
+    { kind: 'hammerPickup', objects: hammerPickup, reach: 1.9, when: () => !hammer.owned },
+    { kind: 'shelfItem', objects: shelfMeshes, reach: 2.1, when: () => shelfMeshes.length > 0 },
+    { kind: 'droppedPlank', objects: droppedPlanks, reach: 2.2, when: () => droppedPlanks.length > 0 },
+    { kind: 'crate', objects: crateMeshes, reach: 2.2, when: () => crateMeshes.length > 0 },
+    { kind: 'fallenWood', objects: fallenMeshes, reach: 2.6, when: () => fallenMeshes.length > 0 },
+    { kind: 'brokenPost', objects: brokenPosts, reach: 2.3, when: () => brokenPosts.length > 0 },
+    { kind: 'anvil', objects: forge.anvilGroup, reach: 2.0 },
+    { kind: 'forge', objects: forge.forgeGroup, reach: 2.0 },
+    { kind: 'fridge', objects: fridge.group, reach: 1.9 },
+    { kind: 'radio', objects: radioGroup, reach: 2.0, when: () => !radioCarried },
+    { kind: 'tv', objects: [tvBody, tvScreen, tvButtonA, tvButtonB], reach: 2.3 },
+    { kind: 'sofa', objects: sofaParts, reach: 2.1 },
+    { kind: 'door', objects: door.pivot, reach: 2.3 },
+  ]);
+}
+
 function setActiveWeapon(next) {
   activeWeapon = next;
   shotgunView.visible = activeWeapon === 'shotgun';
@@ -354,90 +384,102 @@ document.addEventListener('keydown', (event) => {
       occupiedSeat = null;
       easingCamera = true;
     } else {
-      const seat = nearestSeat(player);
-      const wood = nearestWood(exterior.userData.forest, player);
-      const droppedPlank = nearestDroppedWood(droppedPlanks, player);
-      const crate = woodCrates.nearest(player);
-      const shelfItem = nearestShelfItem(shelf, player);
-      const brokenPost = exterior.userData.streetlights.find((p) => p.userData.broken && !p.userData.steelLooted &&
-        Math.hypot(p.position.x - player.x, p.position.z - player.z) <= 2.2);
-      radioGroup.getWorldPosition(radioPosition);
-      if (book.canPickUp(player) && book.pickUp(player)) {
+      const aimed = currentAimed();
+      if (!aimed) return;
+      if (aimed.kind === 'book' && book.pickUp(player)) {
         scene.remove(bookPickup);
         book.toggle();
         bookOverlay.sync();
         shotgunEffects.sound('wood');
-      } else if (shelfItem && collectShelfItem(shelfItem, inventory)) {
-        shotgunEffects.sound('metal');
-      } else if (brokenPost) {
-        brokenPost.userData.steelLooted = true;
-        inventory.steel += 2;
-        shotgunEffects.sound('metal');
-      } else if (forge.nearForge(player) && forge.smeltSteel(inventory)) {
+      } else if (aimed.kind === 'shelfItem') {
+        const item = shelf.items.find((entry) => entry.mesh === aimed.hit.object);
+        if (item && collectShelfItem(item, inventory)) shotgunEffects.sound('metal');
+      } else if (aimed.kind === 'brokenPost') {
+        const post = exterior.userData.streetlights.find((p) => p === aimed.hit.object || p.getObjectById(aimed.hit.object.id));
+        if (post && !post.userData.steelLooted) {
+          post.userData.steelLooted = true;
+          inventory.steel += 2;
+          shotgunEffects.sound('metal');
+        }
+      } else if (aimed.kind === 'forge' && forge.smeltSteel(inventory)) {
         shotgunEffects.sound('wood');
-      } else if (hammer.canInteract(player) && !hammer.owned && hammer.pickUp(player)) {
+      } else if (aimed.kind === 'hammerPickup' && !hammer.owned) {
+        hammer.owned = true;
         hammerPickup.visible = false;
         setActiveWeapon('hammer');
         weaponHud.hidden = false;
         shotgunEffects.sound('metal');
-      } else if (hammer.canInteract(player) && hammer.owned && activeWeapon === 'hammer' && hammer.putDown(player)) {
+      } else if (aimed.kind === 'anvil' && hammer.owned && activeWeapon === 'hammer' && !hammer.swinging) {
+        hammer.owned = false;
         hammerPickup.visible = true;
         setActiveWeapon(ownedWeapons()[0] ?? null);
         shotgunEffects.sound('metal');
-      } else if (wood && collectWood(inventory, wood)) {
-        shotgunEffects.sound('wood');
-      } else if (droppedPlank && collectDroppedWood(scene, droppedPlanks, droppedPlank, inventory)) {
-        shotgunEffects.sound('wood');
-      } else if (crate && woodCrates.store(crate, inventory)) {
-        // Som já tocado pelo callback de criação/uso da caixa.
-      } else if (!radioCarried && isNearRadio(player, radioPosition) && !radioState.broken) {
+      } else if (aimed.kind === 'fallenWood') {
+        const tree = exterior.userData.forest.fallenTrees.find((t) => t.fallenMesh === aimed.hit.object || t.fallenMesh?.getObjectById(aimed.hit.object.id));
+        if (tree && collectWood(inventory, tree)) shotgunEffects.sound('wood');
+      } else if (aimed.kind === 'droppedPlank') {
+        const plank = droppedPlanks.find((p) => p === aimed.hit.object || p.getObjectById(aimed.hit.object.id));
+        if (plank && collectDroppedWood(scene, droppedPlanks, plank, inventory)) shotgunEffects.sound('wood');
+      } else if (aimed.kind === 'crate') {
+        const crate = woodCrates.crates.find((c) => c.group === aimed.hit.object || c.group.getObjectById(aimed.hit.object.id));
+        if (crate) woodCrates.store(crate, inventory);
+      } else if (aimed.kind === 'radio' && !radioState.broken) {
         radioError = false;
         radioBroadcast.enabled = !radioBroadcast.enabled;
+        radioGroup.getWorldPosition(radioPosition);
         voiceSample.volume = radioVolume(camera.position, radioPosition);
         toggleRadio(voiceSample).catch(() => { radioError = true; });
-      } else if (isNearTv(player) && !tvState.broken) {
+      } else if (aimed.kind === 'tv' && !tvState.broken) {
         toggleTv(tvBroadcast, tvState.broken);
         shotgunEffects.sound('reload');
-      } else if (canUseFridge(fridge, player) && !fridge.open && openFridge(fridge, player)) {
-        shotgunEffects.sound('wood');
-      } else if (canUseFridge(fridge, player) && fridge.open && enterFridge(fridge, player)) {
-        shotgunView.visible = false;
-        axeView.visible = false;
-        blocking = false;
-        fireHeld = false;
-        easingCamera = true;
-        shotgunEffects.sound('wood');
-      } else if (pickupChoice()?.kind === 'gun' && shotgun.pickUp(player)) {
+      } else if (aimed.kind === 'fridge') {
+        if (!fridge.open && openFridge(fridge, player)) shotgunEffects.sound('wood');
+        else if (fridge.open && enterFridge(fridge, player)) {
+          setActiveWeapon(activeWeapon);
+          shotgunView.visible = false;
+          axeView.visible = false;
+          hammerView.visible = false;
+          knifeView.visible = false;
+          easingCamera = true;
+          shotgunEffects.sound('wood');
+        }
+      } else if (aimed.kind === 'gun' && !shotgun.owned) {
+        shotgun.owned = true;
         scene.remove(shotgunPickup);
-        activeWeapon = 'shotgun';
-        shotgunView.visible = true;
-        axeView.visible = false;
+        setActiveWeapon('shotgun');
         weaponHud.hidden = false;
-      } else if (axe.canInteractMount(player) && !axe.owned && axe.pickUp(player)) {
-        axeMount.userData.axeMesh.visible = false;
-        activeWeapon = 'axe';
-        axeView.visible = true;
-        shotgunView.visible = false;
-        weaponHud.hidden = false;
-        shotgunEffects.sound('wood');
-      } else if (axe.canInteractMount(player) && axe.owned && activeWeapon === 'axe' && axe.putDown(player)) {
-        axeMount.userData.axeMesh.visible = true;
-        axeView.visible = false;
-        activeWeapon = shotgun.owned ? 'shotgun' : null;
-        shotgunView.visible = activeWeapon === 'shotgun';
-        if (!activeWeapon && !shotgun.collected) weaponHud.hidden = true;
-        shotgunEffects.sound('wood');
-      } else if (pickupChoice()?.kind === 'shell') {
-        const choice = pickupChoice();
-        if (collectShell(scene, shellPickups, choice.shell, shotgun)) {
+      } else if (aimed.kind === 'axeMount') {
+        if (!axe.owned) {
+          axe.owned = true;
+          axe.mounted = false;
+          axeMount.userData.axeMesh.visible = false;
+          setActiveWeapon('axe');
+          weaponHud.hidden = false;
+          shotgunEffects.sound('wood');
+        } else if (activeWeapon === 'axe' && !axe.swinging) {
+          axe.owned = false;
+          axe.mounted = true;
+          axeMount.userData.axeMesh.visible = true;
+          setActiveWeapon(ownedWeapons()[0] ?? null);
+          if (!activeWeapon && !shotgun.collected) weaponHud.hidden = true;
+          shotgunEffects.sound('wood');
+        }
+      } else if (aimed.kind === 'shell') {
+        const shell = shellPickups.find((s) => s === aimed.hit.object || s.getObjectById(aimed.hit.object.id));
+        if (shell && collectShell(scene, shellPickups, shell, shotgun)) {
           weaponHud.hidden = false;
           shotgunEffects.sound('reload');
         }
-      } else if (seat) {
-        sitDown(player, seat);
-        occupiedSeat = seat;
-        easingCamera = true;
-      } else if (!barricades.door.boards.length) toggleDoor(door, player);
+      } else if (aimed.kind === 'sofa') {
+        const seat = nearestSeat(player);
+        if (seat) {
+          sitDown(player, seat);
+          occupiedSeat = seat;
+          easingCamera = true;
+        }
+      } else if (aimed.kind === 'door' && !barricades.door.boards.length) {
+        toggleDoor(door, player);
+      }
     }
   }
   if (event.code === 'KeyF' && !event.repeat && document.pointerLockElement === renderer.domElement && !occupiedSeat) {
@@ -634,57 +676,52 @@ function frame(now) {
   stepFallingShards(dt);
   stepBrokenPosts(exterior.userData.streetlights, dt);
   stepFallenTrees(exterior.userData.forest, dt);
-  const nearby = !occupiedSeat && !fridge.occupied && nearestSeat(player);
-  const pickup = !occupiedSeat && !fridge.occupied && pickupChoice();
-  const wood = !occupiedSeat && !fridge.occupied && nearestWood(exterior.userData.forest, player);
-  const droppedPlank = !occupiedSeat && !fridge.occupied && nearestDroppedWood(droppedPlanks, player);
-  const crate = !occupiedSeat && !fridge.occupied && woodCrates.nearest(player);
-  const shelfItem = !occupiedSeat && !fridge.occupied && nearestShelfItem(shelf, player);
-  const nearBook = !occupiedSeat && !fridge.occupied && book.canPickUp(player);
-  const nearForge = !occupiedSeat && !fridge.occupied && forge.nearForge(player);
-  const nearAnvil = !occupiedSeat && !fridge.occupied && forge.nearAnvil(player);
-  const brokenPost = !occupiedSeat && !fridge.occupied && exterior.userData.streetlights.find((p) => p.userData.broken && !p.userData.steelLooted &&
-    Math.hypot(p.position.x - player.x, p.position.z - player.z) <= 2.2);
-  const log = !occupiedSeat && !fridge.occupied && nearestUncutLog(exterior.userData.forest, player);
+  const aimed = currentAimed();
+  const aimedTree = aimed?.kind === 'fallenWood' ? exterior.userData.forest.fallenTrees.find((t) => t.fallenMesh === aimed.hit.object || t.fallenMesh?.getObjectById(aimed.hit.object.id)) : null;
+  const aimedCrate = aimed?.kind === 'crate' ? woodCrates.crates.find((c) => c.group === aimed.hit.object || c.group.getObjectById(aimed.hit.object.id)) : null;
+  const aimedShelfItem = aimed?.kind === 'shelfItem' ? shelf.items.find((i) => i.mesh === aimed.hit.object) : null;
+  const aimedSeat = aimed?.kind === 'sofa' ? nearestSeat(player) : null;
   const opening = !occupiedSeat && !fridge.occupied && barricades.nearest(player, camera);
-  const nearFridge = !occupiedSeat && !fridge.occupied && canUseFridge(fridge, player);
-  const nearAxeMount = !occupiedSeat && !fridge.occupied && axe.canInteractMount(player) && (!axe.owned || activeWeapon === 'axe');
   radioGroup.getWorldPosition(radioPosition);
   const nearRadio = !occupiedSeat && !fridge.occupied && !radioCarried && isNearRadio(player, radioPosition);
-  const nearTv = !occupiedSeat && !fridge.occupied && isNearTv(player);
-  const nearDoor = !fridge.occupied && Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
-  let prompt = document.pointerLockElement !== renderer.domElement || book.open ? '' : fridge.occupied ? (fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '')
-    : occupiedSeat ? '[E] Levantar'
-      : nearBook ? '[E] Pegar livro / diário'
-        : shelfItem ? `[E] Pegar ${shelfItem.kind} (+1 aço)`
-          : brokenPost ? '[E] Extrair aço do poste (+2)'
-            : nearForge ? (forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : `[E] Derreter aço (1 Aço + 1 Madeira)`)
-              : nearAnvil ? `${hammer.owned ? (activeWeapon === 'hammer' ? '[E] Guardar marreta' : `Receita: ${forge.currentRecipe().label}`) : '[E] Pegar marreta'} · [F] Trocar receita (${forge.currentRecipe().label}, ${forge.anvilHits}/${forge.currentRecipe().hits})`
-                : wood && inventory.wood < WOOD_CAPACITY ? `[E] Pegar madeira (${wood.woodAvailable} disponíveis)`
-        : droppedPlank && inventory.wood < WOOD_CAPACITY ? '[E] Pegar madeira no chão'
-          : crate && inventory.wood > 0 && crate.wood < CRATE_CAPACITY ? `[E] Guardar madeira na caixa (${crate.wood}/${CRATE_CAPACITY})`
-          : log ? '[Machado] Cortar tronco caído'
-      : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
-        : nearTv ? (tvState.broken ? 'TV quebrada' : tvBroadcast.on ? '[E] Desligar TV' : '[E] Ligar TV')
-        : nearFridge ? (fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira')
-          : pickup?.kind === 'gun' ? '[E] Pegar espingarda'
-            : nearAxeMount ? (axe.owned ? '[E] Guardar machado' : '[E] Pegar machado')
-              : pickup?.kind === 'shell' ? `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`
-            : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? (barricades.door.boards.length ? 'Porta barricada' : '[E] Abrir / fechar porta') : '';
-  if (document.pointerLockElement === renderer.domElement && opening && !fridge.occupied && !occupiedSeat) {
-    prompt += `${prompt ? '\n' : ''}[B] Barricar ${opening.label} (${opening.boards.length}/${opening.maxBoards}) · [N] Retirar tábua`;
-  }
-  if (document.pointerLockElement === renderer.domElement && crate && !fridge.occupied && !occupiedSeat) {
-    prompt += `${prompt ? '\n' : ''}Caixa de madeira (${crate.wood}/${CRATE_CAPACITY})${crate.wood > 0 && inventory.wood < WOOD_CAPACITY ? ' · [N] Retirar madeira' : ''}`;
-  }
-  if (document.pointerLockElement === renderer.domElement && inventory.wood >= CRATE_COST && !fridge.occupied && !occupiedSeat) {
-    prompt += `${prompt ? '\n' : ''}[X] Criar caixa de madeira (${CRATE_COST} madeiras)`;
-  }
-  if (document.pointerLockElement === renderer.domElement && inventory.wood > 0 && !fridge.occupied && !occupiedSeat) {
-    prompt += `${prompt ? '\n' : ''}[Q] Largar madeiras`;
-  }
-  if (document.pointerLockElement === renderer.domElement && !radioState.broken && (nearRadio || radioCarried)) {
-    prompt += `${prompt ? '\n' : ''}[V] ${radioCarried ? 'Soltar' : 'Pegar'} rádio · [T] Ligar / desligar`;
+
+  let prompt = '';
+  if (document.pointerLockElement === renderer.domElement && !book.open) {
+    if (fridge.occupied) {
+      prompt = fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '';
+    } else if (occupiedSeat) {
+      prompt = '[E] Levantar';
+    } else if (aimed) {
+      if (aimed.kind === 'book') prompt = '[E] Pegar livro / diário';
+      else if (aimed.kind === 'shelfItem' && aimedShelfItem) prompt = `[E] Pegar ${aimedShelfItem.kind} (+1 aço)`;
+      else if (aimed.kind === 'brokenPost') prompt = '[E] Extrair aço do poste (+2)';
+      else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : '[E] Derreter aço (1 Aço + 1 Madeira)';
+      else if (aimed.kind === 'hammerPickup') prompt = '[E] Pegar marreta';
+      else if (aimed.kind === 'anvil') prompt = `${hammer.owned && activeWeapon === 'hammer' ? '[E] Guardar marreta · ' : ''}[F] Trocar receita (${forge.currentRecipe().label}, ${forge.anvilHits}/${forge.currentRecipe().hits})`;
+      else if (aimed.kind === 'fallenWood' && aimedTree) prompt = aimedTree.woodAvailable > 0 ? `[E] Pegar madeira (${aimedTree.woodAvailable} disponíveis)` : '[Machado] Cortar tronco caído';
+      else if (aimed.kind === 'droppedPlank' && inventory.wood < WOOD_CAPACITY) prompt = '[E] Pegar madeira no chão';
+      else if (aimed.kind === 'crate' && aimedCrate) prompt = `Caixa de madeira (${aimedCrate.wood}/${CRATE_CAPACITY})${inventory.wood > 0 && aimedCrate.wood < CRATE_CAPACITY ? ' · [E] Guardar' : ''}${aimedCrate.wood > 0 && inventory.wood < WOOD_CAPACITY ? ' · [N] Retirar' : ''}`;
+      else if (aimed.kind === 'radio') prompt = radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio';
+      else if (aimed.kind === 'tv') prompt = tvState.broken ? 'TV quebrada' : tvBroadcast.on ? '[E] Desligar TV' : '[E] Ligar TV';
+      else if (aimed.kind === 'fridge') prompt = fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira';
+      else if (aimed.kind === 'gun') prompt = '[E] Pegar espingarda';
+      else if (aimed.kind === 'axeMount') prompt = axe.owned ? '[E] Guardar machado' : '[E] Pegar machado';
+      else if (aimed.kind === 'shell') prompt = `[E] Pegar cartucho (${shotgun.collected}/${SHOTGUN.totalAmmo})`;
+      else if (aimed.kind === 'sofa' && aimedSeat) prompt = `[E] Sentar no lado ${aimedSeat.label}`;
+      else if (aimed.kind === 'door') prompt = barricades.door.boards.length ? 'Porta barricada' : '[E] Abrir / fechar porta';
+    }
+    if (opening) {
+      prompt += `${prompt ? '\n' : ''}[B] Barricar ${opening.label} (${opening.boards.length}/${opening.maxBoards}) · [N] Retirar tábua`;
+    }
+    if (inventory.wood >= CRATE_COST) {
+      prompt += `${prompt ? '\n' : ''}[X] Criar caixa de madeira (${CRATE_COST} madeiras)`;
+    }
+    if (inventory.wood > 0) {
+      prompt += `${prompt ? '\n' : ''}[Q] Largar madeiras`;
+    }
+    if (!radioState.broken && (aimed?.kind === 'radio' || radioCarried)) {
+      prompt += `${prompt ? '\n' : ''}[V] ${radioCarried ? 'Soltar' : 'Pegar'} rádio · [T] Ligar / desligar`;
+    }
   }
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   for (let i = 0; i < carriedWood.children.length; i++) carriedWood.children[i].visible = i < inventory.wood && !fridge.occupied;
