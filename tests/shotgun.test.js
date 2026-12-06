@@ -5,7 +5,7 @@ import { Shotgun, SHOTGUN } from '../src/shotgun.js';
 import { createShotgunModel, updateShotgunModel } from '../src/shotgun_visual.js';
 import { ShotgunEffects } from '../src/shotgun_effects.js';
 import { collectShell, createShellPickups, nearestShell } from '../src/shell_pickups.js';
-import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, stepBrokenPosts, stepFallingShards } from '../src/breakables.js';
+import { collectPostFirewood, makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, stepBrokenPosts, stepFallingShards } from '../src/breakables.js';
 import { createExterior, updateExteriorLOD } from '../src/exterior.js';
 import { makeBreakableForest, stepFallenTrees } from '../src/forest.js';
 
@@ -304,6 +304,15 @@ test('poste quebra e cai permanentemente e árvore atingida fica com buraco e ca
   updateExteriorLOD(exterior, new THREE.Vector3(post.userData.baseX, 1.6, 0), true);
   assert.equal(post.userData.broken, true);
   assert.equal(post.userData.collider.maxY, 0);
+
+  // Cortar o poste caído com o machado gera lenha coletável (para gerador/forja/etc).
+  post.userData.pole.userData.onAxeHit({}, new THREE.Vector3(0, 0, -1));
+  assert.equal(post.userData.woodHits, 1);
+  assert.equal(post.userData.woodAvailable, 3);
+  const inv = { wood: 0, darkWood: 0 };
+  assert.equal(collectPostFirewood(post, inv, 4), true);
+  assert.equal(inv.wood, 1);
+  assert.equal(post.userData.woodAvailable, 2);
 
   // 20%-40% da base cai apenas com 2 tiros.
   const postTwoHits = posts[1];

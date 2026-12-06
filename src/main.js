@@ -9,7 +9,7 @@ import { nearestSeat, sitDown, standUp } from './sofa.js';
 import { canRestOnBed, createBed, restOnBed } from './bed.js';
 import { createPlayerStatus, createStatusOverlay } from './status.js';
 import { createTrapSystem } from './traps.js';
-import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, makeBreakableWood, stepBrokenPosts, stepFallingShards } from './breakables.js';
+import { collectPostFirewood, makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakablePost, makeBreakableRadio, makeBreakableSofa, makeBreakableTv, makeBreakableWood, stepBrokenPosts, stepFallingShards } from './breakables.js';
 import { makeBreakableForest, stepFallenTrees, wrapPlayer } from './forest.js';
 import { carryRadio, createRadioBroadcast, dropRadio, isNearRadio, radioVolume, stepRadioBroadcast, toggleRadio } from './radio.js';
 import { RADIO_SUBTITLES, subtitleAt } from './subtitles.js';
@@ -366,7 +366,8 @@ function currentAimed() {
     .filter((t) => (t.woodAvailable > 0 || (t.fallProgress >= 1 && t.woodHits < 1)) && t.fallenMesh)
     .map((t) => t.fallenMesh);
   const crateMeshes = woodCrates.crates.map((c) => c.mesh);
-  const brokenPosts = exterior.userData.streetlights.filter((p) => p.userData.broken && !p.userData.steelLooted);
+  const brokenPosts = exterior.userData.streetlights.filter((p) =>
+    p.userData.broken && (!p.userData.steelLooted || p.userData.woodAvailable > 0 || (p.userData.fallProgress >= 1 && !p.userData.woodHits)));
   const lootMeshes = forestLoot.items.filter((i) => !i.collected).map((i) => i.mesh);
   return pickAimedTarget(camera, [
     { kind: 'book', objects: bookPickup, reach: 2.0, when: () => !book.owned },
@@ -522,7 +523,9 @@ document.addEventListener('keydown', (event) => {
         if (exterior.userData.wolf.userData.skin(inventory)) shotgunEffects.sound('wood');
       } else if (aimed.kind === 'brokenPost') {
         const post = exterior.userData.streetlights.find((p) => p === aimed.hit.object || p.getObjectById(aimed.hit.object.id));
-        if (post && !post.userData.steelLooted) {
+        if (post && post.userData.woodHits >= 1 && post.userData.woodAvailable > 0) {
+          if (collectPostFirewood(post, inventory, WOOD_CAPACITY)) shotgunEffects.sound('wood');
+        } else if (post && !post.userData.steelLooted) {
           post.userData.steelLooted = true;
           inventory.steel += 2;
           shotgunEffects.sound('metal');
@@ -906,7 +909,16 @@ function frame(now) {
       else if (aimed.kind === 'battery') prompt = `[E] Pegar pilha (${flashlight.batteries}/2)`;
       else if (aimed.kind === 'wallPainting') prompt = wallPainting.fallen ? '[E] Pegar 2 pregos e 4 filepas' : '[E] Derrubar quadro';
       else if (aimed.kind === 'deadWolf') prompt = '[E] Tirar pele do lobo e vestir disfarce';
-      else if (aimed.kind === 'brokenPost') prompt = '[E] Extrair aço do poste (+2)';
+      else if (aimed.kind === 'brokenPost') {
+        const post = exterior.userData.streetlights.find((p) => p === aimed.hit.object || p.getObjectById(aimed.hit.object.id));
+        if (post?.userData.woodHits >= 1 && post.userData.woodAvailable > 0) {
+          prompt = `[E] Pegar lenha do poste (${post.userData.woodAvailable} disponíveis)`;
+        } else if (post && !post.userData.woodHits && post.userData.fallProgress >= 1) {
+          prompt = `${!post.userData.steelLooted ? '[E] Extrair aço (+2) · ' : ''}[Machado] Cortar poste para lenha`;
+        } else {
+          prompt = '[E] Extrair aço do poste (+2)';
+        }
+      }
       else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : (inventory.steel >= 1 && inventory.wood >= 1 ? '[E] Derreter aço (1 Aço + 1 Madeira)' : `Forja: precisa 1 Aço e 1 Madeira (tem ${inventory.steel} Aço, ${inventory.wood} Madeira)`);
       else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${(totalWood(inventory) > 0 || inventory.kindling > 0) && generator.fuel <= 97 ? ' · [E] Abastecer com madeira' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
       else if (aimed.kind === 'tower') {

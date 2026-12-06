@@ -454,6 +454,44 @@ function fallPost(post, colliders, pellet) {
   }
 }
 
+export function collectPostFirewood(post, inventory, capacity = 4) {
+  if (!post?.userData?.woodAvailable || !inventory) return false;
+  const total = (inventory.wood ?? 0) + (inventory.darkWood ?? 0);
+  if (total >= capacity) return false;
+  post.userData.woodAvailable--;
+  if (post.userData.woodPieces) {
+    post.userData.woodPieces.forEach((piece, index) => {
+      piece.visible = index < post.userData.woodAvailable;
+    });
+  }
+  inventory.wood = (inventory.wood ?? 0) + 1;
+  return true;
+}
+
+function chopPostToFirewood(post, onBreak = () => {}) {
+  if (!post?.userData?.broken || post.userData.fallProgress < 1 || post.userData.woodHits) return false;
+  post.userData.woodHits = 1;
+  post.userData.woodAvailable = 3;
+  const { upper, pole } = post.userData;
+  if (pole) pole.visible = false;
+  if (upper) {
+    const pieces = [];
+    const logGeo = new THREE.CylinderGeometry(.095, .105, .95, 6);
+    const logMat = pole?.material ?? new THREE.MeshLambertMaterial({ color: 0x5c4c3a, flatShading: true });
+    for (let i = 0; i < 3; i++) {
+      const log = new THREE.Mesh(logGeo, logMat);
+      log.position.set((i - 1) * .08, .55 + i * 1.05, (i % 2) * .06);
+      log.rotation.z = (i - 1) * .04;
+      log.userData.shotgunIgnore = true;
+      upper.add(log);
+      pieces.push(log);
+    }
+    post.userData.woodPieces = pieces;
+  }
+  onBreak('wood');
+  return true;
+}
+
 export function makeBreakablePost(post, colliders, onBreak = () => {}) {
   const postHeight = 4.3;
   const { stump, pole, arm, lamp } = post.userData;
@@ -489,6 +527,21 @@ export function makeBreakablePost(post, colliders, onBreak = () => {}) {
         blowPostHead(post, pellet);
       }
       onBreak('metal');
+    };
+    part.userData.onAxeHit = (_hit, dir) => {
+      if (!post.userData.broken) {
+        post.userData.axeHits = (post.userData.axeHits || 0) + 1;
+        if (post.userData.axeHits >= 3) {
+          fallPost(post, colliders, dir);
+        } else if (post.userData.upper) {
+          post.userData.upper.rotation.z = post.userData.axeHits % 2 ? .035 : -.035;
+        }
+        onBreak('wood');
+        return;
+      }
+      if (post.userData.fallProgress >= 1 && !post.userData.woodHits) {
+        chopPostToFirewood(post, onBreak);
+      }
     };
   }
 }
