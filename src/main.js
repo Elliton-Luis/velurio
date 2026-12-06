@@ -25,7 +25,7 @@ import { canSeeTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTre
 import { collectDroppedWood, collectWood, createBarricades, dropWood, nearestDroppedWood, nearestUncutLog, nearestWood, WOOD_CAPACITY } from './survival.js';
 import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.js';
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
-import { createHammerModel, createKnifeModel, updateHammerModel, updateKnifeModel } from './hammer_visual.js';
+import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateNailsPickup } from './hammer_visual.js';
 import { CraftBook, createBookOverlay, createBookPickup } from './book.js';
 import { pickAimedTarget } from './aim.js';
 
@@ -243,6 +243,10 @@ const knifeView = createKnifeModel(materials.wood.map, materials.tv.map);
 knifeView.visible = false;
 camera.add(knifeView);
 const knifeState = { swinging: false, progress: 0, hitPending: false, cooldown: 0 };
+const nailsView = createNailsModel(materials.tv.map);
+nailsView.visible = false;
+camera.add(nailsView);
+let nailsPickupProgress = 0;
 const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
@@ -602,9 +606,17 @@ function frame(now) {
       if (axe.update(1 / 60).hitFrame) axeEffects.strike();
       if (hammer.update(1 / 60).hitFrame) {
         if (forge.nearAnvil(player)) {
+          const nailsBefore = inventory.nails;
           const res = forge.hitAnvil(inventory, (s) => shotgunEffects.sound(s));
-          if (res === 'forged') weaponHud.hidden = false;
+          if (res === 'forged') {
+            weaponHud.hidden = false;
+            if (inventory.nails > nailsBefore) nailsPickupProgress = .001;
+          }
         }
+      }
+      if (nailsPickupProgress > 0) {
+        nailsPickupProgress += (1 / 60) * 1.1;
+        if (nailsPickupProgress >= 1) nailsPickupProgress = 0;
       }
       knifeState.cooldown = Math.max(0, knifeState.cooldown - 1 / 60);
       if (knifeState.swinging) {
@@ -670,6 +682,7 @@ function frame(now) {
   } else if (shotgun.collected) {
     weaponHud.textContent = `CARTUCHOS  ${shotgun.reserve} / ${SHOTGUN.totalAmmo}`;
   }
+  updateNailsPickup(nailsView, fridge.occupied ? 0 : nailsPickupProgress);
   shotgunEffects.update(dt);
   if (updateMoon(exterior, dt)) moonVoice.speak();
   stepClouds(exterior, dt);
@@ -695,9 +708,14 @@ function frame(now) {
       if (aimed.kind === 'book') prompt = '[E] Pegar livro / diário';
       else if (aimed.kind === 'shelfItem' && aimedShelfItem) prompt = `[E] Pegar ${aimedShelfItem.kind} (+1 aço)`;
       else if (aimed.kind === 'brokenPost') prompt = '[E] Extrair aço do poste (+2)';
-      else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : '[E] Derreter aço (1 Aço + 1 Madeira)';
+      else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : (inventory.steel >= 1 && inventory.wood >= 1 ? '[E] Derreter aço (1 Aço + 1 Madeira)' : `Forja: precisa 1 Aço e 1 Madeira (tem ${inventory.steel} Aço, ${inventory.wood} Madeira)`);
       else if (aimed.kind === 'hammerPickup') prompt = '[E] Pegar marreta';
-      else if (aimed.kind === 'anvil') prompt = `${hammer.owned && activeWeapon === 'hammer' ? '[E] Guardar marreta · ' : ''}[F] Trocar receita (${forge.currentRecipe().label}, ${forge.anvilHits}/${forge.currentRecipe().hits})`;
+      else if (aimed.kind === 'anvil') {
+        const rec = forge.currentRecipe();
+        const ready = inventory.iron >= rec.iron;
+        const action = !hammer.owned ? 'Pegue a marreta' : activeWeapon === 'hammer' ? (ready ? '[Botão Esq.] Bater na bigorna · [E] Guardar marreta' : `Falta ferro (${inventory.iron}/${rec.iron}) · [E] Guardar marreta`) : (ready ? 'Equipe a marreta [3] para bater' : `Falta ferro (${inventory.iron}/${rec.iron})`);
+        prompt = `${action} · [F] Trocar receita (${rec.label}, ${forge.anvilHits}/${rec.hits})`;
+      }
       else if (aimed.kind === 'fallenWood' && aimedTree) prompt = aimedTree.woodAvailable > 0 ? `[E] Pegar madeira (${aimedTree.woodAvailable} disponíveis)` : '[Machado] Cortar tronco caído';
       else if (aimed.kind === 'droppedPlank' && inventory.wood < WOOD_CAPACITY) prompt = '[E] Pegar madeira no chão';
       else if (aimed.kind === 'crate' && aimedCrate) prompt = `Caixa de madeira (${aimedCrate.wood}/${CRATE_CAPACITY})${inventory.wood > 0 && aimedCrate.wood < CRATE_CAPACITY ? ' · [E] Guardar' : ''}${aimedCrate.wood > 0 && inventory.wood < WOOD_CAPACITY ? ' · [N] Retirar' : ''}`;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, FORGE_POS, Hammer, nearestShelfItem, SHELF_POS } from '../src/forge.js';
-import { createHammerModel, createKnifeModel, updateHammerModel, updateKnifeModel } from '../src/hammer_visual.js';
+import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateNailsPickup } from '../src/hammer_visual.js';
 import { createBarricades } from '../src/survival.js';
 import { BOOK_PAGES, BOOK_POS, CraftBook, createBookPickup } from '../src/book.js';
 
@@ -29,8 +29,11 @@ test('prateleira fornece itens de aço, forja derrete com madeira e bigorna forj
   for (let i = 0; i < 3; i++) {
     assert.equal(forge.smeltSteel(inventory), true);
     assert.ok(forge.smelting);
+    forge.step(1 / 60, inventory);
+    assert.equal(forge.ingotMesh.visible, true);
     for (let s = 0; s < 160; s++) forge.step(1 / 60, inventory);
     assert.equal(forge.smelting, false);
+    assert.equal(forge.ingotMesh.visible, false);
   }
   assert.equal(inventory.steel, 0);
   assert.equal(inventory.wood, 0);
@@ -48,11 +51,20 @@ test('prateleira fornece itens de aço, forja derrete com madeira e bigorna forj
 
   // Receita 0: Pregos (1 ferro, 3 batidas).
   assert.equal(forge.currentRecipe().id, 'nails');
+  forge.step(1 / 60, inventory);
+  assert.equal(forge.workpiece.visible, true);
   assert.equal(forge.hitAnvil(inventory), 'hit');
+  assert.equal(forge.sparks.some((s) => s.mesh.visible), true);
   assert.equal(forge.hitAnvil(inventory), 'hit');
   assert.equal(forge.hitAnvil(inventory), 'forged');
   assert.equal(inventory.nails, 4);
   assert.equal(inventory.iron, 2);
+
+  const nm = createNailsModel(null);
+  updateNailsPickup(nm, .5);
+  assert.equal(nm.visible, true);
+  updateNailsPickup(nm, 0);
+  assert.equal(nm.visible, false);
 
   // Pregos reforçam tábua da barricada (durabilidade 4).
   const barricades = createBarricades(scene, null);

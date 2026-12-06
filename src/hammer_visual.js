@@ -71,3 +71,39 @@ export function updateKnifeModel(model, swingProgress, swinging) {
   model.position.set(.22 - thrust * .1, -.22 + thrust * .05, -.38 - thrust * .18);
   model.rotation.set(-.35 - thrust * .7, -.25 + thrust * .2, .15);
 }
+
+// Punhado leve de pregos para a animação única de coleta.
+export function createNailsModel(metalMap) {
+  const group = new THREE.Group();
+  const steel = new THREE.MeshLambertMaterial({ color: 0x9aa09e, map: metalMap, flatShading: true });
+  const shaftGeo = new THREE.BoxGeometry(.007, .075, .007);
+  const headGeo = new THREE.BoxGeometry(.016, .007, .016);
+  const offsets = [
+    [-.016, 0, .006, .18],
+    [-.005, .006, -.004, .05],
+    [.007, .004, .005, -.08],
+    [.018, -.002, -.003, -.2],
+  ];
+  for (const [x, y, z, rz] of offsets) {
+    const nail = new THREE.Group();
+    const shaft = new THREE.Mesh(shaftGeo, steel);
+    const head = new THREE.Mesh(headGeo, steel);
+    head.position.y = .038;
+    nail.add(shaft, head);
+    nail.position.set(x, y, z);
+    nail.rotation.z = rz;
+    group.add(nail);
+  }
+  return group;
+}
+
+export function updateNailsPickup(model, progress) {
+  if (progress <= 0 || progress >= 1) {
+    model.visible = false;
+    return;
+  }
+  model.visible = true;
+  const arc = Math.sin(progress * Math.PI);
+  model.position.set(-.18 + arc * .08, -.32 + arc * .16, -.4 + arc * .04);
+  model.rotation.set(.35 - arc * .2, .25, -.2 + arc * .15);
+}

@@ -171,6 +171,30 @@ export function createForgeStation(scene, metalMap = null, onNoise = () => {}) {
   anvilHorn.rotation.z = Math.PI / 2;
   anvilHorn.position.set(-.31, .81, 0);
   anvilGroup.add(stand, anvilFoot, anvilWaist, anvilTop, anvilHorn);
+
+  // Indicativos visuais: lingote aquecendo na forja, peça na bigorna e faíscas reutilizáveis.
+  const hotMat = new THREE.MeshBasicMaterial({ color: 0xff7b29 });
+  const ingotMesh = new THREE.Mesh(new THREE.BoxGeometry(.16, .045, .08), hotMat);
+  ingotMesh.position.set(-.14, .92, 0);
+  ingotMesh.visible = false;
+  forgeGroup.add(ingotMesh);
+
+  const workpieceMat = new THREE.MeshLambertMaterial({ color: 0xa66a3c, flatShading: true });
+  const workpiece = new THREE.Mesh(new THREE.BoxGeometry(.18, .035, .07), workpieceMat);
+  workpiece.position.set(0, .878, 0);
+  workpiece.visible = false;
+  anvilGroup.add(workpiece);
+
+  const sparkGeo = new THREE.BoxGeometry(.02, .02, .02);
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+  const sparks = Array.from({ length: 6 }, () => {
+    const mesh = new THREE.Mesh(sparkGeo, sparkMat);
+    mesh.visible = false;
+    mesh.userData.shotgunIgnore = true;
+    anvilGroup.add(mesh);
+    return { mesh, vx: 0, vy: 0, vz: 0, life: 0 };
+  });
+
   scene.add(anvilGroup);
 
   const colliders = [
@@ -184,6 +208,9 @@ export function createForgeStation(scene, metalMap = null, onNoise = () => {}) {
     anvilTop,
     coals,
     fireLight,
+    ingotMesh,
+    workpiece,
+    sparks,
     colliders,
     smelting: false,
     smeltProgress: 0,
@@ -218,6 +245,14 @@ export function createForgeStation(scene, metalMap = null, onNoise = () => {}) {
       this.anvilHits++;
       sound('metal');
       onNoise(ANVIL_POS, 'forge');
+      for (const s of this.sparks) {
+        s.mesh.visible = true;
+        s.mesh.position.set((Math.random() - .5) * .08, .9, (Math.random() - .5) * .06);
+        s.vx = (Math.random() - .5) * 1.8;
+        s.vy = .9 + Math.random() * 1.3;
+        s.vz = (Math.random() - .5) * 1.8;
+        s.life = .32;
+      }
       if (this.anvilHits >= recipe.hits) {
         inventory.iron -= recipe.iron;
         this.anvilHits = 0;
@@ -228,6 +263,29 @@ export function createForgeStation(scene, metalMap = null, onNoise = () => {}) {
       return 'hit';
     },
     step(dt, inventory) {
+      for (const s of this.sparks) {
+        if (s.life <= 0) continue;
+        s.life -= dt;
+        s.vy -= 6.5 * dt;
+        s.mesh.position.x += s.vx * dt;
+        s.mesh.position.y += s.vy * dt;
+        s.mesh.position.z += s.vz * dt;
+        if (s.life <= 0 || s.mesh.position.y < .6) {
+          s.life = 0;
+          s.mesh.visible = false;
+        }
+      }
+
+      const recipe = this.currentRecipe();
+      const canForge = (inventory.iron ?? 0) >= recipe.iron;
+      this.workpiece.visible = canForge || this.anvilHits > 0;
+      if (this.workpiece.visible) {
+        const progress = this.anvilHits / recipe.hits;
+        this.workpiece.scale.set(1 + progress * .35, 1 - progress * .45, 1 - progress * .25);
+        this.workpiece.material.color.setHex(this.anvilHits > 0 ? 0xff7e33 : 0x7a807d);
+      }
+
+      this.ingotMesh.visible = this.smelting;
       if (!this.smelting) {
         this.fireLight.intensity = 0;
         this.coals.material.color.setHex(0x24140d);
@@ -239,6 +297,7 @@ export function createForgeStation(scene, metalMap = null, onNoise = () => {}) {
       if (this.smeltProgress >= 1) {
         this.smelting = false;
         this.smeltProgress = 0;
+        this.ingotMesh.visible = false;
         this.fireLight.intensity = 0;
         this.coals.material.color.setHex(0x24140d);
         inventory.iron = (inventory.iron ?? 0) + 1;
