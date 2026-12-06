@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupCheats } from '../src/cheats.js';
+import { Shotgun } from '../src/shotgun.js';
 import { WOOD_CAPACITY } from '../src/survival.js';
 
 test('menu de cheats entrega todos os itens, permite voar e ativa modo invencível', () => {
   const player = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true };
-  const shotgun = { owned: false, chambers: [false, false], reserve: 0 };
+  const shotgun = new Shotgun();
   const shotgunPickup = { visible: true };
   const axe = { owned: false };
   const axeMount = { userData: { axeMesh: { visible: true } } };
@@ -56,4 +57,19 @@ test('menu de cheats entrega todos os itens, permite voar e ativa modo invencív
   assert.equal(monster.userData.graceRemaining, 0);
   assert.equal(monster.userData.dead, false);
   assert.equal(heard, true);
+
+  // Tiros infinitos e sem cooldown com cheats ativo.
+  assert.equal(cheats.infiniteAmmo, true);
+  for (let i = 0; i < 6; i++) {
+    const shot = shotgun.fire();
+    assert.equal(shot.fired, true);
+    assert.equal(shotgun.cooldown, 0);
+  }
+  assert.deepEqual(shotgun.chambers, [true, true]);
+
+  // Desativando tiro infinito volta ao comportamento normal com cooldown e consumo.
+  assert.equal(cheats.toggleInfiniteAmmo(false), false);
+  const normalShot = shotgun.fire();
+  assert.equal(normalShot.fired, true);
+  assert.ok(shotgun.cooldown > 0);
 });

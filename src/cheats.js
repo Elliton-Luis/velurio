@@ -6,7 +6,24 @@ export function setupCheats(ctx = {}) {
     open: false,
     flying: false,
     godMode: false,
+    infiniteAmmo: false,
   };
+
+  if (ctx.shotgun && typeof ctx.shotgun.fire === 'function') {
+    const shotgun = ctx.shotgun;
+    const origFire = shotgun.fire.bind(shotgun);
+    let nextChamber = 0;
+    shotgun.fire = () => {
+      if (state.infiniteAmmo && shotgun.owned && !shotgun.reloading) {
+        shotgun.cooldown = 0;
+        shotgun.chambers = [true, true];
+        const chamber = nextChamber;
+        nextChamber = 1 - nextChamber;
+        return { fired: true, chamber };
+      }
+      return origFire();
+    };
+  }
 
   const giveAllItems = () => {
     const {
@@ -40,6 +57,8 @@ export function setupCheats(ctx = {}) {
       inventory.nails = Math.max(inventory.nails ?? 0, 20);
     }
     if (weaponHud) weaponHud.hidden = false;
+    state.infiniteAmmo = true;
+    syncUi();
     setActiveWeapon?.('shotgun');
   };
 
@@ -73,6 +92,12 @@ export function setupCheats(ctx = {}) {
     state.godMode = Boolean(value);
     syncUi();
     return state.godMode;
+  };
+
+  const toggleInfiniteAmmo = (value = !state.infiniteAmmo) => {
+    state.infiniteAmmo = Boolean(value);
+    syncUi();
+    return state.infiniteAmmo;
   };
 
   const summonMonster = () => {
@@ -132,6 +157,7 @@ export function setupCheats(ctx = {}) {
   let panel = null;
   let flyBtn = null;
   let godBtn = null;
+  let ammoBtn = null;
 
   function syncUi() {
     if (!panel) return;
@@ -139,6 +165,7 @@ export function setupCheats(ctx = {}) {
     panel.style.display = state.open ? 'flex' : 'none';
     if (flyBtn) flyBtn.textContent = `Voar (Noclip) [F3]: ${state.flying ? 'ON' : 'OFF'}`;
     if (godBtn) godBtn.textContent = `Invencível: ${state.godMode ? 'ON' : 'OFF'}`;
+    if (ammoBtn) ammoBtn.textContent = `Tiro infinito / Sem cooldown: ${state.infiniteAmmo ? 'ON' : 'OFF'}`;
   }
 
   const toggleMenu = (force) => {
@@ -199,6 +226,7 @@ export function setupCheats(ctx = {}) {
     addButton('Encher munição e materiais', refillResources);
     flyBtn = addButton('Voar (Noclip) [F3]: OFF', () => toggleFly());
     godBtn = addButton('Invencível: OFF', () => toggleGodMode());
+    ammoBtn = addButton('Tiro infinito / Sem cooldown: OFF', () => toggleInfiniteAmmo());
     addButton('Chamar criatura agora', summonMonster);
     addButton('Ir para dentro da casa', () => teleport(0, 0, 2));
     addButton('Ir para fora da casa', () => teleport(2.9, 0, 6));
@@ -223,10 +251,12 @@ export function setupCheats(ctx = {}) {
     get open() { return state.open; },
     get flying() { return state.flying; },
     get godMode() { return state.godMode; },
+    get infiniteAmmo() { return state.infiniteAmmo; },
     giveAllItems,
     refillResources,
     toggleFly,
     toggleGodMode,
+    toggleInfiniteAmmo,
     summonMonster,
     teleport,
     stepFly,
