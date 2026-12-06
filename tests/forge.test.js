@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, FORGE_POS, Hammer, nearestShelfItem, SHELF_POS } from '../src/forge.js';
-import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateNailsPickup } from '../src/hammer_visual.js';
+import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateKnifePickup, updateNailsPickup } from '../src/hammer_visual.js';
 import { createBarricades } from '../src/survival.js';
 import { BOOK_PAGES, BOOK_POS, CraftBook, createBookPickup } from '../src/book.js';
 
@@ -84,6 +84,8 @@ test('prateleira fornece itens de aço, forja derrete com madeira e bigorna forj
   const hm = createHammerModel(null, null);
   updateHammerModel(hm, .4, true);
   const km = createKnifeModel(null, null);
+  assert.equal(updateKnifePickup(km, .5), true);
+  assert.equal(updateKnifePickup(km, 0), false);
   updateKnifeModel(km, .4, true);
   assert.equal(hammer.putDown({ x: FORGE_POS.x - .6, z: ANVIL_POS.z }), true);
 });

@@ -126,21 +126,24 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
   }
 }
 
-export function updateMonsterLight(monster, lightOn, dt) {
+export function updateMonsterLight(monster, lightOn, dt, repelRadius = 8.5) {
   const state = monster.userData;
-  if (state.dead) return;
-  if (!lightOn) {
-    if (state.targetKind === 'light') state.target = null;
-    state.lightTimer = 0;
-    return;
+  if (state.dead || !lightOn || state.graceRemaining > 0) return;
+
+  const wx = wrapCoordinate(state.worldPosition.x);
+  const wz = wrapCoordinate(state.worldPosition.z);
+  const dist = Math.hypot(wx, wz);
+
+  if (state.target && Math.hypot(wrapCoordinate(state.target.x), wrapCoordinate(state.target.z)) < repelRadius) {
+    state.target = null;
   }
-  if (state.graceRemaining > 0) return;
-  state.lightTimer = (state.lightTimer ?? 0) - dt;
-  if (state.lightTimer > 0) return;
-  state.lightTimer = 2;
-  if ((!state.target || state.targetKind === 'light') &&
-      Math.hypot(wrapCoordinate(state.worldPosition.x), wrapCoordinate(state.worldPosition.z)) < 52) {
-    state.hear({ x: 0, z: 0 }, 'light');
+
+  if (dist < repelRadius && dt > 0) {
+    const nx = dist > .01 ? wx / dist : 1;
+    const nz = dist > .01 ? wz / dist : 0;
+    const push = Math.min(repelRadius - dist, 2.4 * dt);
+    state.worldPosition.x = wrapCoordinate(wx + nx * push);
+    state.worldPosition.z = wrapCoordinate(wz + nz * push);
   }
 }
 

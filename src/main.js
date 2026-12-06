@@ -25,10 +25,11 @@ import { canSeeTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTre
 import { collectDroppedWood, collectWood, createBarricades, dropWood, nearestDroppedWood, nearestUncutLog, nearestWood, WOOD_CAPACITY } from './survival.js';
 import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.js';
 import { ANVIL_POS, collectShelfItem, createForgeStation, createSteelShelf, Hammer, nearestShelfItem } from './forge.js';
-import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateNailsPickup } from './hammer_visual.js';
+import { createHammerModel, createKnifeModel, createNailsModel, updateHammerModel, updateKnifeModel, updateKnifePickup, updateNailsPickup } from './hammer_visual.js';
 import { CraftBook, createBookOverlay, createBookPickup } from './book.js';
 import { setupCheats } from './cheats.js';
 import { pickAimedTarget } from './aim.js';
+import { createGenerator } from './generator.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -248,6 +249,9 @@ const nailsView = createNailsModel(materials.tv.map);
 nailsView.visible = false;
 camera.add(nailsView);
 let nailsPickupProgress = 0;
+let knifePickupProgress = 0;
+const generator = createGenerator(scene, materials.wood.map, materials.tv.map);
+boxes.push(generator.collider);
 const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
@@ -313,6 +317,7 @@ function currentAimed() {
     { kind: 'brokenPost', objects: brokenPosts, reach: 2.3, when: () => brokenPosts.length > 0 },
     { kind: 'anvil', objects: forge.anvilGroup, reach: 2.0 },
     { kind: 'forge', objects: forge.forgeGroup, reach: 2.0 },
+    { kind: 'generator', objects: generator.group, reach: 2.2 },
     { kind: 'fridge', objects: fridge.group, reach: 1.9 },
     { kind: 'radio', objects: radioGroup, reach: 2.0, when: () => !radioCarried },
     { kind: 'tv', objects: [tvBody, tvScreen, tvButtonA, tvButtonB], reach: 2.3 },
@@ -414,6 +419,8 @@ document.addEventListener('keydown', (event) => {
         }
       } else if (aimed.kind === 'forge' && forge.smeltSteel(inventory)) {
         shotgunEffects.sound('wood');
+      } else if (aimed.kind === 'generator' && generator.addWood(inventory)) {
+        shotgunEffects.sound('wood');
       } else if (aimed.kind === 'hammerPickup' && !hammer.owned) {
         hammer.owned = true;
         hammerPickup.visible = false;
@@ -440,7 +447,7 @@ document.addEventListener('keydown', (event) => {
         radioGroup.getWorldPosition(radioPosition);
         voiceSample.volume = radioVolume(camera.position, radioPosition);
         toggleRadio(voiceSample).catch(() => { radioError = true; });
-      } else if (aimed.kind === 'tv' && !tvState.broken) {
+      } else if (aimed.kind === 'tv' && !tvState.broken && generator.running) {
         toggleTv(tvBroadcast, tvState.broken);
         shotgunEffects.sound('reload');
       } else if (aimed.kind === 'fridge') {
@@ -614,10 +621,15 @@ function frame(now) {
       if (hammer.update(1 / 60).hitFrame) {
         if (forge.nearAnvil(player)) {
           const nailsBefore = inventory.nails;
+          const hadKnife = inventory.knife;
           const res = forge.hitAnvil(inventory, (s) => shotgunEffects.sound(s));
           if (res === 'forged') {
             weaponHud.hidden = false;
             if (inventory.nails > nailsBefore) nailsPickupProgress = .001;
+            if (!hadKnife && inventory.knife) {
+              knifePickupProgress = .001;
+              setActiveWeapon('knife');
+            }
           }
         }
       }
@@ -625,6 +637,18 @@ function frame(now) {
         nailsPickupProgress += (1 / 60) * 1.1;
         if (nailsPickupProgress >= 1) nailsPickupProgress = 0;
       }
+      if (knifePickupProgress > 0) {
+        knifePickupProgress += (1 / 60) * 1.1;
+        if (knifePickupProgress >= 1) knifePickupProgress = 0;
+      }
+      generator.step(1 / 60);
+      const powered = generator.running;
+      roomLight.intensity = powered && lightOn && !lampState.broken ? 8.5 : 0;
+      ceilingLamp.material.color.set(powered && lightOn && !lampState.broken ? 0xffd58b : 0x34322c);
+      for (const post of exterior.userData.streetlights) {
+        if (post.userData.pool) post.userData.pool.visible = powered && !post.userData.broken && !post.userData.lampBroken;
+      }
+      if (!powered && tvBroadcast.on) toggleTv(tvBroadcast, false);
       knifeState.cooldown = Math.max(0, knifeState.cooldown - 1 / 60);
       if (knifeState.swinging) {
         knifeState.progress = Math.min(1, knifeState.progress + (1 / 60) * 4.5);
@@ -680,7 +704,9 @@ function frame(now) {
     const label = 'MARRETA (Bigorna)';
     if (weaponHud.textContent !== label) weaponHud.textContent = label;
   } else if (activeWeapon === 'knife' && inventory.knife) {
-    updateKnifeModel(knifeView, knifeState.progress, knifeState.swinging);
+    if (!updateKnifePickup(knifeView, knifePickupProgress)) {
+      updateKnifeModel(knifeView, knifeState.progress, knifeState.swinging);
+    }
     const label = 'FACA';
     if (weaponHud.textContent !== label) weaponHud.textContent = label;
   } else if (shotgun.owned && activeWeapon === 'shotgun') {
@@ -720,6 +746,7 @@ function frame(now) {
       else if (aimed.kind === 'shelfItem' && aimedShelfItem) prompt = `[E] Pegar ${aimedShelfItem.kind} (+1 aço)`;
       else if (aimed.kind === 'brokenPost') prompt = '[E] Extrair aço do poste (+2)';
       else if (aimed.kind === 'forge') prompt = forge.smelting ? `Derretendo aço... (${Math.round(forge.smeltProgress * 100)}%)` : (inventory.steel >= 1 && inventory.wood >= 1 ? '[E] Derreter aço (1 Aço + 1 Madeira)' : `Forja: precisa 1 Aço e 1 Madeira (tem ${inventory.steel} Aço, ${inventory.wood} Madeira)`);
+      else if (aimed.kind === 'generator') prompt = `Gerador (${Math.ceil(generator.fuel)}%)${inventory.wood > 0 && generator.fuel < 100 ? ' · [E] Abastecer (+35% com 1 Madeira)' : generator.fuel <= 0 ? ' · Sem madeira!' : ''}`;
       else if (aimed.kind === 'hammerPickup') prompt = '[E] Pegar marreta';
       else if (aimed.kind === 'anvil') {
         const rec = forge.currentRecipe();
@@ -731,7 +758,7 @@ function frame(now) {
       else if (aimed.kind === 'droppedPlank' && inventory.wood < WOOD_CAPACITY) prompt = '[E] Pegar madeira no chão';
       else if (aimed.kind === 'crate' && aimedCrate) prompt = `Caixa de madeira (${aimedCrate.wood}/${CRATE_CAPACITY})${inventory.wood > 0 && aimedCrate.wood < CRATE_CAPACITY ? ' · [E] Guardar' : ''}${aimedCrate.wood > 0 && inventory.wood < WOOD_CAPACITY ? ' · [N] Retirar' : ''}`;
       else if (aimed.kind === 'radio') prompt = radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio';
-      else if (aimed.kind === 'tv') prompt = tvState.broken ? 'TV quebrada' : tvBroadcast.on ? '[E] Desligar TV' : '[E] Ligar TV';
+      else if (aimed.kind === 'tv') prompt = tvState.broken ? 'TV quebrada' : !generator.running ? 'TV sem energia (abasteça o gerador)' : tvBroadcast.on ? '[E] Desligar TV' : '[E] Ligar TV';
       else if (aimed.kind === 'fridge') prompt = fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira';
       else if (aimed.kind === 'gun') prompt = '[E] Pegar espingarda';
       else if (aimed.kind === 'axeMount') prompt = axe.owned ? '[E] Guardar machado' : '[E] Pegar machado';
@@ -754,7 +781,7 @@ function frame(now) {
   }
   if (interaction.textContent !== prompt) interaction.textContent = prompt;
   for (let i = 0; i < carriedWood.children.length; i++) carriedWood.children[i].visible = i < inventory.wood && !fridge.occupied;
-  const inventoryText = `MADEIRA ${inventory.wood}/${WOOD_CAPACITY} · AÇO ${inventory.steel} · FERRO ${inventory.iron} · PREGOS ${inventory.nails}${book.owned ? ' · [Tab] Livro' : ''} · LUZ ${lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
+  const inventoryText = `MADEIRA ${inventory.wood}/${WOOD_CAPACITY} · AÇO ${inventory.steel} · FERRO ${inventory.iron} · PREGOS ${inventory.nails} · GERADOR ${Math.ceil(generator.fuel)}%${book.owned ? ' · [Tab] Livro' : ''} · LUZ ${generator.running && lightOn && !lampState.broken ? 'ACESA' : 'APAGADA'}`;
   if (inventoryHud.textContent !== inventoryText) inventoryHud.textContent = inventoryText;
   const tvCaption = stepTvBroadcast(tvBroadcast, dt, tvState.broken, camera.position, tvScreen.position, (sound) => shotgunEffects.sound(sound));
   const radioLoreCaption = stepRadioBroadcast(radioBroadcast, dt, radioState.broken, camera.position, radioCarried ? camera.position : radioPosition, voiceSample, (sound) => shotgunEffects.sound(sound));
@@ -764,7 +791,7 @@ function frame(now) {
   updateExteriorLOD(exterior, camera.position);
   const monster = exterior.userData.monster;
   if (!playerDead && !monster.userData.dead && document.pointerLockElement === renderer.domElement) {
-    updateMonsterLight(monster, lightOn && !lampState.broken, dt);
+    updateMonsterLight(monster, generator.running && lightOn && !lampState.broken, dt);
     const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
     updateTreeMonster(monster, camera.position, dt, observed);
     if (!cheats.godMode && !fridge.occupied && monsterCanReachPlayer(monster, player) &&

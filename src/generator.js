@@ -1,0 +1,61 @@
+import * as THREE from 'three';
+
+export const GENERATOR_POS = { x: 5.75, z: 1.8 };
+
+export function createGenerator(scene, woodMap = null, metalMap = null) {
+  const group = new THREE.Group();
+  group.position.set(GENERATOR_POS.x, 0, GENERATOR_POS.z);
+
+  const metalMat = new THREE.MeshLambertMaterial({ color: 0x4b504e, map: metalMap, flatShading: true });
+  const darkMat = new THREE.MeshLambertMaterial({ color: 0x2a2d2b, flatShading: true });
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x6b533e, map: woodMap, flatShading: true });
+  const indicatorMat = new THREE.MeshBasicMaterial({ color: 0x6be072 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.9, .78, .66), metalMat);
+  body.position.y = .39;
+  const hopper = new THREE.Mesh(new THREE.BoxGeometry(.42, .34, .46), woodMat);
+  hopper.position.set(.12, .92, 0);
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(.055, .07, .55, 6), darkMat);
+  exhaust.position.set(-.24, 1.02, -.12);
+  const cable = new THREE.Mesh(new THREE.BoxGeometry(.75, .04, .04), darkMat);
+  cable.position.set(-.52, .12, 0);
+  const indicator = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, .03), indicatorMat);
+  indicator.position.set(0, .62, .34);
+
+  group.add(body, hopper, exhaust, cable, indicator);
+  scene.add(group);
+
+  const collider = {
+    minX: GENERATOR_POS.x - .48,
+    maxX: GENERATOR_POS.x + .48,
+    minY: 0,
+    maxY: 1.25,
+    minZ: GENERATOR_POS.z - .36,
+    maxZ: GENERATOR_POS.z + .36,
+  };
+
+  return {
+    group,
+    indicator,
+    collider,
+    fuel: 100,
+    running: true,
+    burnRate: .55,
+    addWood(inventory) {
+      if ((inventory.wood ?? 0) < 1 || this.fuel >= 100) return false;
+      inventory.wood--;
+      this.fuel = Math.min(100, this.fuel + 35);
+      this.running = this.fuel > 0;
+      this.indicator.material.color.setHex(this.running ? 0x6be072 : 0x522320);
+      return true;
+    },
+    step(dt) {
+      if (this.fuel > 0) {
+        this.fuel = Math.max(0, this.fuel - this.burnRate * dt);
+      }
+      this.running = this.fuel > 0;
+      this.indicator.material.color.setHex(this.running ? 0x6be072 : 0x522320);
+      return this.running;
+    },
+  };
+}

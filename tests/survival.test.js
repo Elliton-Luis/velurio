@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createExterior } from '../src/exterior.js';
 import { fellTree, stepFallenTrees, updateForest } from '../src/forest.js';
 import { collectDroppedWood, collectWood, createBarricades, dropWood, nearestDroppedWood, nearestWood, WOOD_CAPACITY } from '../src/survival.js';
+import { createGenerator } from '../src/generator.js';
 import { createTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from '../src/tree_monster.js';
 
 test('árvore caída precisa ser cortada e a madeira pode ser carregada e usada', () => {
@@ -75,17 +76,28 @@ test('criatura investiga barulho dentro da casa e ataca entrada barricada', () =
   assert.ok(monster.userData.worldPosition.z < 4);
 });
 
-test('luz acesa atrai o monstro; apagar não elimina a investigação de um tiro', () => {
-  const monster = createTreeMonster(new THREE.Scene());
+test('luz acesa afasta o monstro e gerador fora da casa funciona com madeira', () => {
+  const scene = new THREE.Scene();
+  const monster = createTreeMonster(scene);
   monster.userData.graceRemaining = 0;
-  updateMonsterLight(monster, true, .1);
-  assert.equal(monster.userData.targetKind, 'light');
-  assert.deepEqual(monster.userData.target, { x: 0, z: 0 });
-  updateMonsterLight(monster, false, .1);
+  monster.userData.worldPosition = { x: 4, z: 0 };
+  monster.userData.hear({ x: 0, z: 0 });
+  updateMonsterLight(monster, true, .5);
   assert.equal(monster.userData.target, null);
+  assert.ok(monster.userData.worldPosition.x > 4, 'luz deve empurrar o monstro para longe');
+
   monster.userData.hear({ x: 8, z: 9 });
   updateMonsterLight(monster, false, 1);
   assert.deepEqual(monster.userData.target, { x: 8, z: 9 });
+
+  const generator = createGenerator(scene, null, null);
+  assert.equal(generator.running, true);
+  generator.step(200);
+  assert.equal(generator.running, false);
+  const inv = { wood: 1 };
+  assert.equal(generator.addWood(inv), true);
+  assert.equal(inv.wood, 0);
+  assert.equal(generator.running, true);
 });
 
 test('criatura não mata através da parede ou janela ao estar do lado de fora', () => {

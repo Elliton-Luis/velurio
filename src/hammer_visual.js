@@ -72,6 +72,15 @@ export function updateKnifeModel(model, swingProgress, swinging) {
   model.rotation.set(-.35 - thrust * .7, -.25 + thrust * .2, .15);
 }
 
+export function updateKnifePickup(model, progress) {
+  if (progress <= 0 || progress >= 1) return false;
+  model.visible = true;
+  const arc = Math.sin(progress * Math.PI);
+  model.position.set(-.14 + arc * .16, -.3 + arc * .14, -.38 + arc * .04);
+  model.rotation.set(-.2 - arc * .35, .2 - arc * .35, .15);
+  return true;
+}
+
 // Punhado leve de pregos para a animação única de coleta.
 export function createNailsModel(metalMap) {
   const group = new THREE.Group();
