@@ -50,7 +50,7 @@ export function createExterior(scene) {
     const alpha = Math.max(0, Math.pow(v, 1.35) - edgeNoise * (1 - v));
     const i = (y * 32 + x) * 4;
     coneData[i] = 248; coneData[i + 1] = 198; coneData[i + 2] = 122;
-    coneData[i + 3] = Math.round(alpha * 38);
+    coneData[i + 3] = Math.round(alpha * 11);
   }
   const coneTexture = new THREE.DataTexture(coneData, 32, 32, THREE.RGBAFormat);
   coneTexture.magFilter = THREE.NearestFilter;
