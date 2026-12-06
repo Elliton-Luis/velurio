@@ -31,35 +31,26 @@ export function createExterior(scene) {
   road.position.set(0, -.1, 10);
   exterior.add(road);
   exterior.userData.road = road;
-  const poolData = new Uint8Array(32 * 32 * 4);
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    const dx = (x - 15.5) / 16, dy = (y - 15.5) / 16;
-    const angle = Math.atan2(dy, dx);
-    const serration = Math.sin(angle * 11) * .08 + Math.cos(angle * 7) * .05;
-    const distance = Math.hypot(dx, dy) + serration;
-    const dither = ((x ^ y) & 1) * .06 + ((x * 3 + y * 5) % 4) * .02;
-    const raw = Math.max(0, 1 - distance - dither);
-    const stepped = Math.floor(raw * 5) / 5;
-    const i = (y * 32 + x) * 4;
-    poolData[i] = 242; poolData[i + 1] = 186; poolData[i + 2] = 108;
-    poolData[i + 3] = Math.round(stepped * 115);
+  const poolData = new Uint8Array(64 * 64 * 4);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const distance = Math.hypot((x - 31.5) / 32, (y - 31.5) / 32);
+    const i = (y * 64 + x) * 4;
+    poolData[i] = 238; poolData[i + 1] = 177; poolData[i + 2] = 104;
+    poolData[i + 3] = Math.round(Math.pow(Math.max(0, 1 - distance), 1.5) * 100);
   }
-  const poolTexture = new THREE.DataTexture(poolData, 32, 32, THREE.RGBAFormat);
-  poolTexture.magFilter = THREE.NearestFilter;
-  poolTexture.minFilter = THREE.NearestFilter;
+  const poolTexture = new THREE.DataTexture(poolData, 64, 64, THREE.RGBAFormat);
   poolTexture.needsUpdate = true;
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, depthWrite: false });
 
-  // Cone volumétrico de luz com bordas serrilhadas/dispersas e filtro NearestFilter.
+  // Cone volumétrico suave com borda inferior levemente serrilhada e filtro NearestFilter.
   const coneData = new Uint8Array(32 * 32 * 4);
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    const v = y / 31; // 0 = base no chão, 1 = topo na lâmpada
-    const tooth = ((x * 7 + y * 3) % 5) * .055 + Math.sin(x * 1.4) * .08;
-    const fade = Math.max(0, v * .88 + .12 - tooth * (1 - v * .6));
-    const quantized = Math.floor(fade * 6) / 6;
+    const v = y / 31;
+    const edgeNoise = ((x * 7 + y * 3) % 4) * .04;
+    const alpha = Math.max(0, Math.pow(v, 1.35) - edgeNoise * (1 - v));
     const i = (y * 32 + x) * 4;
-    coneData[i] = 248; coneData[i + 1] = 198; coneData[i + 2] = 118;
-    coneData[i + 3] = Math.round(quantized * 88);
+    coneData[i] = 248; coneData[i + 1] = 198; coneData[i + 2] = 122;
+    coneData[i + 3] = Math.round(alpha * 38);
   }
   const coneTexture = new THREE.DataTexture(coneData, 32, 32, THREE.RGBAFormat);
   coneTexture.magFilter = THREE.NearestFilter;
@@ -73,7 +64,7 @@ export function createExterior(scene) {
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
   });
-  const coneGeo = new THREE.CylinderGeometry(.18, 3.65, 4.18, 12, 1, true);
+  const coneGeo = new THREE.CylinderGeometry(.16, 3.2, 4.18, 16, 1, true);
   const postTexture = makeTexture('metal');
   const postMat = new THREE.MeshLambertMaterial({ color: postTexture ? 0x929993 : 0x383d3a, map: postTexture, flatShading: true });
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd58d, map: makeTexture('light') });
@@ -81,7 +72,7 @@ export function createExterior(scene) {
   const postGeo = new THREE.CylinderGeometry(.07, .1, 3.85, 6);
   const armGeo = new THREE.BoxGeometry(.9, .1, .1);
   const lampGeo = new THREE.BoxGeometry(.35, .14, .3);
-  const poolGeo = new THREE.PlaneGeometry(8.5, 8.5);
+  const poolGeo = new THREE.PlaneGeometry(9, 9);
   exterior.userData.streetlights = [];
   for (let x = -75; x <= 75; x += 10) {
     const post = new THREE.Group();
