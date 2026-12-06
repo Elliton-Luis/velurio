@@ -94,8 +94,9 @@ function monsterHitsWall(x, z, house) {
   return true;
 }
 
-export function updateTreeMonster(monster, cameraPosition, delta = 0, observed = false) {
+export function updateTreeMonster(monster, cameraPosition, delta = 0, observed = false, angry = false) {
   const state = monster.userData;
+  if (angry && !state.dead) state.graceRemaining = 0;
   if (state.dead) {
     if ((state.fallProgress ?? 1) < 1) {
       state.fallProgress = Math.min(1, (state.fallProgress ?? 0) + Math.max(0, delta) * 1.4);
@@ -117,6 +118,9 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
   const dt = Math.max(0, delta - waiting);
   const current = state.worldPosition;
   let moving = false;
+  if (angry && !state.target && dt > 0 && !observed) {
+    state.target = { x: wrapCoordinate(cameraPosition.x), z: wrapCoordinate(cameraPosition.z) };
+  }
   if (state.target && dt > 0 && !observed) {
     let target = state.target;
     const house = state.house;
@@ -131,7 +135,7 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
       if (Math.hypot(current.x - entry.outer.x, current.z - entry.outer.z) < .8) {
         if (entry.blocked()) {
           state.attackTimer = (state.attackTimer ?? 0) + dt;
-          if (state.attackTimer >= 2.5) { state.attackTimer = 0; entry.attack(); }
+          if (state.attackTimer >= (angry ? 1.4 : 2.5)) { state.attackTimer = 0; entry.attack(); }
           target = current;
         } else {
           state.attackTimer = 0;
@@ -145,7 +149,7 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
     const stop = entry ? 0 : 4;
     if (!entry && distance <= stop) state.target = null;
     if (distance > stop + .01) {
-      const step = Math.min(distance - stop, dt * .7);
+      const step = Math.min(distance - stop, dt * (angry ? 1.25 : .7));
       const nextX = wrapCoordinate(current.x + dx / distance * step);
       const nextZ = wrapCoordinate(current.z + dz / distance * step);
       if (!monsterHitsWall(nextX, nextZ, house)) {

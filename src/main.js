@@ -56,12 +56,17 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0a0f14);
+const calmSkyColor = new THREE.Color(0x0a0f14);
+const angrySkyColor = new THREE.Color(0x040507);
+const calmMoonLightColor = new THREE.Color(0x7488a8);
+const angryMoonLightColor = new THREE.Color(0x6e2a2a);
+scene.background = calmSkyColor.clone();
 scene.fog = new THREE.Fog(0x0a0f14, 5, 27);
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 100);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(0x5a6a82, 0x1c1a19, 0.36));
+const hemiLight = new THREE.HemisphereLight(0x5a6a82, 0x1c1a19, 0.36);
+scene.add(hemiLight);
 const moonlight = new THREE.DirectionalLight(0x7488a8, 0.28);
 moonlight.position.set(-5, 8, -4);
 scene.add(moonlight);
@@ -691,7 +696,8 @@ function frame(now) {
         knifePickupProgress += (1 / 60) * 1.1;
         if (knifePickupProgress >= 1) knifePickupProgress = 0;
       }
-      generator.step(1 / 60);
+      const moonAngry = Boolean(exterior.getObjectByName('moon')?.userData.anger);
+      generator.step((1 / 60) * (moonAngry ? 1.5 : 1));
       const powered = generator.running;
       roomLight.intensity = powered && lightOn && !lampState.broken ? 8.5 : 0;
       ceilingLamp.material.color.set(powered && lightOn && !lampState.broken ? 0xffd58b : 0x34322c);
@@ -775,6 +781,17 @@ function frame(now) {
   updateNailsPickup(nailsView, fridge.occupied ? 0 : nailsPickupProgress);
   shotgunEffects.update(dt);
   if (updateMoon(exterior, dt)) moonVoice.speak();
+  const moonMesh = exterior.getObjectByName('moon');
+  if (moonMesh?.userData.anger) {
+    const darkness = Math.min(1, (moonMesh.userData.reactionTime ?? 0) / 3.5);
+    hemiLight.intensity = 0.36 - 0.25 * darkness;
+    moonlight.intensity = 0.28 - 0.19 * darkness;
+    moonlight.color.copy(calmMoonLightColor).lerp(angryMoonLightColor, darkness);
+    scene.background.copy(calmSkyColor).lerp(angrySkyColor, darkness);
+    scene.fog.color.copy(scene.background);
+    scene.fog.near = 5 - 2.5 * darkness;
+    scene.fog.far = 27 - 13 * darkness;
+  }
   stepClouds(exterior, dt);
   stepFallingShards(dt);
   stepBrokenPosts(exterior.userData.streetlights, dt);
@@ -886,9 +903,10 @@ function frame(now) {
     if (monster.userData.dead) {
       updateTreeMonster(monster, camera.position, dt, false);
     } else {
-      updateMonsterLight(monster, generator.running && lightOn && !lampState.broken, dt);
+      const moonAngry = Boolean(moonMesh?.userData.anger);
+      updateMonsterLight(monster, generator.running && lightOn && !lampState.broken, dt, moonAngry ? 5.8 : 8.5);
       const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
-      updateTreeMonster(monster, camera.position, dt, observed);
+      updateTreeMonster(monster, camera.position, dt, observed, moonAngry);
       if (!cheats.godMode && !fridge.occupied && monsterCanReachPlayer(monster, player) &&
           canSeeTreeMonster(camera, monster, scene, false)) {
         playerDead = true;

@@ -124,3 +124,14 @@ test('tiro real na boca mata a criatura e ela deixa de perseguir ou atacar', () 
   monster.getObjectByName('tree_monster_mouth').userData.onAxeHit();
   assert.equal(monster.userData.woodAvailable, 3);
 });
+
+test('lua furiosa encerra espera inicial e deixa a criatura mais rápida e persecutória', () => {
+  const scene = new THREE.Scene();
+  const monster = createTreeMonster(scene);
+  monster.userData.worldPosition = { x: 0, z: -15 };
+  const playerPos = new THREE.Vector3(0, 1.6, 0);
+  updateTreeMonster(monster, playerPos, 1, false, true);
+  assert.equal(monster.userData.graceRemaining, 0);
+  assert.equal(monster.visible, true);
+  assert.ok(monster.userData.worldPosition.z > -15 + 1.0);
+});
