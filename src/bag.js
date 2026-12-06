@@ -30,18 +30,25 @@ export function createBagModel(fabricMap = null, leatherMap = null) {
   base.scale.set(1.18, 1, .88);
   base.position.y = -.21;
 
-  // Borda franzida superior e boca escura interna.
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(.225, .205, .06, 7, 1, true), leatherMat);
-  collar.scale.set(1.18, 1, .88);
+  // Borda franzida superior e boca escura com profundidade interna.
+  const collarMat = new THREE.MeshLambertMaterial({ color: 0x332215, map: leatherMap, flatShading: true, side: THREE.DoubleSide });
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(.235, .205, .07, 7, 1, true), collarMat);
+  collar.scale.set(1.22, 1, .92);
   collar.position.y = .15;
 
-  const mouth = new THREE.Mesh(new THREE.CylinderGeometry(.19, .14, .18, 7), interiorMat);
-  mouth.scale.set(1.12, 1, .82);
-  mouth.position.y = .09;
+  const mouthMat = new THREE.MeshBasicMaterial({ color: 0x070504, side: THREE.BackSide });
+  const mouth = new THREE.Mesh(new THREE.CylinderGeometry(.205, .13, .22, 7, 1, true), mouthMat);
+  mouth.scale.set(1.16, 1, .86);
+  mouth.position.y = .06;
+
+  const mouthFloor = new THREE.Mesh(new THREE.CircleGeometry(.13, 7), interiorMat);
+  mouthFloor.rotation.x = -Math.PI / 2;
+  mouthFloor.scale.set(1.16, .86, 1);
+  mouthFloor.position.y = -.045;
 
   // Cordão e fivela frontal.
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(.215, .215, .022, 7), cordMat);
-  cord.scale.set(1.19, 1, .89);
+  cord.scale.set(1.2, 1, .9);
   cord.position.y = .12;
 
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(.06, .045, .02), brassMat);
@@ -59,7 +66,7 @@ export function createBagModel(fabricMap = null, leatherMap = null) {
   flap.position.set(0, 0, .11);
   flapPivot.add(flap);
 
-  group.add(body, base, collar, mouth, cord, buckle, strap, flapPivot);
+  group.add(body, base, collar, mouth, mouthFloor, cord, buckle, strap, flapPivot);
   group.userData.flapPivot = flapPivot;
   group.userData.collar = collar;
   return group;
@@ -71,19 +78,19 @@ export function updateBagModel(model, openProgress) {
   model.visible = t > 0.01;
   if (!model.visible) return;
   const ease = 1 - Math.pow(1 - t, 3);
-  // Sai do lado esquerdo inferior e ergue na frente da câmera inclinando a boca para o jogador.
+  // Sai do lado esquerdo inferior e inclina o topo (+Y) na direção da câmera (+Z) para mostrar a boca aberta.
   model.position.set(
     THREE.MathUtils.lerp(-.44, 0, ease),
-    THREE.MathUtils.lerp(-.58, -.21, ease),
-    THREE.MathUtils.lerp(-.38, -.56, ease),
+    THREE.MathUtils.lerp(-.58, -.22, ease),
+    THREE.MathUtils.lerp(-.38, -.52, ease),
   );
   model.rotation.set(
-    THREE.MathUtils.lerp(.35, -.78, ease),
-    THREE.MathUtils.lerp(.55, .04, ease),
+    THREE.MathUtils.lerp(-.25, .94, ease),
+    THREE.MathUtils.lerp(.55, .03, ease),
     THREE.MathUtils.lerp(-.28, 0, ease),
   );
   if (model.userData.flapPivot) {
-    model.userData.flapPivot.rotation.x = THREE.MathUtils.lerp(0, -1.9, ease);
+    model.userData.flapPivot.rotation.x = THREE.MathUtils.lerp(0, -1.65, ease);
   }
 }
 
@@ -135,18 +142,18 @@ export function createBagOverlay(bag) {
   const overlay = document.createElement('div');
   overlay.id = 'rustic-bag';
   overlay.hidden = true;
-  overlay.style.cssText = 'position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:13vh;background:rgba(4,3,2,.24);opacity:0;transition:opacity 180ms ease-out;z-index:19;font-family:monospace;pointer-events:none;';
+  overlay.style.cssText = 'position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:17vh;background:rgba(4,3,2,.18);opacity:0;transition:opacity 180ms ease-out;z-index:19;font-family:monospace;pointer-events:none;';
 
-  // Grade compacta posicionada sobre a boca aberta do modelo 3D da bolsa.
+  // Grade compacta encaixada dentro da boca aberta do modelo 3D da bolsa.
   const mouthHud = document.createElement('div');
-  mouthHud.style.cssText = 'width:min(360px,82vw);padding:10px 12px;transform:translateY(24px) scale(.92);transition:transform 220ms cubic-bezier(.18,.88,.3,1),opacity 180ms ease-out;opacity:0;';
+  mouthHud.style.cssText = 'width:min(280px,64vw);padding:6px 8px;transform:translateY(18px) scale(.9);transition:transform 220ms cubic-bezier(.18,.88,.3,1),opacity 180ms ease-out;opacity:0;';
 
   const grid = document.createElement('div');
-  grid.style.cssText = 'width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;';
+  grid.style.cssText = 'width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;';
 
   const emptyNote = document.createElement('div');
   emptyNote.textContent = 'Bolsa vazia';
-  emptyNote.style.cssText = 'color:#9b8b70;font-size:12px;letter-spacing:1px;text-shadow:0 1px 3px #000;';
+  emptyNote.style.cssText = 'color:#9b8b70;font-size:11px;letter-spacing:1px;text-shadow:0 1px 3px #000;';
 
   mouthHud.append(grid);
   overlay.append(mouthHud);
@@ -154,15 +161,15 @@ export function createBagOverlay(bag) {
 
   const makeSlot = (icon, label, value) => {
     const cell = document.createElement('div');
-    cell.style.cssText = 'width:76px;background:rgba(16,12,8,.82);border:1px solid #523e2a;border-radius:5px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 4px 10px rgba(0,0,0,.8);';
+    cell.style.cssText = 'width:62px;background:rgba(12,9,6,.55);border:1px solid rgba(110,85,56,.45);border-radius:4px;padding:4px 3px;display:flex;flex-direction:column;align-items:center;gap:1px;';
     const ico = document.createElement('div');
     ico.innerHTML = icon;
     const lbl = document.createElement('div');
     lbl.textContent = label;
-    lbl.style.cssText = 'font-size:10px;color:#b4a282;';
+    lbl.style.cssText = 'font-size:9.5px;color:#b8a789;text-shadow:0 1px 2px #000;';
     const val = document.createElement('div');
     val.textContent = value;
-    val.style.cssText = 'font-size:12px;color:#efe2c4;font-weight:bold;';
+    val.style.cssText = 'font-size:11px;color:#efe2c4;font-weight:bold;text-shadow:0 1px 2px #000;';
     cell.append(ico, lbl, val);
     return cell;
   };

@@ -15,7 +15,7 @@ test('bolsa rústica alterna abertura, anima modelo 3D e mostra apenas itens pos
   assert.equal(model.visible, false);
   updateBagModel(model, 1);
   assert.equal(model.visible, true);
-  assert.ok(model.rotation.x < -.5);
+  assert.ok(model.rotation.x > .5);
   assert.ok(model.userData.flapPivot.rotation.x < -1.5);
 
   const empty = collectVisibleBagItems({
