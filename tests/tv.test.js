@@ -1,12 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createTvBroadcast, stepTvBroadcast, TV_LORE_LINES } from '../src/tv.js';
+import { createTvBroadcast, isNearTv, stepTvBroadcast, toggleTv, TV_LORE_LINES, TV_POS } from '../src/tv.js';
 
-test('TV exibe 5 falas sem falha na primeira vez e aplica interferência pelo contador depois', () => {
+test('TV começa desligada, liga com áudio, exibe 5 falas e para quando quebrada', () => {
   const screen = new THREE.Mesh(new THREE.BoxGeometry(1, .6, .04), new THREE.MeshBasicMaterial());
   const tv = createTvBroadcast(screen);
-  const pos = new THREE.Vector3(0, 1, -3);
+  const pos = new THREE.Vector3(TV_POS.x, TV_POS.y, TV_POS.z);
+
+  assert.equal(tv.on, false);
+  assert.equal(isNearTv({ x: TV_POS.x, z: TV_POS.z + 1 }), true);
+  assert.equal(isNearTv({ x: TV_POS.x, z: TV_POS.z + 4 }), false);
+  assert.equal(stepTvBroadcast(tv, .5, false, pos, pos), '');
+
+  let beeps = 0;
+  let speeches = 0;
+  let humUpdates = 0;
+  let stops = 0;
+  tv.audio = {
+    beep() { beeps++; },
+    speak() { speeches++; },
+    updateHum(active) { if (active) humUpdates++; },
+    stop() { stops++; },
+  };
+
+  assert.equal(toggleTv(tv, false), true);
+  assert.equal(tv.on, true);
+
   const seen = new Set();
   let glitchBeforeAll = false;
   let glitchAfterAll = false;
@@ -26,5 +46,11 @@ test('TV exibe 5 falas sem falha na primeira vez e aplica interferência pelo co
   assert.equal(glitchBeforeAll, false);
   assert.equal(glitchAfterAll, true);
   assert.ok(staticCalls > 0);
+  assert.ok(beeps > 0);
+  assert.ok(speeches >= TV_LORE_LINES.length);
+  assert.ok(humUpdates > 0);
+
   assert.equal(stepTvBroadcast(tv, .5, true, pos, pos), '');
+  assert.equal(tv.on, false);
+  assert.ok(stops > 0);
 });

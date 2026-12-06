@@ -11,7 +11,7 @@ import { makeBreakableDoor, makeBreakableGlass, makeBreakableLamp, makeBreakable
 import { makeBreakableForest, stepFallenTrees, wrapPlayer } from './forest.js';
 import { carryRadio, createRadioBroadcast, dropRadio, isNearRadio, radioVolume, stepRadioBroadcast, toggleRadio } from './radio.js';
 import { RADIO_SUBTITLES, subtitleAt } from './subtitles.js';
-import { createTvBroadcast, stepTvBroadcast } from './tv.js';
+import { createTvBroadcast, isNearTv, stepTvBroadcast, toggleTv } from './tv.js';
 import { Shotgun, SHOTGUN } from './shotgun.js';
 import { createShotgunModel, updateShotgunModel } from './shotgun_visual.js';
 import { ShotgunEffects } from './shotgun_effects.js';
@@ -395,6 +395,9 @@ document.addEventListener('keydown', (event) => {
         radioBroadcast.enabled = !radioBroadcast.enabled;
         voiceSample.volume = radioVolume(camera.position, radioPosition);
         toggleRadio(voiceSample).catch(() => { radioError = true; });
+      } else if (isNearTv(player) && !tvState.broken) {
+        toggleTv(tvBroadcast, tvState.broken);
+        shotgunEffects.sound('reload');
       } else if (canUseFridge(fridge, player) && !fridge.open && openFridge(fridge, player)) {
         shotgunEffects.sound('wood');
       } else if (canUseFridge(fridge, player) && fridge.open && enterFridge(fridge, player)) {
@@ -648,6 +651,7 @@ function frame(now) {
   const nearAxeMount = !occupiedSeat && !fridge.occupied && axe.canInteractMount(player) && (!axe.owned || activeWeapon === 'axe');
   radioGroup.getWorldPosition(radioPosition);
   const nearRadio = !occupiedSeat && !fridge.occupied && !radioCarried && isNearRadio(player, radioPosition);
+  const nearTv = !occupiedSeat && !fridge.occupied && isNearTv(player);
   const nearDoor = !fridge.occupied && Math.hypot(player.x - (DOOR.hingeX + DOOR.width / 2), player.z - DOOR.hingeZ) <= 2.4;
   let prompt = document.pointerLockElement !== renderer.domElement || book.open ? '' : fridge.occupied ? (fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '')
     : occupiedSeat ? '[E] Levantar'
@@ -661,6 +665,7 @@ function frame(now) {
           : crate && inventory.wood > 0 && crate.wood < CRATE_CAPACITY ? `[E] Guardar madeira na caixa (${crate.wood}/${CRATE_CAPACITY})`
           : log ? '[Machado] Cortar tronco caído'
       : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
+        : nearTv ? (tvState.broken ? 'TV quebrada' : tvBroadcast.on ? '[E] Desligar TV' : '[E] Ligar TV')
         : nearFridge ? (fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira')
           : pickup?.kind === 'gun' ? '[E] Pegar espingarda'
             : nearAxeMount ? (axe.owned ? '[E] Guardar machado' : '[E] Pegar machado')

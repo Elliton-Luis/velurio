@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+export const TV_POS = { x: -1.2, y: 1.08, z: -3.16, interactionRange: 2.1, audibleRange: 10 };
+
 export const TV_LORE_LINES = [
   'ATENÇÃO: Bolhas escuras impenetráveis surgiram em várias regiões.',
   'Milhares de pessoas ficaram presas lá dentro. Procure abrigo.',
@@ -9,6 +11,23 @@ export const TV_LORE_LINES = [
 ];
 
 const SLIDE_DURATION = 4.6;
+
+export function isNearTv(player, position = TV_POS) {
+  return Math.hypot(player.x - position.x, player.z - position.z) <= TV_POS.interactionRange;
+}
+
+export function tvVolume(listener, position = TV_POS) {
+  if (!listener) return 1;
+  const distance = Math.hypot(listener.x - position.x, listener.y - position.y, listener.z - position.z);
+  return Math.max(0, Math.min(1, 1 - Math.max(0, distance - 1.2) / (TV_POS.audibleRange - 1.2)));
+}
+
+function drawOffScreen(ctx) {
+  ctx.fillStyle = '#181c1b';
+  ctx.fillRect(0, 0, 64, 48);
+  ctx.fillStyle = 'rgba(200,212,208,.08)';
+  ctx.fillRect(6, 6, 18, 4);
+}
 
 function drawTvSlide(ctx, index, glitch, time) {
   ctx.fillStyle = '#18201e';
@@ -21,7 +40,6 @@ function drawTvSlide(ctx, index, glitch, time) {
   ctx.fillRect(3, 3, 18, 2);
 
   if (index === 0) {
-    // Globo com bolhas escuras.
     ctx.strokeStyle = '#738b82';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -34,7 +52,6 @@ function drawTvSlide(ctx, index, glitch, time) {
       ctx.fill();
     }
   } else if (index === 1) {
-    // Cabana isolada dentro de uma bolha escura.
     ctx.fillStyle = '#07090a';
     ctx.beginPath();
     ctx.arc(32, 28, 15, 0, Math.PI * 2);
@@ -44,7 +61,6 @@ function drawTvSlide(ctx, index, glitch, time) {
     ctx.fillStyle = '#d9be82';
     ctx.fillRect(30, 30, 3, 3);
   } else if (index === 2) {
-    // Casa com tábuas / barricada.
     ctx.fillStyle = '#7c857c';
     ctx.fillRect(18, 20, 28, 18);
     ctx.fillStyle = '#252927';
@@ -53,7 +69,6 @@ function drawTvSlide(ctx, index, glitch, time) {
     ctx.fillRect(25, 28, 14, 2);
     ctx.fillRect(25, 33, 14, 2);
   } else if (index === 3) {
-    // Torre de rádio alcançando sinal acima da névoa.
     ctx.fillStyle = '#404c47';
     ctx.fillRect(0, 31, 64, 17);
     ctx.fillStyle = '#b4beb2';
@@ -65,7 +80,6 @@ function drawTvSlide(ctx, index, glitch, time) {
     ctx.arc(32, 13, 6 + Math.floor((time * 4) % 4), Math.PI * 1.15, Math.PI * 1.85);
     ctx.stroke();
   } else {
-    // Alerta final: silhueta de árvore/criatura na escuridão.
     ctx.fillStyle = '#090b0c';
     ctx.fillRect(0, 8, 64, 40);
     ctx.fillStyle = '#2c3430';
@@ -76,7 +90,6 @@ function drawTvSlide(ctx, index, glitch, time) {
     ctx.fillRect(30, 22, 4, 2);
   }
 
-  // Interferência / estática periódica na imagem.
   if (glitch > 0) {
     for (let i = 0; i < 42; i++) {
       const gx = Math.floor(((i * 37 + time * 190) % 64));
@@ -85,6 +98,77 @@ function drawTvSlide(ctx, index, glitch, time) {
       ctx.fillRect(gx, gy, 4 + (i % 6), 1);
     }
   }
+}
+
+function createTvAudio() {
+  let ctx = null;
+  let hum = null;
+  let humGain = null;
+
+  const ensure = () => {
+    if (typeof window === 'undefined') return false;
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return false;
+    if (!ctx) ctx = new AudioContext();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return true;
+  };
+
+  return {
+    updateHum(active, volume) {
+      if (!active || volume <= .02) {
+        if (humGain && ctx) humGain.gain.setTargetAtTime(0, ctx.currentTime, .04);
+        return;
+      }
+      if (!ensure()) return;
+      if (!hum) {
+        hum = ctx.createOscillator();
+        hum.type = 'sawtooth';
+        hum.frequency.value = 118;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 260;
+        humGain = ctx.createGain();
+        humGain.gain.value = 0;
+        hum.connect(filter).connect(humGain).connect(ctx.destination);
+        hum.start();
+      }
+      humGain.gain.setTargetAtTime(volume * .035, ctx.currentTime, .06);
+    },
+    beep(volume) {
+      if (volume <= .02 || !ensure()) return;
+      const now = ctx.currentTime;
+      for (const freq of [880, 1046]) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(volume * .05, now);
+        gain.gain.exponentialRampToValueAtTime(.001, now + .18);
+        osc.connect(gain).connect(ctx.destination);
+        osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+        osc.start(now);
+        osc.stop(now + .18);
+      }
+    },
+    speak(text, volume) {
+      if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+      if (volume <= .05) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'pt-BR';
+      utterance.pitch = .88;
+      utterance.rate = 1.02;
+      utterance.volume = volume;
+      window.speechSynthesis.speak(utterance);
+    },
+    stop() {
+      if (humGain && ctx) humGain.gain.setTargetAtTime(0, ctx.currentTime, .02);
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    },
+  };
 }
 
 export function createTvBroadcast(screenMesh) {
@@ -96,10 +180,12 @@ export function createTvBroadcast(screenMesh) {
     canvas.width = 64;
     canvas.height = 48;
     ctx = canvas.getContext('2d');
+    drawOffScreen(ctx);
     texture = new THREE.CanvasTexture(canvas);
     texture.magFilter = THREE.NearestFilter;
     texture.minFilter = THREE.NearestFilter;
     texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
     if (screenMesh?.material) {
       screenMesh.material = screenMesh.material.clone();
       screenMesh.material.map = texture;
@@ -108,8 +194,10 @@ export function createTvBroadcast(screenMesh) {
     }
   }
   return {
+    on: false,
     time: 0,
     slideIndex: 0,
+    spokenSlide: -1,
     counter: 0,
     heard: new Set(),
     heardAll: false,
@@ -120,22 +208,55 @@ export function createTvBroadcast(screenMesh) {
     ctx,
     texture,
     screenMesh,
+    audio: createTvAudio(),
   };
 }
 
-export function stepTvBroadcast(tv, dt, broken, listenerPos, tvPos, onStatic = () => {}) {
-  if (!tv) return '';
-  if (broken) {
+export function toggleTv(tv, broken = false) {
+  if (!tv || broken) return false;
+  tv.on = !tv.on;
+  if (!tv.on) {
+    tv.spokenSlide = -1;
     tv.caption = '';
     tv.glitch = false;
+    tv.audio.stop();
+    if (tv.ctx && tv.texture) {
+      drawOffScreen(tv.ctx);
+      tv.texture.needsUpdate = true;
+    }
+  }
+  return tv.on;
+}
+
+export function stepTvBroadcast(tv, dt, broken, listenerPos, tvPos = TV_POS, onStatic = () => {}) {
+  if (!tv) return '';
+  if (broken || !tv.on) {
+    if (broken && tv.on) tv.on = false;
+    tv.caption = '';
+    tv.glitch = false;
+    tv.spokenSlide = -1;
+    tv.audio.stop();
+    if (tv.ctx && tv.texture && !broken) {
+      drawOffScreen(tv.ctx);
+      tv.texture.needsUpdate = true;
+    }
     return '';
   }
+
+  const vol = tvVolume(listenerPos, tvPos);
+  tv.audio.updateHum(true, vol);
 
   tv.time = (tv.time + dt) % (TV_LORE_LINES.length * SLIDE_DURATION);
   const nextSlide = Math.floor(tv.time / SLIDE_DURATION);
   if (nextSlide !== tv.slideIndex) {
     tv.slideIndex = nextSlide;
     tv.counter++;
+  }
+
+  if (tv.spokenSlide !== tv.slideIndex) {
+    tv.spokenSlide = tv.slideIndex;
+    if (tv.slideIndex === 0) tv.audio.beep(vol);
+    tv.audio.speak(TV_LORE_LINES[tv.slideIndex], vol);
   }
 
   const nearTv = !listenerPos || !tvPos || listenerPos.distanceTo(tvPos) < 6.5;
