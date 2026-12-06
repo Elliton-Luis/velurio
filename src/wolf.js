@@ -80,6 +80,7 @@ export function createWolf(parent, texture = null) {
     walkTime: 0,
     dead: false,
     skinned: false,
+    respawnTimer: 0,
     legs,
     targetEntry: null,
     onHowl: null,
@@ -131,6 +132,20 @@ export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
         const side = i % 2 === 0 ? 1 : -1;
         state.legs[i].rotation.x = (i < 2 ? -.35 : .42) * fallEase - stagger * .25;
         state.legs[i].rotation.z = side * .28 * fallEase;
+      }
+    } else {
+      state.respawnTimer = (state.respawnTimer ?? 0) + Math.max(0, dt);
+      if (state.respawnTimer >= (angry ? 40 : 60)) {
+        state.dead = false;
+        state.skinned = false;
+        state.respawnTimer = 0;
+        state.phase = 'dormant';
+        state.cooldown = 35;
+        wolf.scale.y = 1;
+        wolf.rotation.set(0, 0, 0);
+        for (const leg of state.legs) leg.rotation.set(0, 0, 0);
+        wolf.visible = false;
+        wolf.traverse((child) => { if (child.isMesh) child.userData.shotgunIgnore = false; });
       }
     }
     return;

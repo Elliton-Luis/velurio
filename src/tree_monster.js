@@ -119,6 +119,22 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
     } else {
       monster.rotation.x = 0;
       monster.rotation.z = Math.PI / 2 - .06;
+      state.respawnTimer = (state.respawnTimer ?? 0) + Math.max(0, delta);
+      if (state.respawnTimer >= (angry ? 30 : 45)) {
+        state.dead = false;
+        state.fallProgress = 0;
+        state.respawnTimer = 0;
+        state.woodHits = 0;
+        state.woodAvailable = 0;
+        state.target = null;
+        monster.rotation.set(0, 0, 0);
+        for (const arm of state.arms) arm.rotation.set(0, 0, 0);
+        const angle = (cameraPosition.x + cameraPosition.z) * 1.7 + .8;
+        state.worldPosition.x = wrapCoordinate(cameraPosition.x + Math.cos(angle) * 24);
+        state.worldPosition.z = wrapCoordinate(cameraPosition.z + Math.sin(angle) * 24);
+        monster.visible = false;
+        return;
+      }
     }
     const position = nearestWrappedPosition(state.worldPosition, cameraPosition);
     const dip = (state.fallProgress ?? 1) < 1 ? Math.sin((state.fallProgress ?? 0) * Math.PI) * -.08 : 0;

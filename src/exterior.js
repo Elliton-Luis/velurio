@@ -180,8 +180,19 @@ export function createExterior(scene) {
   }
 
   exterior.userData.forest = createForest(exterior);
-  exterior.userData.monster = createTreeMonster(exterior, exterior.userData.forest.texture);
-  exterior.userData.wolf = createWolf(exterior, exterior.userData.forest.texture);
+  const treeTexture = exterior.userData.forest.texture;
+  const monsterA = createTreeMonster(exterior, treeTexture);
+  const monsterB = createTreeMonster(exterior, treeTexture);
+  monsterB.userData.worldPosition = { x: -16, z: 18 };
+  monsterB.userData.graceRemaining = 720;
+  exterior.userData.monster = monsterA;
+  exterior.userData.monsters = [monsterA, monsterB];
+
+  const wolfA = createWolf(exterior, treeTexture);
+  const wolfB = createWolf(exterior, treeTexture);
+  wolfB.userData.cooldown = 105;
+  exterior.userData.wolf = wolfA;
+  exterior.userData.wolves = [wolfA, wolfB];
 
   const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe6ede4, map: makeTexture('moon'), fog: false }));
   moon.name = 'moon';
@@ -271,7 +282,9 @@ export function updateMoon(exterior, dt) {
 
 export function updateExteriorLOD(exterior, cameraPosition, force = false) {
   updateForest(exterior.userData.forest, cameraPosition, force);
-  updateTreeMonster(exterior.userData.monster, cameraPosition);
+  for (const m of exterior.userData.monsters ?? [exterior.userData.monster]) {
+    updateTreeMonster(m, cameraPosition);
+  }
   exterior.userData.road.position.x = Math.round(cameraPosition.x / 24) * 24;
   exterior.userData.road.position.z = cameraPosition.z + wrapCoordinate(10 - cameraPosition.z);
   const streetZ = cameraPosition.z + wrapCoordinate(7.2 - cameraPosition.z);

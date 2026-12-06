@@ -217,10 +217,13 @@ makeBreakableForest(
   },
 );
 const lightSources = createLightSourceSystem(scene, materials.wood.map);
+const hearMonsters = (pos, kind) => {
+  for (const m of exterior.userData.monsters) m.userData.hear?.(pos, kind);
+};
 const traps = createTrapSystem(scene, materials.wood.map, {
   onTrigger: () => {
     shotgunEffects.sound('wood');
-    exterior.userData.monster.userData.hear?.(player, 'trap');
+    hearMonsters(player, 'trap');
   },
 });
 const playerStatus = createPlayerStatus();
@@ -242,14 +245,14 @@ const door = createDoor(scene, materials.wood.map, materials.tv.map);
 makeBreakableDoor(door, (sound) => shotgunEffects.sound(sound));
 boxes.push(door.collider);
 const barricades = createBarricades(scene, materials.wood.map, (opening) => {
-  exterior.userData.monster.userData.hear(opening);
+  hearMonsters(opening);
   shotgunEffects.sound('wood');
 });
 const woodCrates = createWoodCrateSystem(scene, materials.wood.map, boxes, (action, crate) => {
   if (action === 'craft') makeBreakableWood(crate.woodParts, scene, (sound) => shotgunEffects.sound(sound));
   shotgunEffects.sound('wood');
 }, () => exterior.userData.forest.colliders);
-exterior.userData.monster.userData.house = {
+const monsterHouse = {
   entries: [
     { outer: { x: 2.9, z: 4.8 }, inner: { x: 2.9, z: 3.2 },
       blocked: () => barricades.door.boards.length > 0 || door.angle < 1.2,
@@ -262,8 +265,9 @@ exterior.userData.monster.userData.house = {
       attack: () => { if (!barricades.damage(barricades.side) && !sideWindow.broken) sideGlass.userData.onShot(); else shotgunEffects.sound('wood'); } },
   ],
 };
+for (const m of exterior.userData.monsters) m.userData.house = monsterHouse;
 let wolfHowlCaptionTimer = 0;
-exterior.userData.wolf.userData.house = {
+const wolfHouse = {
   windowEntries: [
     { outer: { x: 3, z: -4.8 }, inner: { x: 3, z: -2.9 },
       blocked: () => barricades.rear.boards.length > 0,
@@ -275,11 +279,15 @@ exterior.userData.wolf.userData.house = {
       breakBarricade: () => { if (barricades.damage(barricades.side)) shotgunEffects.sound('wood'); } },
   ],
 };
-exterior.userData.wolf.userData.onHowl = () => {
+const onWolfHowl = () => {
   wolfHowlCaptionTimer = 4.2;
   wolfHowlAudio.currentTime = 0;
   wolfHowlAudio.play().catch(() => shotgunEffects.sound('howl'));
 };
+for (const w of exterior.userData.wolves) {
+  w.userData.house = wolfHouse;
+  w.userData.onHowl = onWolfHowl;
+}
 const fridge = createFridge(scene, materials.tv.map);
 boxes.push(fridge.collider);
 const shelf = createSteelShelf(scene, materials.wood.map, materials.tv.map);
@@ -311,6 +319,8 @@ const forestLoot = createForestLoot(exterior, exterior.userData.forest, material
 const wallPainting = createWallPainting(scene, materials.wood.map, materials.tv.map);
 const flashlight = createFlashlightSystem(scene, camera, materials.tv.map);
 const deathSequence = createDeathSequence();
+let activeKillerWolf = exterior.userData.wolf;
+let activeKillerMonster = exterior.userData.monster;
 const book = new CraftBook();
 const bookPickup = createBookPickup(scene, materials.wood.map);
 const bookOverlay = createBookOverlay(book);
@@ -371,6 +381,8 @@ function currentAimed() {
   const brokenPosts = exterior.userData.streetlights.filter((p) =>
     p.userData.broken && (!p.userData.steelLooted || p.userData.woodAvailable > 0 || (p.userData.fallProgress >= 1 && !p.userData.woodHits)));
   const lootMeshes = forestLoot.items.filter((i) => !i.collected).map((i) => i.mesh);
+  const deadWolves = exterior.userData.wolves.filter((w) => w.userData.dead && !w.userData.skinned);
+  const deadMonsters = exterior.userData.monsters.filter((m) => m.userData.dead && m.userData.fallProgress >= 1);
   return pickAimedTarget(camera, [
     { kind: 'book', objects: bookPickup, reach: 2.0, when: () => !book.owned },
     { kind: 'gun', objects: shotgunPickup, reach: 2.1, when: () => !shotgun.owned },
@@ -385,8 +397,8 @@ function currentAimed() {
     { kind: 'droppedPlank', objects: droppedPlanks, reach: 2.2, when: () => droppedPlanks.length > 0 },
     { kind: 'crate', objects: crateMeshes, reach: 2.2, when: () => crateMeshes.length > 0 },
     { kind: 'fallenWood', objects: fallenMeshes, reach: 2.6, when: () => fallenMeshes.length > 0 },
-    { kind: 'deadWolf', objects: exterior.userData.wolf, reach: 2.5, when: () => exterior.userData.wolf.userData.dead && !exterior.userData.wolf.userData.skinned },
-    { kind: 'deadMonster', objects: exterior.userData.monster, reach: 2.6, when: () => exterior.userData.monster.userData.dead && exterior.userData.monster.userData.fallProgress >= 1 },
+    { kind: 'deadWolf', objects: deadWolves, reach: 2.5, when: () => deadWolves.length > 0 },
+    { kind: 'deadMonster', objects: deadMonsters, reach: 2.6, when: () => deadMonsters.length > 0 },
     { kind: 'brokenPost', objects: brokenPosts, reach: 2.3, when: () => brokenPosts.length > 0 },
     { kind: 'anvil', objects: forge.anvilGroup, reach: 2.0 },
     { kind: 'forge', objects: forge.forgeGroup, reach: 2.0 },
@@ -523,7 +535,8 @@ document.addEventListener('keydown', (event) => {
         if (!wallPainting.fallen && wallPainting.knockDown()) shotgunEffects.sound('wood');
         else if (wallPainting.loot(inventory)) { nailsPickupProgress = .01; shotgunEffects.sound('metal'); }
       } else if (aimed.kind === 'deadWolf') {
-        if (exterior.userData.wolf.userData.skin(inventory)) shotgunEffects.sound('wood');
+        const w = exterior.userData.wolves.find((entry) => entry === aimed.hit.object || entry.getObjectById(aimed.hit.object.id));
+        if (w?.userData.skin(inventory)) shotgunEffects.sound('wood');
       } else if (aimed.kind === 'brokenPost') {
         const post = exterior.userData.streetlights.find((p) => p === aimed.hit.object || p.getObjectById(aimed.hit.object.id));
         if (post && post.userData.woodHits >= 1 && post.userData.woodAvailable > 0) {
@@ -560,8 +573,9 @@ document.addEventListener('keydown', (event) => {
         const tree = exterior.userData.forest.fallenTrees.find((t) => t.fallenMesh === aimed.hit.object || t.fallenMesh?.getObjectById(aimed.hit.object.id));
         if (tree && collectWood(inventory, tree)) shotgunEffects.sound('wood');
       } else if (aimed.kind === 'deadMonster') {
-        const m = exterior.userData.monster.userData;
-        if (m.woodAvailable > 0 && collectWood(inventory, { ...m, woodType: 'monster', get woodAvailable() { return m.woodAvailable; }, set woodAvailable(v) { m.woodAvailable = v; } })) {
+        const targetMonster = exterior.userData.monsters.find((entry) => entry === aimed.hit.object || entry.getObjectById(aimed.hit.object.id));
+        const m = targetMonster?.userData;
+        if (m && m.woodAvailable > 0 && collectWood(inventory, { ...m, woodType: 'monster', get woodAvailable() { return m.woodAvailable; }, set woodAvailable(v) { m.woodAvailable = v; } })) {
           shotgunEffects.sound('wood');
         }
       } else if (aimed.kind === 'droppedPlank') {
@@ -831,7 +845,7 @@ function frame(now) {
   } else accumulator = 0;
   if (deathSequence.active) {
     shotgunView.visible = axeView.visible = hammerView.visible = knifeView.visible = false;
-    if (deathSequence.step(dt, camera, exterior.userData.wolf, exterior.userData.monster)) {
+    if (deathSequence.step(dt, camera, activeKillerWolf, activeKillerMonster)) {
       deathScreen.hidden = false;
     }
   } else {
@@ -952,7 +966,8 @@ function frame(now) {
       }
       else if (aimed.kind === 'fallenWood' && aimedTree) prompt = aimedTree.woodAvailable > 0 ? `[E] Pegar madeira (${aimedTree.woodAvailable} disponíveis)` : '[Machado] Cortar tronco caído';
       else if (aimed.kind === 'deadMonster') {
-        const m = exterior.userData.monster.userData;
+        const targetMonster = exterior.userData.monsters.find((entry) => entry === aimed.hit.object || entry.getObjectById(aimed.hit.object.id));
+        const m = targetMonster?.userData ?? exterior.userData.monster.userData;
         prompt = m.woodAvailable > 0 ? `[E] Pegar madeira escura (${m.woodAvailable} disponíveis)` : m.woodHits < 1 ? '[Machado] Cortar criatura caída' : '';
       }
       else if (aimed.kind === 'droppedPlank' && inventory.wood < WOOD_CAPACITY) prompt = '[E] Pegar madeira no chão';
@@ -1019,16 +1034,19 @@ function frame(now) {
     deathScreen.hidden = false;
     document.exitPointerLock();
   }
-  const monster = exterior.userData.monster;
-  const wolf = exterior.userData.wolf;
+  const monsters = exterior.userData.monsters;
+  const wolves = exterior.userData.wolves;
   const insideCabin = Math.abs(player.x) < 4.9 && Math.abs(player.z) < 3.9;
   const inLight = (insideCabin && generator.running && lightOn && !lampState.broken) ||
     Boolean(flashlight?.on) ||
     lightSources.hasLightNear(player.x, player.z);
-  const monsterPos = monster.userData?.worldPosition ?? monster.position;
-  const monsterDist = (!monster.userData?.dead && monster.visible)
-    ? Math.hypot(monsterPos.x - player.x, monsterPos.z - player.z)
-    : Infinity;
+  let monsterDist = Infinity;
+  for (const m of monsters) {
+    if (!m.userData?.dead && m.visible) {
+      const mPos = m.userData?.worldPosition ?? m.position;
+      monsterDist = Math.min(monsterDist, Math.hypot(mPos.x - player.x, mPos.z - player.z));
+    }
+  }
   const moving = (keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD')) &&
     !occupiedSeat && !fridge.occupied && !book.open && !bag.open;
   const sprinting = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !crouchToggled;
@@ -1036,30 +1054,40 @@ function frame(now) {
     statusFrame = playerStatus.step(dt, { sprinting, moving, inLight, monsterDistance: monsterDist });
     statusOverlay.sync(playerStatus);
   }
-  const monsterTrapped = traps.step(dt, monster);
   if (!playerDead && document.pointerLockElement === renderer.domElement) {
     const moonAngry = Boolean(moonMesh?.userData.anger);
     const disguised = Boolean(inventory.wearingWolfPelt);
-    if (monster.userData.dead) {
-      updateTreeMonster(monster, camera.position, dt, false);
-    } else {
-      updateMonsterLight(monster, generator.running && lightOn && !lampState.broken, dt, moonAngry ? 5.8 : 8.5);
-      const observed = monster.visible && canSeeTreeMonster(camera, monster, scene);
-      if (!monsterTrapped) updateTreeMonster(monster, camera.position, dt, observed, moonAngry, disguised);
-      if (!cheats.godMode && !fridge.occupied && monsterCanReachPlayer(monster, player, disguised) &&
-          canSeeTreeMonster(camera, monster, scene, false)) {
-        playerDead = true;
-        deathSequence.start('tree', player, wolf, monster);
-        shotgunEffects.sound('wood');
-        document.exitPointerLock();
+    for (const m of monsters) {
+      const mTrapped = traps.step(dt, m);
+      if (m.userData.dead) {
+        updateTreeMonster(m, camera.position, dt, false, moonAngry);
+      } else {
+        updateMonsterLight(m, generator.running && lightOn && !lampState.broken, dt, moonAngry ? 5.8 : 8.5);
+        const observed = m.visible && canSeeTreeMonster(camera, m, scene);
+        if (!mTrapped) updateTreeMonster(m, camera.position, dt, observed, moonAngry, disguised);
+        if (!cheats.godMode && !fridge.occupied && monsterCanReachPlayer(m, player, disguised) &&
+            canSeeTreeMonster(camera, m, scene, false)) {
+          playerDead = true;
+          activeKillerMonster = m;
+          deathSequence.start('tree', player, activeKillerWolf, m);
+          shotgunEffects.sound('wood');
+          document.exitPointerLock();
+          break;
+        }
       }
     }
-    updateWolf(wolf, player, dt, moonAngry, disguised);
-    if (!cheats.godMode && !fridge.occupied && wolfCanReachPlayer(wolf, player, disguised)) {
-      playerDead = true;
-      deathSequence.start('wolf', player, wolf, monster);
-      shotgunEffects.sound('shot');
-      document.exitPointerLock();
+    if (!playerDead) {
+      for (const w of wolves) {
+        updateWolf(w, player, dt, moonAngry, disguised);
+        if (!cheats.godMode && !fridge.occupied && wolfCanReachPlayer(w, player, disguised)) {
+          playerDead = true;
+          activeKillerWolf = w;
+          deathSequence.start('wolf', player, w, activeKillerMonster);
+          shotgunEffects.sound('shot');
+          document.exitPointerLock();
+          break;
+        }
+      }
     }
   }
   renderer.render(scene, camera);

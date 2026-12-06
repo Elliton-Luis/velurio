@@ -60,4 +60,9 @@ test('lobo uiva exatamente 5s antes de pular pela janela, quebra vidro e ataca n
   for (let i = 0; i < 10; i++) updateWolf(wolf, player, 0.1);
   assert.equal(wolf.userData.deathProgress, 1);
   assert.ok(wolf.rotation.z > 1.4);
+
+  // Após terminar a queda e aguardar o tempo de respawn, o lobo volta a ficar ativo.
+  for (let i = 0; i < 62; i++) updateWolf(wolf, player, 1);
+  assert.equal(wolf.userData.dead, false);
+  assert.equal(wolf.userData.phase, 'dormant');
 });

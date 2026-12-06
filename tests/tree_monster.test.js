@@ -158,3 +158,18 @@ test('criatura entra pela janela quebrada e se aproxima até alcançar o jogador
   assert.equal(glassBroken, true);
   assert.equal(monsterCanReachPlayer(monster, player), true);
 });
+
+test('criatura dá respawn após morrer e cenário suporta mais de uma criatura', () => {
+  const scene = new THREE.Scene();
+  const exterior = createExterior(scene);
+  assert.ok(exterior.userData.monsters.length >= 2);
+  assert.ok(exterior.userData.wolves.length >= 2);
+
+  const monster = exterior.userData.monsters[0];
+  monster.userData.graceRemaining = 0;
+  monster.userData.dead = true;
+  monster.userData.fallProgress = 1;
+  const cam = new THREE.Vector3(0, 1.6, 0);
+  for (let i = 0; i < 46; i++) updateTreeMonster(monster, cam, 1, false, false);
+  assert.equal(monster.userData.dead, false);
+});
