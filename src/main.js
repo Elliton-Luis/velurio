@@ -464,6 +464,7 @@ document.addEventListener('keydown', (event) => {
   if (book.open && !event.repeat) {
     if (event.code === 'KeyA' || event.code === 'ArrowLeft') { book.prevPage(); bookOverlay.sync(); }
     if (event.code === 'KeyD' || event.code === 'ArrowRight') { book.nextPage(); bookOverlay.sync(); }
+    if (event.code === 'KeyE') { bookOverlay.triggerAction?.(); }
     if (event.code === 'Escape') { event.preventDefault(); book.open = false; bookOverlay.sync(); }
     return;
   }
