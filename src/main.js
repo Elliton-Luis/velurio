@@ -298,7 +298,7 @@ function setActiveWeapon(next) {
 
 document.addEventListener('keydown', (event) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab'].includes(event.code)) event.preventDefault();
-  if ((event.code === 'Tab' || event.code === 'KeyG') && !event.repeat && document.pointerLockElement === renderer.domElement && book.owned) {
+  if ((event.code === 'Tab' || event.code === 'KeyG') && !event.repeat && book.owned && (book.open || document.pointerLockElement === renderer.domElement)) {
     book.toggle();
     bookOverlay.sync();
     keys.clear();
@@ -307,7 +307,7 @@ document.addEventListener('keydown', (event) => {
   if (book.open && !event.repeat) {
     if (event.code === 'KeyA' || event.code === 'ArrowLeft') { book.prevPage(); bookOverlay.sync(); }
     if (event.code === 'KeyD' || event.code === 'ArrowRight') { book.nextPage(); bookOverlay.sync(); }
-    if (event.code === 'Escape') { book.open = false; bookOverlay.sync(); }
+    if (event.code === 'Escape') { event.preventDefault(); book.open = false; bookOverlay.sync(); }
     return;
   }
   if (!event.repeat && document.pointerLockElement === renderer.domElement && !fridge.occupied && !occupiedSeat) {
@@ -529,7 +529,10 @@ document.querySelector('#start').addEventListener('click', () => {
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
   intro.classList.toggle('hidden', locked);
-  if (!locked) { keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; blocking = false; }
+  if (!locked) {
+    keys.clear(); jumpQueued = false; fireHeld = false; aiming = false; blocking = false;
+    if (book.open) { book.open = false; bookOverlay.sync(); }
+  }
 });
 document.addEventListener('pointerlockerror', () => { status.textContent = 'Não foi possível capturar o mouse. Tente novamente.'; });
 window.addEventListener('resize', () => {

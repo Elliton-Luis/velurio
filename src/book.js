@@ -88,7 +88,7 @@ export function createBookOverlay(book) {
   const overlay = document.createElement('div');
   overlay.id = 'craft-book';
   overlay.hidden = true;
-  overlay.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,12,.72);z-index:20;font-family:monospace;';
+  overlay.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,10,12,.72);z-index:20;font-family:monospace;';
 
   const card = document.createElement('div');
   card.style.cssText = 'width:min(540px,90vw);background:#cfc3a6;color:#231c15;border:4px solid #4a3525;padding:22px 24px;box-shadow:0 14px 40px rgba(0,0,0,.6);';
@@ -106,7 +106,7 @@ export function createBookOverlay(book) {
 
   const footer = document.createElement('div');
   footer.style.cssText = 'margin-top:16px;padding-top:10px;border-top:1px solid #9d8b6e;display:flex;justify-content:space-between;font-size:12px;color:#4f4030;';
-  footer.textContent = '[A / D] Mudar página  ·  [Tab / G] Fechar livro';
+  footer.textContent = '[A / D] Mudar página  ·  [Tab / G / Esc] Fechar livro';
 
   card.append(header, body, footer);
   overlay.append(card);
