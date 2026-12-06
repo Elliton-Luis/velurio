@@ -23,6 +23,7 @@ import { canUseFridge, closeFridge, createFridge, enterFridge, exitFridge, openF
 import { createMoonVoice } from './moon_voice.js';
 import { canSeeTreeMonster, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from './tree_monster.js';
 import { collectWood, createBarricades, nearestUncutLog, nearestWood, WOOD_CAPACITY } from './survival.js';
+import { CRATE_CAPACITY, CRATE_COST, createWoodCrateSystem } from './wood_crate.js';
 
 const container = document.querySelector('#game');
 const intro = document.querySelector('#intro');
@@ -203,6 +204,10 @@ const barricades = createBarricades(scene, materials.wood.map, (opening) => {
   exterior.userData.monster.userData.hear(opening);
   shotgunEffects.sound('wood');
 });
+const woodCrates = createWoodCrateSystem(scene, materials.wood.map, boxes, (action, crate) => {
+  if (action === 'craft') makeBreakableWood(crate.woodParts, scene, (sound) => shotgunEffects.sound(sound));
+  shotgunEffects.sound('wood');
+});
 exterior.userData.monster.userData.house = {
   entries: [
     { outer: { x: 2.9, z: 4.8 }, inner: { x: 2.9, z: 3.2 },
@@ -271,7 +276,14 @@ document.addEventListener('keydown', (event) => {
     if (event.code === 'KeyB') {
       barricades.build(barricades.nearest(player, camera), inventory, door);
     }
-    if (event.code === 'KeyN') barricades.remove(barricades.nearest(player, camera), inventory);
+    if (event.code === 'KeyN') {
+      if (!barricades.remove(barricades.nearest(player, camera), inventory)) {
+        woodCrates.take(woodCrates.nearest(player), inventory, WOOD_CAPACITY);
+      }
+    }
+    if (event.code === 'KeyX') {
+      woodCrates.craft(player, inventory);
+    }
     if (event.code === 'KeyV' && !radioState.broken && (radioCarried || isNearRadio(player, radioPosition))) {
       if (radioCarried) {
         dropRadio(radioGroup, scene, player);
@@ -299,9 +311,12 @@ document.addEventListener('keydown', (event) => {
     } else {
       const seat = nearestSeat(player);
       const wood = nearestWood(exterior.userData.forest, player);
+      const crate = woodCrates.nearest(player);
       radioGroup.getWorldPosition(radioPosition);
       if (wood && collectWood(inventory, wood)) {
         shotgunEffects.sound('wood');
+      } else if (crate && woodCrates.store(crate, inventory)) {
+        // Som já tocado pelo callback de criação/uso da caixa.
       } else if (!radioCarried && isNearRadio(player, radioPosition) && !radioState.broken) {
         radioError = false;
         radioBroadcast.enabled = !radioBroadcast.enabled;
@@ -487,6 +502,7 @@ function frame(now) {
   const nearby = !occupiedSeat && !fridge.occupied && nearestSeat(player);
   const pickup = !occupiedSeat && !fridge.occupied && pickupChoice();
   const wood = !occupiedSeat && !fridge.occupied && nearestWood(exterior.userData.forest, player);
+  const crate = !occupiedSeat && !fridge.occupied && woodCrates.nearest(player);
   const log = !occupiedSeat && !fridge.occupied && nearestUncutLog(exterior.userData.forest, player);
   const opening = !occupiedSeat && !fridge.occupied && barricades.nearest(player, camera);
   const nearFridge = !occupiedSeat && !fridge.occupied && canUseFridge(fridge, player);
@@ -497,7 +513,8 @@ function frame(now) {
   let prompt = document.pointerLockElement !== renderer.domElement ? '' : fridge.occupied ? (fridge.phase === 'hidden' ? '[E] Sair da geladeira' : '')
     : occupiedSeat ? '[E] Levantar'
       : wood && inventory.wood < WOOD_CAPACITY ? `[E] Pegar madeira (${wood.woodAvailable} disponíveis)`
-        : log ? '[Machado] Cortar tronco caído'
+        : crate && inventory.wood > 0 && crate.wood < CRATE_CAPACITY ? `[E] Guardar madeira na caixa (${crate.wood}/${CRATE_CAPACITY})`
+          : log ? '[Machado] Cortar tronco caído'
       : nearRadio ? (radioState.broken ? 'Rádio quebrado' : radioError ? 'Não foi possível reproduzir o rádio' : voiceSample.paused ? '[E] Ligar rádio' : '[E] Desligar rádio')
         : nearFridge ? (fridge.open ? '[E] Entrar na geladeira · [F] Fechar' : '[E] Abrir geladeira')
           : pickup?.kind === 'gun' ? '[E] Pegar espingarda'
@@ -506,6 +523,12 @@ function frame(now) {
             : nearby ? `[E] Sentar no lado ${nearby.label}` : nearDoor ? (barricades.door.boards.length ? 'Porta barricada' : '[E] Abrir / fechar porta') : '';
   if (document.pointerLockElement === renderer.domElement && opening && !fridge.occupied && !occupiedSeat) {
     prompt += `${prompt ? '\n' : ''}[B] Barricar ${opening.label} (${opening.boards.length}/${opening.maxBoards}) · [N] Retirar tábua`;
+  }
+  if (document.pointerLockElement === renderer.domElement && crate && !fridge.occupied && !occupiedSeat) {
+    prompt += `${prompt ? '\n' : ''}Caixa de madeira (${crate.wood}/${CRATE_CAPACITY})${crate.wood > 0 && inventory.wood < WOOD_CAPACITY ? ' · [N] Retirar madeira' : ''}`;
+  }
+  if (document.pointerLockElement === renderer.domElement && inventory.wood >= CRATE_COST && !fridge.occupied && !occupiedSeat) {
+    prompt += `${prompt ? '\n' : ''}[X] Criar caixa de madeira (${CRATE_COST} madeiras)`;
   }
   if (document.pointerLockElement === renderer.domElement && !radioState.broken && (nearRadio || radioCarried)) {
     prompt += `${prompt ? '\n' : ''}[V] ${radioCarried ? 'Soltar' : 'Pegar'} rádio · [T] Ligar / desligar`;
