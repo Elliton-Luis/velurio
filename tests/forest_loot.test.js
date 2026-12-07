@@ -26,7 +26,8 @@ test('pele do lobo aumenta tolerância dos monstros quando vestida', () => {
   assert.equal(wolfCanReachPlayer(wolf, player, false), true);
   assert.equal(wolfCanReachPlayer(wolf, player, true), false);
 
-  wolf.children[0].userData.onShot();
+  wolf.getObjectByName('wolf_mouth').userData.onHammerHit();
+  wolf.getObjectByName('wolf_mouth').userData.onHammerHit();
   const inv = {};
   assert.equal(wolf.userData.skin(inv), true);
   assert.equal(inv.wearingWolfPelt, true);

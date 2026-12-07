@@ -470,6 +470,7 @@ const knifeView = createKnifeModel(materials.wood.map, materials.tv.map);
 knifeView.visible = false;
 camera.add(knifeView);
 const knifeState = { swinging: false, progress: 0, hitPending: false, cooldown: 0 };
+let hammerWorldTask = false;
 const nailsView = createNailsModel(materials.tv.map);
 nailsView.visible = false;
 camera.add(nailsView);
@@ -975,22 +976,26 @@ document.addEventListener('mousedown', (event) => {
     if (aimed?.kind === 'barricadeBoard') {
       const opening = barricades.openings.find((o) => o.boards.includes(aimed.hit.object));
       if (opening && barricades.reinforce(opening, inventory, aimed.hit.object)) {
+        hammerWorldTask = true;
         hammer.swing();
         shotgunEffects.sound('metal');
         return;
       }
     }
     if (aimed?.kind === 'shedWall' && hammer.swing()) {
+      hammerWorldTask = true;
       abandonedShed.hitWall();
       shotgunEffects.sound('wood');
       return;
     }
     if (aimed?.kind === 'cabinBreach' && hammer.swing()) {
+      hammerWorldTask = true;
       cabinBreach.hit();
       hearMonsters(player, 'hammer');
       shotgunEffects.sound('wood');
       return;
     }
+    hammerWorldTask = false;
     if (hammer.swing()) shotgunEffects.sound('reload');
     return;
   }
@@ -1078,7 +1083,9 @@ function frame(now) {
       if (wasReloading && (shotgun.loaded > loadedBefore || !shotgun.reloading)) shotgunEffects.sound('reload');
       if (axe.update(1 / 60).hitFrame) axeEffects.strike();
       if (hammer.update(1 / 60).hitFrame) {
-        if (forge.nearAnvil(player)) {
+        if (hammerWorldTask) {
+          hammerWorldTask = false;
+        } else if (forge.nearAnvil(player)) {
           const nailsBefore = inventory.nails;
           const hadKnife = inventory.knife;
           const res = forge.hitAnvil(inventory, (s) => shotgunEffects.sound(s));
@@ -1090,6 +1097,8 @@ function frame(now) {
               setActiveWeapon('knife');
             }
           }
+        } else {
+          axeEffects.strike('hammer');
         }
       }
       if (nailsPickupProgress > 0) {

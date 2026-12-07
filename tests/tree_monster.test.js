@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createExterior, updateExteriorLOD } from '../src/exterior.js';
 import { fellTree } from '../src/forest.js';
+import { AxeEffects } from '../src/axe_effects.js';
 import { ShotgunEffects } from '../src/shotgun_effects.js';
-import { canSeeTreeMonster, createTreeMonster, MONSTER_GRACE_SECONDS, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from '../src/tree_monster.js';
+import { canSeeTreeMonster, createTreeMonster, MONSTER_GRACE_SECONDS, MONSTER_MAX_HP, monsterCanReachPlayer, updateMonsterLight, updateTreeMonster } from '../src/tree_monster.js';
 
 test('criatura não aparece nem investiga nos primeiros 10 minutos ativos', () => {
   assert.equal(MONSTER_GRACE_SECONDS, 600);
@@ -99,19 +100,55 @@ test('verificação funciona com floresta instanciada e nuvens do cenário compl
   assert.equal(typeof canSeeTreeMonster(camera, exterior.userData.monster, scene), 'boolean');
 });
 
-test('tiro real na boca mata a criatura e ela deixa de perseguir ou atacar', () => {
+test('criatura resiste ao primeiro tiro e recebe muito mais dano na boca/coração com tiro, machado, faca e marreta', () => {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera();
-  camera.position.set(0, 3.13, 5);
+  camera.position.set(0, 3.08, 2.1);
   scene.add(camera);
   const monster = createTreeMonster(scene);
   monster.userData.worldPosition = { x: 0, z: 0 };
   monster.userData.graceRemaining = 0;
   updateTreeMonster(monster, camera.position);
   scene.updateMatrixWorld(true);
+
+  const mouth = monster.getObjectByName('tree_monster_mouth');
+  const heart = monster.getObjectByName('tree_monster_heart');
+  assert.ok(heart);
+  const bodyMesh = monster.children.find((c) => c.isMesh && !c.userData.isWeakpoint);
+  assert.ok(bodyMesh);
+
+  // Golpe de faca, machado e marreta na boca/coração dá mais que o dobro de dano comparado ao tronco.
+  const hp0 = monster.userData.hp;
+  bodyMesh.userData.onKnifeHit();
+  const bodyKnifeDmg = hp0 - monster.userData.hp;
+  const hp1 = monster.userData.hp;
+  mouth.userData.onKnifeHit();
+  const weakKnifeDmg = hp1 - monster.userData.hp;
+  assert.ok(weakKnifeDmg >= bodyKnifeDmg * 3);
+
+  monster.userData.hp = MONSTER_MAX_HP;
+  const melee = new AxeEffects(scene, camera);
+  melee.sound = () => {};
+  assert.equal(melee.strike('axe'), true);
+  assert.ok(monster.userData.hp <= MONSTER_MAX_HP - 40);
+  assert.equal(monster.userData.dead, false);
+
+  monster.userData.hp = MONSTER_MAX_HP;
+  assert.equal(melee.strike('hammer'), true);
+  assert.ok(monster.userData.hp <= MONSTER_MAX_HP - 45);
+  assert.equal(monster.userData.dead, false);
+
+  // Um único tiro de escopeta mesmo à queima-roupa na boca NÃO mata instantaneamente.
+  monster.userData.hp = MONSTER_MAX_HP;
   const gun = new ShotgunEffects(scene, camera);
   gun.sound = () => {};
   gun.shoot();
+  assert.equal(monster.userData.dead, false);
+  assert.ok(monster.userData.hp > 0 && monster.userData.hp < MONSTER_MAX_HP);
+
+  // Segundo tiro na boca/coração finaliza a criatura e inicia queda.
+  gun.shoot();
+  if (!monster.userData.dead) gun.shoot();
   assert.equal(monster.userData.dead, true);
   assert.equal(monster.userData.fallProgress, 0);
   monster.userData.hear({ x: 4, z: 4 });
@@ -123,7 +160,8 @@ test('tiro real na boca mata a criatura e ela deixa de perseguir ou atacar', () 
   assert.equal(monster.userData.target, null);
   assert.equal(monsterCanReachPlayer(monster, { x: 0, z: 0 }), false);
 
-  monster.getObjectByName('tree_monster_mouth').userData.onAxeHit();
+  // Machado na criatura caída continua extraindo madeira escura.
+  mouth.userData.onAxeHit();
   assert.equal(monster.userData.woodAvailable, 3);
 });
 

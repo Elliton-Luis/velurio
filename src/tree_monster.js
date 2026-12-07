@@ -2,11 +2,27 @@ import * as THREE from 'three';
 import { nearestWrappedPosition, wrapCoordinate } from './forest.js';
 
 export const MONSTER_GRACE_SECONDS = 600;
+export const MONSTER_MAX_HP = 100;
+export const MONSTER_DAMAGE = {
+  pelletWeak: 7.5,
+  pelletBody: 2.5,
+  axeWeak: 45,
+  axeBody: 15,
+  hammerWeak: 50,
+  hammerBody: 16,
+  knifeWeak: 26,
+  knifeBody: 8,
+};
 
 export function createTreeMonster(parent, texture = null) {
   const monster = new THREE.Group();
   monster.name = 'tree_monster';
   monster.userData.graceRemaining = MONSTER_GRACE_SECONDS;
+  monster.userData.dead = false;
+  monster.userData.maxHp = MONSTER_MAX_HP;
+  monster.userData.hp = MONSTER_MAX_HP;
+  monster.userData.hurtTimer = 0;
+  monster.userData.critFlash = 0;
   const cover = parent.userData.forest?.trees.find(({ x, z }) => z < -10 && Math.hypot(x, z) > 17 && Math.hypot(x, z) < 23);
   monster.userData.worldPosition = cover ? { x: cover.x + .9, z: cover.z + .7 } : { x: 13, z: -16 };
   monster.userData.hear = (position, kind = 'noise') => {
@@ -44,37 +60,82 @@ export function createTreeMonster(parent, texture = null) {
       piece(new THREE.CylinderGeometry(.025, .01, .42, 4), bark, side * (.45 + finger * .1), -3.05, .04, side * (.1 + finger * .15), arm);
     }
   }
-  // Fenda vertical na frente do torso, cercada por dentes pequenos e irregulares.
-  const maw = piece(new THREE.PlaneGeometry(.34, 1.1), mouth, 0, 3.13, .29);
+  // Fenda vertical na frente do torso com o coração pulsante exposto lá dentro.
+  const maw = piece(new THREE.PlaneGeometry(.36, 1.16), mouth, 0, 3.08, .29);
   maw.name = 'tree_monster_mouth';
+  const heartMat = new THREE.MeshBasicMaterial({ color: 0x8c1111 });
+  const heart = piece(new THREE.IcosahedronGeometry(.115, 0), heartMat, 0, 3.08, .275);
+  heart.name = 'tree_monster_heart';
+  heart.scale.set(.85, 1.2, .55);
+  monster.userData.heart = heart;
+  monster.userData.heartMat = heartMat;
+
   const killMonster = () => {
-    if (monster.userData.dead || monster.userData.graceRemaining > 0) return;
+    if (monster.userData.dead) return;
+    monster.userData.hp = 0;
     monster.userData.dead = true;
     monster.userData.fallProgress = 0;
+    monster.userData.hurtTimer = 0;
+    monster.userData.critFlash = 0;
     monster.userData.woodHits = 0;
     monster.userData.woodAvailable = 0;
     monster.userData.target = null;
+    heartMat.color.setHex(0x2b0808);
     monster.userData.onSound?.('treeGrowl', 0);
   };
-  maw.userData.onShot = killMonster;
-  const onDeadAxeHit = () => {
-    if (!monster.userData.dead || (monster.userData.fallProgress ?? 0) < 1) return;
-    if ((monster.userData.woodHits ?? 0) >= 1) return;
+
+  const chopDeadMonster = () => {
+    if (!monster.userData.dead || (monster.userData.fallProgress ?? 0) < 1) return false;
+    if ((monster.userData.woodHits ?? 0) >= 1) return false;
     monster.userData.woodHits = 1;
     monster.userData.woodAvailable = 3;
-    for (const part of monster.children) {
-      if (part.isMesh) part.material = part.material;
-    }
+    return true;
   };
-  maw.userData.onAxeHit = onDeadAxeHit;
+
+  const applyDamage = (amount, isWeakpoint = false) => {
+    if (monster.userData.dead || monster.userData.graceRemaining > 0) return false;
+    monster.userData.hp = Math.max(0, (monster.userData.hp ?? MONSTER_MAX_HP) - amount);
+    monster.userData.hurtTimer = Math.max(monster.userData.hurtTimer ?? 0, isWeakpoint ? .38 : .16);
+    if (isWeakpoint) {
+      monster.userData.critFlash = .28;
+      heartMat.color.setHex(0xff2b22);
+      monster.userData.onSound?.('treeGrowl', 0);
+    }
+    if (monster.userData.hp <= 0) killMonster();
+    return true;
+  };
+  monster.userData.takeDamage = applyDamage;
+
+  const bindPartCombat = (mesh, isWeakpoint) => {
+    mesh.userData.isWeakpoint = isWeakpoint;
+    mesh.userData.onShot = () => applyDamage(isWeakpoint ? MONSTER_DAMAGE.pelletWeak : MONSTER_DAMAGE.pelletBody, isWeakpoint);
+    mesh.userData.onAxeHit = (_hit, _dir, tool = 'axe') => {
+      if (monster.userData.dead) { chopDeadMonster(); return; }
+      const dmg = tool === 'hammer'
+        ? (isWeakpoint ? MONSTER_DAMAGE.hammerWeak : MONSTER_DAMAGE.hammerBody)
+        : tool === 'knife'
+          ? (isWeakpoint ? MONSTER_DAMAGE.knifeWeak : MONSTER_DAMAGE.knifeBody)
+          : (isWeakpoint ? MONSTER_DAMAGE.axeWeak : MONSTER_DAMAGE.axeBody);
+      applyDamage(dmg, isWeakpoint);
+    };
+    mesh.userData.onKnifeHit = () => {
+      if (!monster.userData.dead) applyDamage(isWeakpoint ? MONSTER_DAMAGE.knifeWeak : MONSTER_DAMAGE.knifeBody, isWeakpoint);
+    };
+    mesh.userData.onHammerHit = () => {
+      if (!monster.userData.dead) applyDamage(isWeakpoint ? MONSTER_DAMAGE.hammerWeak : MONSTER_DAMAGE.hammerBody, isWeakpoint);
+    };
+  };
+
+  monster.traverse((child) => {
+    if (child.isMesh && child !== maw && child !== heart) bindPartCombat(child, false);
+  });
+  bindPartCombat(maw, true);
+  bindPartCombat(heart, true);
   maw.userData.skipAxeMark = true;
-  for (const child of monster.children) {
-    if (child !== maw) child.userData.onAxeHit = onDeadAxeHit;
-  }
+  heart.userData.skipAxeMark = true;
   for (let i = 0; i < 6; i++) for (const side of [-1, 1]) {
-    const tooth = piece(new THREE.ConeGeometry(.052, .15, 4), teeth, side * .115, 2.69 + i * .18, .294, side * Math.PI / 2);
-    tooth.userData.onShot = killMonster;
-    tooth.userData.onAxeHit = onDeadAxeHit;
+    const tooth = piece(new THREE.ConeGeometry(.052, .15, 4), teeth, side * .115, 2.66 + i * .18, .294, side * Math.PI / 2);
+    bindPartCombat(tooth, true);
   }
   monster.visible = false;
   parent.add(monster);
@@ -123,11 +184,15 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
       state.respawnTimer = (state.respawnTimer ?? 0) + Math.max(0, delta);
       if (state.respawnTimer >= (angry ? 30 : 45)) {
         state.dead = false;
+        state.hp = state.maxHp ?? MONSTER_MAX_HP;
+        state.hurtTimer = 0;
+        state.critFlash = 0;
         state.fallProgress = 0;
         state.respawnTimer = 0;
         state.woodHits = 0;
         state.woodAvailable = 0;
         state.target = null;
+        if (state.heartMat) state.heartMat.color.setHex(0x8c1111);
         monster.rotation.set(0, 0, 0);
         for (const arm of state.arms) arm.rotation.set(0, 0, 0);
         const angle = (cameraPosition.x + cameraPosition.z) * 1.7 + .8;
@@ -180,7 +245,8 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
     const stop = entry ? 0 : (disguised ? 3.5 : (insideTarget && !outside ? .5 : 4));
     if (!entry && distance <= stop) state.target = null;
     if (distance > stop + .01) {
-      const step = Math.min(distance - stop, dt * (angry ? 1.25 : .7));
+      const hurtSlow = (state.hurtTimer ?? 0) > 0 ? .28 : 1;
+      const step = Math.min(distance - stop, dt * (angry ? 1.25 : .7) * hurtSlow);
       const nextX = wrapCoordinate(current.x + dx / distance * step);
       const nextZ = wrapCoordinate(current.z + dz / distance * step);
       if (!monsterHitsWall(nextX, nextZ, house)) {
@@ -217,7 +283,17 @@ export function updateTreeMonster(monster, cameraPosition, delta = 0, observed =
     }
   }
   if (!observed && dt > 0) monster.rotation.y = Math.atan2(cameraPosition.x - position.x, cameraPosition.z - position.z);
+  state.hurtTimer = Math.max(0, (state.hurtTimer ?? 0) - dt);
+  state.critFlash = Math.max(0, (state.critFlash ?? 0) - dt);
+  state.pulseTime = (state.pulseTime ?? 0) + dt;
+  if (state.heart && state.heartMat) {
+    const beat = 1 + Math.pow(Math.max(0, Math.sin(state.pulseTime * 5.2)), 4) * .2;
+    state.heart.scale.set(.85 * beat, 1.2 * beat, .55 * beat);
+    state.heartMat.color.setHex(state.critFlash > 0 ? 0xff2b22 : 0x8c1111);
+  }
   state.walkTime = (state.walkTime ?? 0) + (moving ? dt : 0);
+  const flinch = state.hurtTimer > 0 ? -Math.sin(Math.min(1, state.hurtTimer / .38) * Math.PI) * .16 : 0;
+  monster.rotation.x = flinch;
   monster.rotation.z = moving ? Math.sin(state.walkTime * 2.5) * .025 : 0;
   for (let i = 0; i < state.arms.length; i++) {
     state.arms[i].rotation.x = moving ? Math.sin(state.walkTime * 2.5 + i * Math.PI) * .16 : 0;
@@ -247,7 +323,9 @@ export function updateMonsterLight(monster, lightOn, dt, repelRadius = 8.5) {
 
 export function monsterCanReachPlayer(monster, player, disguised = false) {
   const inside = ({ x, z }) => Math.abs(x) < 5 && Math.abs(z) < 4;
-  return !monster.userData.dead && monster.userData.graceRemaining <= 0 && inside(monster.position) === inside(player) &&
+  return !monster.userData.dead && monster.userData.graceRemaining <= 0 &&
+    (monster.userData.critFlash ?? 0) <= .12 &&
+    inside(monster.position) === inside(player) &&
     Math.hypot(monster.position.x - player.x, monster.position.z - player.z) < (disguised ? .55 : 1.25);
 }
 

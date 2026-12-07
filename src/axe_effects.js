@@ -8,7 +8,7 @@ export class AxeEffects {
     this.sound = sound;
     this.marks = [];
     this.raycaster = new THREE.Raycaster();
-    this.raycaster.far = 2.8;
+    this.raycaster.far = 3.1;
     this.slashGeo = new THREE.BoxGeometry(.24, .018, .016);
     this.slashMat = new THREE.MeshBasicMaterial({ color: 0x141210, polygonOffset: true, polygonOffsetFactor: -3 });
     this.direction = new THREE.Vector3();
@@ -36,12 +36,14 @@ export class AxeEffects {
     const target = hit.object;
     if (tool === 'knife' && target.userData.onKnifeHit) {
       target.userData.onKnifeHit(hit, this.direction);
+    } else if (tool === 'hammer' && target.userData.onHammerHit) {
+      target.userData.onHammerHit(hit, this.direction);
     } else if (target.userData.onAxeHit) {
-      target.userData.onAxeHit(hit, this.direction);
-    } else if (target.userData.onShot) {
+      target.userData.onAxeHit(hit, this.direction, tool);
+    } else if (tool === 'axe' && target.userData.onShot) {
       target.userData.onShot(hit, this.direction);
     } else {
-      this.sound('wood');
+      this.sound(tool === 'hammer' ? 'metal' : 'wood');
     }
 
     // Adiciona a listra de corte em tudo que o machado acertar (se o objeto ainda estiver na cena).

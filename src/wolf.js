@@ -3,6 +3,17 @@ import * as THREE from 'three';
 export const WOLF_HOWL_LEAD_SECONDS = 5;
 export const WOLF_GRACE_SECONDS = 600;
 export const WOLF_COOLDOWN_SECONDS = 120;
+export const WOLF_MAX_HP = 70;
+export const WOLF_DAMAGE = {
+  pelletWeak: 5.8,
+  pelletBody: 2.0,
+  axeWeak: 38,
+  axeBody: 14,
+  hammerWeak: 42,
+  hammerBody: 16,
+  knifeWeak: 24,
+  knifeBody: 8,
+};
 
 export function createWolf(parent, texture = null) {
   const wolf = new THREE.Group();
@@ -33,17 +44,24 @@ export function createWolf(parent, texture = null) {
     part(new THREE.ConeGeometry(.07, .26 - i * .02, 4), darkFur, 0, 1.15 - i * .055, .52 - i * .22, -.65, 0, 0);
   }
 
-  // Crânio baixo e angular, sobrancelha fechada, focinho longo e mandíbula aberta com presas.
+  // Crânio baixo e angular, sobrancelha fechada, focinho longo e mandíbula aberta com presas e coração/garganta exposto.
+  const weakParts = new Set();
   part(new THREE.CylinderGeometry(.16, .24, .46, 5), fur, 0, 1.02, .94, Math.PI / 2 + .1, 0, 0);
-  part(new THREE.CylinderGeometry(.09, .14, .38, 5), darkFur, 0, .99, 1.24, Math.PI / 2 + .06, 0, 0); // focinho superior
-  part(new THREE.BoxGeometry(.16, .08, .32), darkFur, 0, .83, 1.16, .26, 0, 0); // mandíbula inferior aberta
-  part(new THREE.BoxGeometry(.13, .08, .22), mawMat, 0, .91, 1.14, .08, 0, 0); // interior da boca
+  weakParts.add(part(new THREE.CylinderGeometry(.09, .14, .38, 5), darkFur, 0, .99, 1.24, Math.PI / 2 + .06, 0, 0)); // focinho superior
+  weakParts.add(part(new THREE.BoxGeometry(.16, .08, .32), darkFur, 0, .83, 1.16, .26, 0, 0)); // mandíbula inferior aberta
+  const maw = part(new THREE.BoxGeometry(.15, .1, .24), mawMat, 0, .91, 1.15, .08, 0, 0); // interior da boca
+  maw.name = 'wolf_mouth';
+  weakParts.add(maw);
+  const heartMat = new THREE.MeshBasicMaterial({ color: 0x8f1212 });
+  const throatHeart = part(new THREE.IcosahedronGeometry(.055, 0), heartMat, 0, .9, 1.08);
+  throatHeart.name = 'wolf_heart';
+  weakParts.add(throatHeart);
 
   // Presas superiores e inferiores afiadas.
   for (const side of [-1, 1]) {
-    part(new THREE.ConeGeometry(.024, .11, 4), fangMat, side * .055, .91, 1.35, Math.PI, 0, 0);
-    part(new THREE.ConeGeometry(.02, .08, 4), fangMat, side * .048, .87, 1.29, .2, 0, 0);
-    part(new THREE.ConeGeometry(.018, .06, 4), fangMat, side * .06, .92, 1.22, Math.PI, 0, 0);
+    weakParts.add(part(new THREE.ConeGeometry(.024, .11, 4), fangMat, side * .055, .91, 1.35, Math.PI, 0, 0));
+    weakParts.add(part(new THREE.ConeGeometry(.02, .08, 4), fangMat, side * .048, .87, 1.29, .2, 0, 0));
+    weakParts.add(part(new THREE.ConeGeometry(.018, .06, 4), fangMat, side * .06, .92, 1.22, Math.PI, 0, 0));
     // Orelhas pontudas inclinadas para trás e olhos vermelhos profundos.
     part(new THREE.ConeGeometry(.075, .28, 4), darkFur, side * .13, 1.23, .82, -.45, 0, side * -.2);
     part(new THREE.BoxGeometry(.055, .032, .05), eyeMat, side * .09, 1.06, 1.11, 0, side * .25, side * -.22);
@@ -78,6 +96,11 @@ export function createWolf(parent, texture = null) {
     leapProgress: 0,
     huntTimer: 0,
     walkTime: 0,
+    maxHp: WOLF_MAX_HP,
+    hp: WOLF_MAX_HP,
+    hurtTimer: 0,
+    critFlash: 0,
+    heartMat,
     dead: false,
     skinned: false,
     respawnTimer: 0,
@@ -97,18 +120,51 @@ export function createWolf(parent, texture = null) {
   };
 
   const killWolf = () => {
-    if (wolf.userData.dead || wolf.userData.phase === 'dormant') return;
+    if (wolf.userData.dead) return;
+    wolf.userData.hp = 0;
     wolf.userData.dead = true;
     wolf.userData.phase = 'dead';
+    wolf.userData.hurtTimer = 0;
+    wolf.userData.critFlash = 0;
     wolf.userData.deathProgress = 0;
     wolf.userData.deathStartY = wolf.position.y;
+    heartMat.color.setHex(0x2a0606);
     wolf.userData.onSound?.('wolfBite', 0);
     wolf.traverse((child) => { if (child.isMesh) child.userData.shotgunIgnore = true; });
   };
+
+  const applyDamage = (amount, isWeakpoint = false) => {
+    if (wolf.userData.dead || wolf.userData.phase === 'dormant') return false;
+    wolf.userData.hp = Math.max(0, (wolf.userData.hp ?? WOLF_MAX_HP) - amount);
+    wolf.userData.hurtTimer = Math.max(wolf.userData.hurtTimer ?? 0, isWeakpoint ? .35 : .15);
+    wolf.userData.attackDelay = Math.max(wolf.userData.attackDelay ?? 0, isWeakpoint ? .34 : .12);
+    if (isWeakpoint) {
+      wolf.userData.critFlash = .25;
+      heartMat.color.setHex(0xff2b22);
+      wolf.userData.onSound?.('wolfBite', 0);
+    } else {
+      wolf.userData.onSound?.('wolfGrowl', 0);
+    }
+    if (wolf.userData.hp <= 0) killWolf();
+    return true;
+  };
+  wolf.userData.takeDamage = applyDamage;
+
   wolf.traverse((child) => {
     if (child.isMesh) {
-      child.userData.onShot = killWolf;
-      child.userData.onAxeHit = killWolf;
+      const isWeak = weakParts.has(child);
+      child.userData.isWeakpoint = isWeak;
+      child.userData.onShot = () => applyDamage(isWeak ? WOLF_DAMAGE.pelletWeak : WOLF_DAMAGE.pelletBody, isWeak);
+      child.userData.onAxeHit = (_hit, _dir, tool = 'axe') => {
+        const dmg = tool === 'hammer'
+          ? (isWeak ? WOLF_DAMAGE.hammerWeak : WOLF_DAMAGE.hammerBody)
+          : tool === 'knife'
+            ? (isWeak ? WOLF_DAMAGE.knifeWeak : WOLF_DAMAGE.knifeBody)
+            : (isWeak ? WOLF_DAMAGE.axeWeak : WOLF_DAMAGE.axeBody);
+        applyDamage(dmg, isWeak);
+      };
+      child.userData.onKnifeHit = () => applyDamage(isWeak ? WOLF_DAMAGE.knifeWeak : WOLF_DAMAGE.knifeBody, isWeak);
+      child.userData.onHammerHit = () => applyDamage(isWeak ? WOLF_DAMAGE.hammerWeak : WOLF_DAMAGE.hammerBody, isWeak);
     }
   });
 
@@ -139,10 +195,14 @@ export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
       state.respawnTimer = (state.respawnTimer ?? 0) + Math.max(0, dt);
       if (state.respawnTimer >= (angry ? 40 : 60)) {
         state.dead = false;
+        state.hp = state.maxHp ?? WOLF_MAX_HP;
+        state.hurtTimer = 0;
+        state.critFlash = 0;
         state.skinned = false;
         state.respawnTimer = 0;
         state.phase = 'dormant';
         state.cooldown = 35;
+        if (state.heartMat) state.heartMat.color.setHex(0x8f1212);
         wolf.scale.y = 1;
         wolf.rotation.set(0, 0, 0);
         for (const leg of state.legs) leg.rotation.set(0, 0, 0);
@@ -230,6 +290,13 @@ export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
     return;
   }
 
+  state.hurtTimer = Math.max(0, (state.hurtTimer ?? 0) - dt);
+  state.critFlash = Math.max(0, (state.critFlash ?? 0) - dt);
+  if (state.heartMat) state.heartMat.color.setHex(state.critFlash > 0 ? 0xff2b22 : 0x8f1212);
+  if (state.phase !== 'leaping') {
+    wolf.rotation.x = state.hurtTimer > 0 ? -Math.sin(Math.min(1, state.hurtTimer / .35) * Math.PI) * .24 : 0;
+  }
+
   if ((state.trappedTimer ?? 0) > 0) {
     state.walkTime += dt;
     for (let i = 0; i < state.legs.length; i++) {
@@ -263,7 +330,8 @@ export function updateWolf(wolf, player, dt, angry = false, disguised = false) {
     }
     const minKeep = disguised ? 2.6 : .05;
     if (dist > minKeep) {
-      const step = Math.min(dist - minKeep, dt * (angry ? 3.4 : 2.8));
+      const hurtSlow = (state.hurtTimer ?? 0) > 0 ? .3 : 1;
+      const step = Math.min(dist - minKeep, dt * (angry ? 3.4 : 2.8) * hurtSlow);
       wolf.position.x += (dx / dist) * step;
       wolf.position.z += (dz / dist) * step;
       wolf.rotation.y = Math.atan2(dx, dz);

@@ -153,8 +153,8 @@ export const BOOK_PAGES = [
       <text x="366" y="146" font-family="monospace" font-size="10.5" fill="#000">Tiros/luzes atraem!</text>
     </svg>`,
     lines: [
-      'Criatura-Árvore: só anda fora da sua visão, foge da luz forte e morre com tiro na boca (corte o corpo caído para madeira escura 3x mais durável!).',
-      'Lobo: uiva sempre 5s antes de atacar pelas janelas! Destrói barricadas antes de saltar; esfole-o com [E] para vestir sua pele e confundir os monstros.',
+      'Criatura-Árvore: não morre com 1 só tiro! A boca abriga o coração exposto — tiros, machado, faca ou marreta ali causam 3x mais dano. Corte o corpo caído p/ madeira escura.',
+      'Lobo: uiva 5s antes de atacar e também resiste a mais de 1 tiro! Mire na boca/presas com escopeta, machado, faca ou marreta para dano crítico; esfole-o com [E] p/ vestir a pele.',
       'Controles: [1-4/Scroll] Armas · [C] Lanterna · [U] Trocar pilhas · [I] Bolsa (WASD) · [Tab/G] Guia · [K/J] Armadilhas.',
     ],
   },
