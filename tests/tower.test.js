@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRadioTower, stepTowerClimb, TOWER_COST, TOWER_HEIGHT, TOWER_POS, TOWER_SIGNAL_TIME } from '../src/tower.js';
+import { stepMovement } from '../src/movement.js';
 
 test('torre custa 90 madeiras em 3 partes (50/25/15) exigindo estar no nível e resgata no abrigo', () => {
   assert.equal(TOWER_COST, 90);
@@ -12,7 +13,7 @@ test('torre custa 90 madeiras em 3 partes (50/25/15) exigindo estar no nível e 
   scene.add(radioGroup);
 
   const inventory = { wood: 70, darkWood: 20 };
-  const player = { x: TOWER_POS.x, y: 0, z: TOWER_POS.z + 3.12, vy: 0, grounded: true };
+  const player = { x: TOWER_POS.x, y: 0, z: TOWER_POS.z + 3.38, vy: 0, grounded: true };
 
   // Parte 1 (50 madeiras) construída do chão; não pode construir Parte 2 do chão.
   for (let i = 0; i < 50; i++) assert.equal(tower.addWood(inventory, player), true);
@@ -69,4 +70,36 @@ test('torre começa sem posição fixa e coloca só a área base ao posicionar p
   assert.equal(tower.wood, 0);
   assert.ok(tower.segments.every((seg) => !seg.visible));
   assert.ok(Math.abs(tower.platformColliders[0].minX - (12 - 1.45)) < 1e-6);
+});
+
+test('subida real com stepMovement + colisores não trava na escada do segundo andar', () => {
+  const scene = new THREE.Scene();
+  const tower = createRadioTower(scene);
+  const inv = { wood: 90, darkWood: 0 };
+  const player = { x: TOWER_POS.x, y: 0, z: TOWER_POS.z + 4.0, vx: 0, vy: 0, vz: 0, yaw: 0, grounded: true };
+
+  // Constrói parte 1 (50) e caminha + sobe até o andar 1 (4.2m).
+  for (let i = 0; i < 50; i++) tower.addWood(inv, player);
+  for (let i = 0; i < 120 && player.y < 4.19; i++) {
+    stepMovement(player, { forward: 1, strafe: 0, jump: false, crouch: false, sprint: false }, tower.colliders, 1 / 60);
+    stepTowerClimb(tower, player, { forward: 1 }, 1 / 60);
+  }
+  assert.ok(Math.abs(player.y - 4.2) < .05);
+
+  // Constrói parte 2 (25 -> 75) mesmo estando perto da escada e sobe a escada do 2º andar (8.4m).
+  player.z = TOWER_POS.z + 2.65; // dentro da margem antiga de raio!
+  for (let i = 0; i < 25; i++) assert.equal(tower.addWood(inv, player), true);
+  for (let i = 0; i < 120 && player.y < 8.39; i++) {
+    stepMovement(player, { forward: 1, strafe: 0, jump: false, crouch: false, sprint: false }, tower.colliders, 1 / 60);
+    stepTowerClimb(tower, player, { forward: 1 }, 1 / 60);
+  }
+  assert.ok(Math.abs(player.y - 8.4) < .05);
+
+  // Constrói parte 3 (15 -> 90) e sobe a escada do 3º andar até o topo (12.2m).
+  for (let i = 0; i < 15; i++) assert.equal(tower.addWood(inv, player), true);
+  for (let i = 0; i < 120 && player.y < TOWER_HEIGHT - .01; i++) {
+    stepMovement(player, { forward: 1, strafe: 0, jump: false, crouch: false, sprint: false }, tower.colliders, 1 / 60);
+    stepTowerClimb(tower, player, { forward: 1 }, 1 / 60);
+  }
+  assert.ok(Math.abs(player.y - TOWER_HEIGHT) < .05);
 });
