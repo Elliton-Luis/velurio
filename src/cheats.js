@@ -1,4 +1,5 @@
 import { WOOD_CAPACITY } from './survival.js';
+import { SHED_POS } from './shed.js';
 
 // Menu de cheats isolado para testes rápidos; pode ser removido sem afetar o jogo.
 export function setupCheats(ctx = {}) {
@@ -134,11 +135,12 @@ export function setupCheats(ctx = {}) {
     return true;
   };
 
-  const teleport = (x, y, z) => {
+  const teleport = (x, y, z, yaw) => {
     if (!ctx.player) return;
     ctx.player.x = x;
     ctx.player.y = y;
     ctx.player.z = z;
+    if (yaw !== undefined) ctx.player.yaw = yaw;
     ctx.player.vx = 0;
     ctx.player.vy = 0;
     ctx.player.vz = 0;
@@ -251,8 +253,9 @@ export function setupCheats(ctx = {}) {
     godBtn = addButton('Invencível: OFF', () => toggleGodMode());
     ammoBtn = addButton('Tiro infinito / Sem cooldown: OFF', () => toggleInfiniteAmmo());
     addButton('Chamar criatura agora', summonMonster);
-    addButton('Ir para dentro da casa', () => teleport(0, 0, 2));
-    addButton('Ir para fora da casa', () => teleport(2.9, 0, 6));
+    addButton('Ir para dentro da casa', () => teleport(0, 0, 2, 0));
+    addButton('Ir para fora da casa', () => teleport(2.9, 0, 9.2, 0));
+    addButton('Ir para a cabana velha', () => teleport(SHED_POS.x - .8, 0, 10.6, Math.PI));
     addButton('Fechar [F2]', () => toggleMenu(false));
 
     document.body.appendChild(panel);

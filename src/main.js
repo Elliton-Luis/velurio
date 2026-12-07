@@ -81,8 +81,8 @@ scene.add(moonlight);
 const roomLight = new THREE.PointLight(0xe5c898, 8.5, 12);
 roomLight.position.set(0, 3, 0);
 scene.add(roomLight);
-// Única luz dinâmica compartilhada pelo poste aceso mais próximo para iluminar itens na mão sem pesar na GPU.
-const streetPoolLight = new THREE.PointLight(0xe8d0a3, 0, 11);
+// Única luz dinâmica compartilhada pelo poste aceso mais próximo para iluminar fachada e itens na mão sem pesar na GPU.
+const streetPoolLight = new THREE.PointLight(0xe8d0a3, 7.5, 15);
 scene.add(streetPoolLight);
 const material = (color, map = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true, vertexColors: true });
 const materials = {
@@ -133,15 +133,23 @@ box(2.9, 2.925, 4, 1.4, .95, .2, materials.wall, true);
 box(5, 1.7, -2.825, 0.2, 3.4, 2.35, materials.wall, false);
 box(5, 1.7, 1.825, 0.2, 3.4, 4.35, materials.wall, false);
 box(5, 2.775, -1.0, 0.2, 1.25, 1.3, materials.wall, false);
+const cabinTimberMat = new THREE.MeshLambertMaterial({ color: 0x94785c, map: materials.wood.map, flatShading: true });
+const cabinRoofMat = new THREE.MeshLambertMaterial({ color: 0x626b72, map: materials.tv.map, flatShading: true });
+const cabinChimneyMat = new THREE.MeshLambertMaterial({ color: 0x786d64, map: materials.wall.map, flatShading: true });
+const breachPlankMat = new THREE.MeshLambertMaterial({ color: 0x9e7d56, map: materials.wood.map, flatShading: true });
 const cabinBreachGroup = new THREE.Group();
 const cabinBreachPlanks = [];
 for (let i = 0; i < 5; i++) {
-  const p = new THREE.Mesh(new THREE.BoxGeometry(.12, .38, 1.28), materials.wood);
+  const p = new THREE.Mesh(new THREE.BoxGeometry(.12, .38, 1.28), breachPlankMat);
   p.position.set(5, .24 + i * .42, -1.0);
   p.rotation.x = (i % 2 ? 1 : -1) * .02;
   cabinBreachGroup.add(p);
   cabinBreachPlanks.push(p);
 }
+const breachBrace = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.85, .14), cabinTimberMat);
+breachBrace.position.set(5, 1.08, -1.0);
+breachBrace.rotation.x = .52;
+cabinBreachGroup.add(breachBrace);
 scene.add(cabinBreachGroup);
 const cabinBreach = {
   group: cabinBreachGroup,
@@ -152,6 +160,7 @@ const cabinBreach = {
     this.hits++;
     const keep = Math.max(0, 5 - this.hits * 2);
     cabinBreachPlanks.forEach((p, idx) => { p.visible = idx < keep; });
+    breachBrace.visible = this.hits < 2;
     if (this.hits >= 3) {
       this.broken = true;
       cabinBreachGroup.visible = false;
@@ -161,6 +170,88 @@ const cabinBreach = {
     return true;
   },
 };
+
+// Estrutura externa da cabana principal: telhado em duas águas, oitões, toras de canto, chaminé e alpendre frontal.
+{
+  const cabinExt = new THREE.Group();
+  cabinExt.name = 'cabin_exterior';
+  const makeGable = (spanZ, h, thick) => {
+    const hz = spanZ / 2, hx = thick / 2;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([
+      hx, 0, hz, hx, 0, -hz, hx, h, 0,
+      -hx, 0, -hz, -hx, 0, hz, -hx, h, 0,
+    ], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([
+      0, 0, 1, 0, .5, 1,
+      0, 0, 1, 0, .5, 1,
+    ], 2));
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const gableGeo = makeGable(8.2, 1.62, .22);
+  const gableMat = new THREE.MeshLambertMaterial({ color: 0x76624c, map: materials.wood.map, flatShading: true });
+  for (const gx of [-5.0, 5.0]) {
+    const g = new THREE.Mesh(gableGeo, gableMat);
+    g.position.set(gx, 3.52, 0);
+    cabinExt.add(g);
+  }
+  const slopeN = new THREE.Mesh(new THREE.BoxGeometry(10.9, .13, 4.86), cabinRoofMat);
+  slopeN.position.set(0, 4.34, -2.22);
+  slopeN.rotation.x = -.352;
+  const slopeS = new THREE.Mesh(new THREE.BoxGeometry(10.9, .13, 4.86), cabinRoofMat);
+  slopeS.position.set(0, 4.34, 2.22);
+  slopeS.rotation.x = .352;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(11.05, .18, .26), cabinTimberMat);
+  ridge.position.set(0, 5.18, 0);
+  cabinExt.add(slopeN, slopeS, ridge);
+
+  // Toras nos 4 cantos, vigas de beiral, batente externo da porta e chaminé rústica.
+  for (const cx of [-5.04, 5.04]) {
+    for (const cz of [-4.04, 4.04]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.26, 3.58, .26), cabinTimberMat);
+      post.position.set(cx, 1.78, cz);
+      cabinExt.add(post);
+    }
+  }
+  for (const bz of [-4.12, 4.12]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(10.35, .2, .16), cabinTimberMat);
+    beam.position.set(0, 3.44, bz);
+    cabinExt.add(beam);
+  }
+  for (const dx of [2.14, 3.66]) {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(.14, 2.54, .14), cabinTimberMat);
+    jamb.position.set(dx, 1.27, 4.1);
+    cabinExt.add(jamb);
+  }
+  const doorHeader = new THREE.Mesh(new THREE.BoxGeometry(1.72, .16, .16), cabinTimberMat);
+  doorHeader.position.set(2.9, 2.54, 4.11);
+  cabinExt.add(doorHeader);
+
+  // Alpendre frontal sobre a porta de entrada (+Z, de frente para a rua).
+  const porchDeck = new THREE.Mesh(new THREE.BoxGeometry(2.36, .1, 1.28), cabinTimberMat);
+  porchDeck.position.set(2.9, -.04, 4.66);
+  const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(2.5, .09, 1.44), cabinRoofMat);
+  porchRoof.position.set(2.9, 2.82, 4.72);
+  porchRoof.rotation.x = .2;
+  cabinExt.add(porchDeck, porchRoof);
+  for (const px of [1.82, 3.98]) {
+    const pPost = new THREE.Mesh(new THREE.BoxGeometry(.13, 2.7, .13), cabinTimberMat);
+    pPost.position.set(px, 1.35, 5.24);
+    cabinExt.add(pPost);
+    boxes.push({ minX: px - .07, maxX: px + .07, minY: 0, maxY: 2.7, minZ: 5.17, maxZ: 5.31 });
+  }
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(.68, 1.65, .68), cabinChimneyMat);
+  chimney.position.set(-2.5, 4.95, -1.75);
+  const chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(.82, .1, .82), cabinRoofMat);
+  chimneyCap.position.set(-2.5, 5.8, -1.75);
+  cabinExt.add(chimney, chimneyCap);
+  scene.add(cabinExt);
+}
+const porchBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd58b, map: makeTexture('light') });
+const porchLamp = new THREE.Mesh(new THREE.BoxGeometry(.22, .14, .16), porchBulbMat);
+porchLamp.position.set(2.9, 2.68, 4.18);
+scene.add(porchLamp);
 // Parede do fundo: janela à direita da TV.
 box(-1.65, 1.7, -4, 6.7, 3.4, 0.2, materials.wall, true);
 box(4.65, 1.7, -4, 0.7, 3.4, 0.2, materials.wall, true);
@@ -221,11 +312,11 @@ const shotgun = new Shotgun();
 const shellPickups = createShellPickups(scene, materials.tv.map);
 // Suporte de parede na parede sul para a espingarda.
 const shotgunStand = new THREE.Group();
-const standBack = new THREE.Mesh(new THREE.BoxGeometry(.9, .26, .04), materials.wood);
+const standBack = new THREE.Mesh(createBakedBox(.9, .26, .04, SHOTGUN.x, SHOTGUN.y, 3.88), materials.wood);
 standBack.position.set(SHOTGUN.x, SHOTGUN.y, 3.88);
 shotgunStand.add(standBack);
 for (const px of [-.28, .28]) {
-  const peg = new THREE.Mesh(new THREE.BoxGeometry(.05, .06, .14), materials.wood);
+  const peg = new THREE.Mesh(createBakedBox(.05, .06, .14, SHOTGUN.x + px, SHOTGUN.y - .04, 3.81), materials.wood);
   peg.position.set(SHOTGUN.x + px, SHOTGUN.y - .04, 3.81);
   shotgunStand.add(peg);
 }
@@ -595,6 +686,7 @@ document.addEventListener('keydown', (event) => {
       lightOn = !lightOn;
       roomLight.intensity = lightOn ? 8.5 : 0;
       ceilingLamp.material.color.set(lightOn ? 0xffd58b : 0x34322c);
+      porchBulbMat.color.set(lightOn ? 0xffd58b : 0x34322c);
       if (!lightOn) updateMonsterLight(exterior.userData.monster, false, 0);
     }
     if (event.code === 'KeyC' && flashlight.owned) {
@@ -1012,24 +1104,10 @@ function frame(now) {
       const tvLoad = tvBroadcast.on && !tvState.broken ? .65 : 0;
       generator.step((1 / 60) * ((moonAngry ? 1.5 : 1) + tvLoad));
       const powered = generator.running;
-      roomLight.intensity = powered && lightOn && !lampState.broken ? 8.5 : 0;
-      ceilingLamp.material.color.set(powered && lightOn && !lampState.broken ? 0xffd58b : 0x34322c);
-      let nearestLitPost = null;
-      let nearestPostDist = 14;
-      for (const post of exterior.userData.streetlights) {
-        const lit = powered && !post.userData.broken && !post.userData.lampBroken;
-        if (post.userData.pool) post.userData.pool.visible = lit;
-        if (lit) {
-          const d = Math.hypot((post.position.x + .82) - player.x, post.position.z - player.z);
-          if (d < nearestPostDist) { nearestPostDist = d; nearestLitPost = post; }
-        }
-      }
-      if (nearestLitPost) {
-        streetPoolLight.position.set(nearestLitPost.position.x + .82, 3.6, nearestLitPost.position.z);
-        streetPoolLight.intensity = 7.5;
-      } else {
-        streetPoolLight.intensity = 0;
-      }
+      const cabinLit = powered && lightOn && !lampState.broken;
+      roomLight.intensity = cabinLit ? 8.5 : 0;
+      ceilingLamp.material.color.set(cabinLit ? 0xffd58b : 0x34322c);
+      porchBulbMat.color.set(cabinLit ? 0xffd58b : 0x34322c);
       if (!powered && tvBroadcast.on) toggleTv(tvBroadcast, false);
       knifeState.cooldown = Math.max(0, knifeState.cooldown - 1 / 60);
       if (knifeState.swinging) {
@@ -1174,7 +1252,7 @@ function frame(now) {
         const item = abandonedShed.lootItems.find((i) => i.mesh === aimed.hit.object || i.mesh.getObjectById(aimed.hit.object.id));
         if (item) prompt = `[E] Pegar ${item.label}`;
       }
-      else if (aimed.kind === 'shedWall') prompt = activeWeapon === 'hammer' ? `[Botão Esq.] Arrombar parede do galpão (${abandonedShed.hits}/${SHED_WALL_HITS}) · Faz barulho!` : 'Parede condenada · Use a Marreta [3] para arrombar';
+      else if (aimed.kind === 'shedWall') prompt = activeWeapon === 'hammer' ? `[Botão Esq.] Arrombar parede da cabana velha (${abandonedShed.hits}/${SHED_WALL_HITS}) · Faz barulho!` : 'Parede podre da cabana velha · Use a Marreta [3] para arrombar';
       else if (aimed.kind === 'cabinBreach') prompt = activeWeapon === 'hammer' ? `[Botão Esq.] Quebrar tapume de fuga (${cabinBreach.hits}/3) · Abre passagem!` : 'Tapume frágil (saída p/ forja) · Use a Marreta [3]';
       else if (aimed.kind === 'relightCandle') prompt = '[E] Reacender vela apagada pelo vento';
       else if (aimed.kind === 'flashlight') prompt = '[E] Pegar lanterna';
@@ -1281,6 +1359,25 @@ function frame(now) {
   const caption = [moonVoice.caption, radioCaption, tvCaption, howlCaption, alarmCaption].filter(Boolean).join('\n');
   if (subtitle.textContent !== caption) subtitle.textContent = caption;
   updateExteriorLOD(exterior, camera.position);
+  {
+    const powered = generator.running;
+    let nearestLitPost = null;
+    let nearestPostDist = 16;
+    for (const post of exterior.userData.streetlights) {
+      const lit = powered && !post.userData.broken && !post.userData.lampBroken;
+      if (post.userData.pool) post.userData.pool.visible = lit;
+      if (lit) {
+        const d = Math.hypot((post.position.x + .82) - camera.position.x, post.position.z - camera.position.z);
+        if (d < nearestPostDist) { nearestPostDist = d; nearestLitPost = post; }
+      }
+    }
+    if (nearestLitPost) {
+      streetPoolLight.position.set(nearestLitPost.position.x + .82, 3.6, nearestLitPost.position.z);
+      streetPoolLight.intensity = 7.5;
+    } else {
+      streetPoolLight.intensity = 0;
+    }
+  }
   forestLoot.update(camera.position);
   abandonedShed.update(camera.position);
   tower.syncWrap(camera.position);

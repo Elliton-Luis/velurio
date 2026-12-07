@@ -34,6 +34,10 @@ test('galpão abandonado exige 4 marretadas barulhentas para abrir a parede e en
   assert.equal(inv.steel, 3);
   assert.equal(gun.reserve, 4);
 
+  // Verifica estrutura completa da cabana velha (telhado, oitões, varanda, trilha e parede frágil).
+  assert.ok(shed.group.children.length >= 25);
+  assert.ok(Math.abs(SHED_POS.z - 10) < 10);
+
   // Verifica atualização no mundo em loop.
   shed.update(new THREE.Vector3(200, 1.6, 200));
   assert.ok(Math.hypot(shed.group.position.x - 200, shed.group.position.z - 200) < 180);

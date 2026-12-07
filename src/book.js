@@ -83,7 +83,7 @@ export const BOOK_PAGES = [
     lines: [
       'Barricadas: aperte [B] na porta/janela para colocar tábuas e olhe para a tábua com a Marreta [3] para pregar e dobrar a resistência! Janelas sem vidro e sem tábua deixam o vento apagar velas próximas.',
       'Lanterna e Pilhas: só existem 2 pilhas no mapa! Use [U] para transferir as pilhas entre a Lanterna ([C]) e o Rádio ([T]/[E]).',
-      'Bolsa [I] (selecionável com WASD + [E]) · Tapume Leste e Galpão na mata podem ser arrombados na Marreta (cuidado com o barulho!).',
+      'Bolsa [I] (selecionável com WASD + [E]) · Cabana Velha: siga a rua para a direita ao sair da porta (oeste) até a trilha de tábuas e arrombe a parede lateral com a Marreta [3]!',
     ],
   },
   {
